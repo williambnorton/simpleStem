@@ -1149,9 +1149,6 @@ const PROTEST_GIG_SLUG     = '__protest_songs__';   // tag = 'protest'
 // play, not just what you starred. Capped at 20 songs, resolved from
 // mergedLibrary at load time so a fresh play count surfaces instantly.
 const TOP20_GIG_SLUG       = '__top20__';
-// LoopList (Bill 2026-11-29): the ten most-looped sections, by cycles, for
-// warm-ups. A row opens its song at the section with the LOOPER on.
-const LOOPLIST_GIG_SLUG    = '__looplist__';
 const SINGER_GIG_MAP = {
   [BILL_GIG_SLUG]: 'Bill',
   [MATT_GIG_SLUG]: 'Matt',
@@ -1172,7 +1169,6 @@ const SYNTHETIC_GIG_SLUGS = new Set([
   ROUND_ROBIN_GIG_SLUG,
   PROTEST_GIG_SLUG,
   TOP20_GIG_SLUG,
-  LOOPLIST_GIG_SLUG,
 ]);
 
 // localStorage warm-cache keys. We paint the sidebar from these before the
@@ -1253,7 +1249,6 @@ function paintGigPicker(gigs, playlistSetlists, manualSetlists) {
   // recently land in Recents (cap 50); songs starred via the title-row
   // star button land in Favorites (cap 50).
   options.push(`<option value="${TOP20_GIG_SLUG}">🏆 Top 20 by Plays</option>`);
-  options.push(`<option value="${LOOPLIST_GIG_SLUG}">🔁 LoopList (top 10 loops)</option>`);
   options.push(`<option value="${RECENTS_GIG_SLUG}">⟲ Recents (last 50)</option>`);
   options.push(`<option value="${FAVORITES_GIG_SLUG}">★ Favorites</option>`);
   options.push(`<option value="${FRESH_GIG_SLUG}">🆕 Fresh Stems (levels to-do)</option>`);
@@ -1286,7 +1281,7 @@ function paintGigPicker(gigs, playlistSetlists, manualSetlists) {
   const slugExists = (s) => {
     if (s === YOUTUBE_SYNC_GIG_SLUG)    return playlistSetlists.length > 0;
     if (s === MANUAL_SETLISTS_GIG_SLUG) return manualSetlists.length > 0;
-    if (s === RECENTS_GIG_SLUG || s === FAVORITES_GIG_SLUG || s === TOP20_GIG_SLUG || s === LOOPLIST_GIG_SLUG) return true;
+    if (s === RECENTS_GIG_SLUG || s === FAVORITES_GIG_SLUG || s === TOP20_GIG_SLUG) return true;
     if (s in SINGER_GIG_MAP || s === ROUND_ROBIN_GIG_SLUG) return true;
     return gigs.some(g => g.slug === s);
   };
@@ -1503,27 +1498,42 @@ function loadTop20Gig() {
   };
 }
 
-// LoopList pseudo-gig (Bill 2026-11-29). The server keeps a cycle count per
-// song + section; the ten highest whose song is still in the library are
-// listed. Read-only; the loader runs on every click, so counts are current.
-async function loadLoopListGig() {
+// ── LoopList (Bill 2026-11-29) ─────────────────────────────────────────
+// The ten most-looped sections, by cycles, as a bank of buttons in the
+// sidebar (beneath the setlists, above Settings) for warm-ups. The server
+// keeps a cycle count per song + section; a button opens its song at that
+// section, starts playing and switches the LOOPER on.
+async function renderLoopBank() {
+  const bank = document.getElementById('loop-bank');
+  if (!bank) return;
   let loops = [];
   try {
     const r = await fetch('/api/looplist');
     if (r.ok) loops = (await r.json()).loops || [];
   } catch (e) {}
-  const songs = loops.filter(l => findMergedForBase(l.base)).slice(0, 10)
-    .map(l => ({ song_base: l.base, title: '', loop: l }));
-  return {
-    slug: LOOPLIST_GIG_SLUG, title: 'LoopList (top 10 loops)',
-    readOnly: true, synthetic: true, syntheticKind: 'looplist',
-    setlists: songs.length ? [{ title: 'Top 10 loops by cycles', songs, origin: 'looplist' }] : [],
-  };
+  loops = loops.filter(l => findMergedForBase(l.base)).slice(0, 10);
+  bank.innerHTML = '<div class="switcher-separator"><span>LoopList</span></div>' +
+    (loops.length ? '' : '<div class="loop-bank-empty">No loops counted yet. Switch the LOOPER on while a song plays.</div>');
+  for (const l of loops) {
+    const song = findMergedForBase(l.base).title || '';
+    const sec = `${l.name || 'section'} ${formatTime(l.startT)}`;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'loop-bank-btn';
+    b.title = `${song}: ${sec}, looped ${l.cycles}×. Opens the song there, playing, with the LOOPER on.`;
+    b.innerHTML = `<span class="loop-bank-song">${escapeHtml(song)}</span><span class="loop-bank-sec">${escapeHtml(sec)} · ${l.cycles}×</span>`;
+    b.addEventListener('click', () => {
+      ensurePlayerVisible();
+      loadSong(setlistPlayVariant(findMergedForBase(l.base)), { autoplay: true, resumeAt: loopSeekT(l) });
+      armLooperWhenPlaying(l.base, l);
+    });
+    bank.appendChild(b);
+  }
 }
-// Where a LoopList row starts playing: just inside its section.
+// Where a LoopList button starts playing: just inside its section.
 function loopSeekT(loop) { return Math.max(loop.markT, loop.startT) + 0.02; }
-// A LoopList row was clicked: once its song is playing and its markers are
-// in, switch the LOOPER on at that section.
+// A LoopList button was clicked: once its song is playing and its markers
+// are in, switch the LOOPER on at that section.
 let loopArmToken = 0;
 async function armLooperWhenPlaying(base, loop) {
   const token = ++loopArmToken;
@@ -1550,7 +1560,7 @@ function noteLoopCycles(n) {
       base: automationCurrentBase, startT: r.startT, endT: r.endT, markT: r.origStartT,
       name: SECTION_COLORS[r.color]?.name || 'section', bars: r.bars || null, cycles: n,
     }),
-  }).catch(() => {});
+  }).then(renderLoopBank).catch(() => {});
 }
 
 // ── Setlist Switcher (Bill 2026-10-18) ─────────────────────────────────
@@ -1571,7 +1581,6 @@ function renderSetlistSwitcher(gigs, manualSetlists, playlistSetlists) {
   // setlists, in a separator-marked band.
   const PSEUDO = [
     { slug: TOP20_GIG_SLUG,           label: '🏆 Top 20',     kind: 'pseudo' },
-    { slug: LOOPLIST_GIG_SLUG,        label: '🔁 LoopList',   kind: 'pseudo' },
     { slug: FAVORITES_GIG_SLUG,       label: '★ Favorites',   kind: 'pseudo' },
     { slug: RECENTS_GIG_SLUG,         label: '⟲ Recents',     kind: 'pseudo' },
     { slug: FRESH_GIG_SLUG,           label: '🆕 Fresh',       kind: 'pseudo' },
@@ -1739,8 +1748,6 @@ async function loadActiveGig(slug) {
         activeGig = loadTagGig(PROTEST_GIG_SLUG, 'protest', 'Protest Songs');
       } else if (slug === TOP20_GIG_SLUG) {
         activeGig = loadTop20Gig();
-      } else if (slug === LOOPLIST_GIG_SLUG) {
-        activeGig = await loadLoopListGig();
       }
       // Task #126: normalize slug → song_base for every synthetic gig
       // too. Playlist-origin setlists come from mpb_sync.py so they
@@ -1757,7 +1764,6 @@ async function loadActiveGig(slug) {
           slug === ROUND_ROBIN_GIG_SLUG     ? '(no singer-tagged songs yet — set Singer in the library rows)' :
           slug === PROTEST_GIG_SLUG         ? '(no songs tagged "protest" yet — set tags via ⋯ menu on a library row)' :
           slug === TOP20_GIG_SLUG           ? '(no songs with a play count yet — press Play on a song to start the count)' :
-          slug === LOOPLIST_GIG_SLUG        ? '(no loops counted yet — switch the LOOPER on while a song plays)' :
                                               '(empty)';
         activeGig.setlists = [{ title: placeholderTitle, songs: [] }];
       }
@@ -1980,9 +1986,7 @@ function loadGigSetlistSong(setlistIdx, songIdx) {
     localStorage.setItem(LAST_SONG_BASE_KEY, entry.song_base);
   } catch (e) {}
   ensurePlayerVisible();
-  // A LoopList row starts at its section and switches the LOOPER on.
-  loadSong(setlistPlayVariant(merged), entry.loop ? { autoplay: true, resumeAt: loopSeekT(entry.loop) } : { autoplay: true });
-  if (entry.loop) armLooperWhenPlaying(entry.song_base, entry.loop);
+  loadSong(setlistPlayVariant(merged), { autoplay: true });
   renderGigSidebar();
 }
 
@@ -2436,9 +2440,7 @@ function renderOneGigSetlist(sl, idx) {
     // fallback, switching to the YouTube Sync gig crashes renderGigSidebar
     // with "Cannot read properties of null (reading 'replace')".
     const fallbackName = (s.song_base || s.title || '(unmatched)').replace(/_/g, ' ');
-    let title = (merged && merged.title) || fallbackName;
-    // A LoopList row: cycle count first, then the song and its section.
-    if (s.loop) title = `${s.loop.cycles}× · ${title} · ${s.loop.name || 'section'} ${formatTime(s.loop.startT)}`;
+    const title = (merged && merged.title) || fallbackName;
     const artist = (merged && merged.artist) || '';
     const row = document.createElement('div');
     row.className = 'sls-row';
@@ -4273,6 +4275,7 @@ async function fetchLibrary() {
     mergedLibrary = mergeByTitleArtist(songLibrary);
     mergedLibrary.sort((a, b) => a.title.localeCompare(b.title));
     window.mergedLibrary = mergedLibrary;   // voice control + split methods read this
+    renderLoopBank();
 
     filteredLibrary = mergedLibrary.filter(song => !isJamLibraryRow(song));
 

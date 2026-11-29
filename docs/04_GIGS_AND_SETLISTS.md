@@ -44,15 +44,17 @@ the song's library row (B, M, D, J or empty).
 ## LoopList: your ten most-looped sections
 
 Every whole trip round the **LOOPER**'s section is counted for that song and
-section. **🔁 LoopList** lists the ten sections with the most cycles, the count
-first. Click a row and the song opens, starts playing at that section, and
-the LOOPER switches on — a warm-up list that builds itself. The counts are
-kept on the Performer (`~/.simpleStem-catalog/LOOPS.json`). A section whose
-markers moved by half a second or more counts as a new loop.
+section. The ten sections with the most cycles sit as a bank of buttons at
+the bottom of the sidebar, beneath the setlists and above Settings, each
+labelled with the song, the section and its count. Click one and the song
+opens, starts playing at that section, and the LOOPER switches on — a
+warm-up list that builds itself. The counts are kept on the Performer
+(`~/.simpleStem-catalog/LOOPS.json`). A section whose markers moved by half
+a second or more counts as a new loop.
 
 ## Your own setlists: the drop-down and the three bars
 
-Under the eleven built-in buttons (Top 20 … Protest) is a drop-down that lists
+Under the ten built-in buttons (Top 20 … Protest) is a drop-down that lists
 only the setlists you made, plus **＋ New setlist…**, which asks for a name
 and creates an empty one.
 
