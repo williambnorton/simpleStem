@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # librarian.sh — the Mac mini's switch (the Librarian role).
 #
-# The mini is always-on, mirrors the full library to its external disk, and does
-# the light, I/O-bound work. It does NOT stem (that's the laptop —
+# The mini is always-on, reads the library through Google Drive (Stream files,
+# no external disk since 2026-11-29), and does the light, I/O-bound work. It does NOT stem (that's the laptop —
 # performer.sh). See ARCHITECTURE.md.
 #
 # Long-running services:

@@ -88,7 +88,7 @@ The rest of this doc unpacks each part.
 
 | Machine | Role | RAM | Uptime | Drive mode | Runs | Never runs |
 |---|---|---|---|---|---|---|
-| **Mac mini** | **Librarian** | 8 GB | 24/7 | mirrors Drive to external SSD | `librarian.sh` → `webloc_watch.sh` + daily `catalog.py` | stemming |
+| **Mac mini** | **Librarian** | 8 GB | 24/7 | Google Drive in Stream files mode on its internal disk (no external disk since 2026-11-29) | `librarian.sh` → `webloc_watch.sh` + daily `catalog.py` | stemming |
 | **MacBook Pro** | **Performer** | 36 GB | travels to gigs | streams Drive, pins active jobs | `performer.sh` → `queue_runner.sh` (ingest → Logic stemming queue) + portal | heavy ingest |
 
 The split was reversed in May 2026 (commit `327ff83`). The original

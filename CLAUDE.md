@@ -39,7 +39,7 @@ just by hardware. Three roles share the same Drive folder
 | Role | Hardware (typical) | Drive mode | Responsibility |
 |---|---|---|---|
 | **Performer** — the **live App** | MacBook Pro (36 GB, travels); hostname `Performer` (formerly `doghouse`), prompt `wbn@Performer` | streams Drive, pins active jobs | The portal at gig time. Plays back the six stems (mixed client-side) plus drum patterns and clips. Drives the XR18. Fires automation events. **Must run offline** — no internet at the venue. Also runs the ingest queue and the Logic Pro stemming when home on wifi. |
-| **Song Librarian** | Mac mini (8 GB, 24/7); hostname `Librarian`, prompt `wbn@Librarian` | mirrors Drive to external disk | Curates the song library. `webloc_watch.sh` ingests YouTube URLs, `metadata.py` analyzes BPM/key, `catalog.py` keeps `CATALOG.json` consistent, `mpb_sync.py` pulls Songlist fields. Writes to `STEMS/` and `CATALOG.json`. |
+| **Song Librarian** | Mac mini (8 GB, 24/7); hostname `Librarian`, prompt `wbn@Librarian` | Google Drive in Stream files mode, internal disk only (no external disk since 2026-11-29) | Curates the song library. `webloc_watch.sh` ingests YouTube URLs, `metadata.py` analyzes BPM/key, `catalog.py` keeps `CATALOG.json` consistent, `mpb_sync.py` pulls Songlist fields. Writes to `STEMS/` and `CATALOG.json`. |
 | **Clip Librarian** | Any Mac with Logic Pro + BlackHole | mirrors Drive (or copy out) | Curates the clip library. Uses video downloaders, BlackHole + Logic Pro for hard-to-grab sources, ffmpeg trim. Writes to `CUSTOM_LOOPS/`. **Lives outside the App** — see `clip_librarian/README.md`. |
 
 **Why this split:**
@@ -66,7 +66,9 @@ Why this split (reversed from the original):
   own download). The audio crosses the network once, at home on wifi, and never
   touches the gig tether. (Previously YouTube was hit twice per song.)
 - **The mini's work is light + I/O-bound** (download, slice, tag, queue, index),
-  fine for 8 GB running 24/7 with the library on a big external disk.
+  fine for 8 GB running 24/7. The library is read through Google Drive
+  (Stream files); the mini keeps no mirror on an external disk (Bill
+  2026-11-29: "the google drive is my backup").
 
 ### If you are the Claude on the Performer (laptop)
 
