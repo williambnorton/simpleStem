@@ -7502,6 +7502,46 @@ app.post('/api/recents', (req, res) => {
   res.json({ ok: true, count: r.entries.length });
 });
 
+// ── LoopList (Bill 2026-11-29) ─────────────────────────────────────────
+// How many times each looped section has gone round, so the Performer can
+// offer the ten most-looped sections as a warm-up list. One entry per song
+// + section (start and end within half a second, as the loop overdubs match
+// theirs). Local to the Performer, like RECENTS.json.
+const LOOPS_PATH = path.join(os.homedir(), '.simpleStem-catalog', 'LOOPS.json');
+function loadLoops() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(LOOPS_PATH, 'utf8'));
+    return { loops: Array.isArray(raw?.loops) ? raw.loops : [] };
+  } catch (e) { return { loops: [] }; }
+}
+app.get('/api/looplist', (req, res) => {
+  res.json({ loops: loadLoops().loops.sort((a, b) => b.cycles - a.cycles) });
+});
+app.post('/api/looplist', (req, res) => {
+  const b = req.body || {};
+  const startT = Number(b.startT), endT = Number(b.endT), cycles = Number(b.cycles);
+  if (typeof b.base !== 'string' || !(startT >= 0) || !(endT > startT) || !Number.isInteger(cycles) || cycles < 1 || cycles > 100) {
+    return res.status(400).json({ error: 'need { base, startT, endT, cycles }' });
+  }
+  const songs = libraryCache && libraryCache.data && libraryCache.data.songs;
+  if (!Array.isArray(songs) || !songs.some(x => x.type === 'stems' && x.folderName === b.base)) {
+    return res.status(404).json({ error: 'no such song' });
+  }
+  const r = loadLoops();
+  let e = r.loops.find(l => l.base === b.base && Math.abs(l.startT - startT) < 0.5 && Math.abs(l.endT - endT) < 0.5);
+  if (!e) { e = { base: b.base, cycles: 0 }; r.loops.push(e); }
+  Object.assign(e, {
+    startT, endT, markT: Number(b.markT) >= 0 ? Number(b.markT) : startT,
+    name: String(b.name || '').slice(0, 40), bars: Number(b.bars) || null,
+    cycles: e.cycles + cycles, at: new Date().toISOString(),
+  });
+  try {
+    fs.mkdirSync(path.dirname(LOOPS_PATH), { recursive: true });
+    fs.writeFileSync(LOOPS_PATH, JSON.stringify(r, null, 1) + '\n');
+  } catch (err) { return res.status(500).json({ error: err.message }); }
+  res.json({ ok: true, cycles: e.cycles });
+});
+
 // Favorites listing — walks the library cache and returns the bases of
 // every song with meta.favorite === true. Caps at RECENTS_CAP so the
 // client's synthetic gig stays manageable.

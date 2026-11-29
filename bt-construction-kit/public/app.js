@@ -1149,6 +1149,9 @@ const PROTEST_GIG_SLUG     = '__protest_songs__';   // tag = 'protest'
 // play, not just what you starred. Capped at 20 songs, resolved from
 // mergedLibrary at load time so a fresh play count surfaces instantly.
 const TOP20_GIG_SLUG       = '__top20__';
+// LoopList (Bill 2026-11-29): the ten most-looped sections, by cycles, for
+// warm-ups. A row opens its song at the section with the LOOPER on.
+const LOOPLIST_GIG_SLUG    = '__looplist__';
 const SINGER_GIG_MAP = {
   [BILL_GIG_SLUG]: 'Bill',
   [MATT_GIG_SLUG]: 'Matt',
@@ -1169,6 +1172,7 @@ const SYNTHETIC_GIG_SLUGS = new Set([
   ROUND_ROBIN_GIG_SLUG,
   PROTEST_GIG_SLUG,
   TOP20_GIG_SLUG,
+  LOOPLIST_GIG_SLUG,
 ]);
 
 // localStorage warm-cache keys. We paint the sidebar from these before the
@@ -1249,6 +1253,7 @@ function paintGigPicker(gigs, playlistSetlists, manualSetlists) {
   // recently land in Recents (cap 50); songs starred via the title-row
   // star button land in Favorites (cap 50).
   options.push(`<option value="${TOP20_GIG_SLUG}">🏆 Top 20 by Plays</option>`);
+  options.push(`<option value="${LOOPLIST_GIG_SLUG}">🔁 LoopList (top 10 loops)</option>`);
   options.push(`<option value="${RECENTS_GIG_SLUG}">⟲ Recents (last 50)</option>`);
   options.push(`<option value="${FAVORITES_GIG_SLUG}">★ Favorites</option>`);
   options.push(`<option value="${FRESH_GIG_SLUG}">🆕 Fresh Stems (levels to-do)</option>`);
@@ -1281,7 +1286,7 @@ function paintGigPicker(gigs, playlistSetlists, manualSetlists) {
   const slugExists = (s) => {
     if (s === YOUTUBE_SYNC_GIG_SLUG)    return playlistSetlists.length > 0;
     if (s === MANUAL_SETLISTS_GIG_SLUG) return manualSetlists.length > 0;
-    if (s === RECENTS_GIG_SLUG || s === FAVORITES_GIG_SLUG || s === TOP20_GIG_SLUG) return true;
+    if (s === RECENTS_GIG_SLUG || s === FAVORITES_GIG_SLUG || s === TOP20_GIG_SLUG || s === LOOPLIST_GIG_SLUG) return true;
     if (s in SINGER_GIG_MAP || s === ROUND_ROBIN_GIG_SLUG) return true;
     return gigs.some(g => g.slug === s);
   };
@@ -1498,6 +1503,56 @@ function loadTop20Gig() {
   };
 }
 
+// LoopList pseudo-gig (Bill 2026-11-29). The server keeps a cycle count per
+// song + section; the ten highest whose song is still in the library are
+// listed. Read-only; the loader runs on every click, so counts are current.
+async function loadLoopListGig() {
+  let loops = [];
+  try {
+    const r = await fetch('/api/looplist');
+    if (r.ok) loops = (await r.json()).loops || [];
+  } catch (e) {}
+  const songs = loops.filter(l => findMergedForBase(l.base)).slice(0, 10)
+    .map(l => ({ song_base: l.base, title: '', loop: l }));
+  return {
+    slug: LOOPLIST_GIG_SLUG, title: 'LoopList (top 10 loops)',
+    readOnly: true, synthetic: true, syntheticKind: 'looplist',
+    setlists: songs.length ? [{ title: 'Top 10 loops by cycles', songs, origin: 'looplist' }] : [],
+  };
+}
+// Where a LoopList row starts playing: just inside its section.
+function loopSeekT(loop) { return Math.max(loop.markT, loop.startT) + 0.02; }
+// A LoopList row was clicked: once its song is playing and its markers are
+// in, switch the LOOPER on at that section.
+let loopArmToken = 0;
+async function armLooperWhenPlaying(base, loop) {
+  const token = ++loopArmToken;
+  await automationLoading;
+  const t0 = Date.now();
+  const timer = setInterval(() => {
+    if (token !== loopArmToken || Date.now() - t0 > 15000) { clearInterval(timer); return; }
+    if (_clickInProgress || !isPlaying || automationCurrentBase !== base) return;
+    if (!window.songBeatGrid && Date.now() - t0 < 8000) return;   // the loop's edges lock to downbeats
+    clearInterval(timer);
+    const t = currentPlayheadSec();
+    if (t < loopSeekT(loop) - 1 || t > loop.endT - 0.1) seekAllAudioTo(loopSeekT(loop));
+    if (!sectionLooperActive) toggleSectionLooper();
+  }, 200);
+}
+// Each whole trip round the LOOPER's section is counted for the LoopList.
+function noteLoopCycles(n) {
+  const r = sectionLooperRange;
+  if (!r || !automationCurrentBase) return;
+  fetch('/api/looplist', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      base: automationCurrentBase, startT: r.startT, endT: r.endT, markT: r.origStartT,
+      name: SECTION_COLORS[r.color]?.name || 'section', bars: r.bars || null, cycles: n,
+    }),
+  }).catch(() => {});
+}
+
 // ── Setlist Switcher (Bill 2026-10-18) ─────────────────────────────────
 // Flat radio-button grid at the top of the sidebar. Each button loads a
 // setlist directly; no gig-first navigation. v1 ships one button per
@@ -1516,6 +1571,7 @@ function renderSetlistSwitcher(gigs, manualSetlists, playlistSetlists) {
   // setlists, in a separator-marked band.
   const PSEUDO = [
     { slug: TOP20_GIG_SLUG,           label: '🏆 Top 20',     kind: 'pseudo' },
+    { slug: LOOPLIST_GIG_SLUG,        label: '🔁 LoopList',   kind: 'pseudo' },
     { slug: FAVORITES_GIG_SLUG,       label: '★ Favorites',   kind: 'pseudo' },
     { slug: RECENTS_GIG_SLUG,         label: '⟲ Recents',     kind: 'pseudo' },
     { slug: FRESH_GIG_SLUG,           label: '🆕 Fresh',       kind: 'pseudo' },
@@ -1683,6 +1739,8 @@ async function loadActiveGig(slug) {
         activeGig = loadTagGig(PROTEST_GIG_SLUG, 'protest', 'Protest Songs');
       } else if (slug === TOP20_GIG_SLUG) {
         activeGig = loadTop20Gig();
+      } else if (slug === LOOPLIST_GIG_SLUG) {
+        activeGig = await loadLoopListGig();
       }
       // Task #126: normalize slug → song_base for every synthetic gig
       // too. Playlist-origin setlists come from mpb_sync.py so they
@@ -1699,6 +1757,7 @@ async function loadActiveGig(slug) {
           slug === ROUND_ROBIN_GIG_SLUG     ? '(no singer-tagged songs yet — set Singer in the library rows)' :
           slug === PROTEST_GIG_SLUG         ? '(no songs tagged "protest" yet — set tags via ⋯ menu on a library row)' :
           slug === TOP20_GIG_SLUG           ? '(no songs with a play count yet — press Play on a song to start the count)' :
+          slug === LOOPLIST_GIG_SLUG        ? '(no loops counted yet — switch the LOOPER on while a song plays)' :
                                               '(empty)';
         activeGig.setlists = [{ title: placeholderTitle, songs: [] }];
       }
@@ -1921,7 +1980,9 @@ function loadGigSetlistSong(setlistIdx, songIdx) {
     localStorage.setItem(LAST_SONG_BASE_KEY, entry.song_base);
   } catch (e) {}
   ensurePlayerVisible();
-  loadSong(setlistPlayVariant(merged), { autoplay: true });
+  // A LoopList row starts at its section and switches the LOOPER on.
+  loadSong(setlistPlayVariant(merged), entry.loop ? { autoplay: true, resumeAt: loopSeekT(entry.loop) } : { autoplay: true });
+  if (entry.loop) armLooperWhenPlaying(entry.song_base, entry.loop);
   renderGigSidebar();
 }
 
@@ -2375,7 +2436,9 @@ function renderOneGigSetlist(sl, idx) {
     // fallback, switching to the YouTube Sync gig crashes renderGigSidebar
     // with "Cannot read properties of null (reading 'replace')".
     const fallbackName = (s.song_base || s.title || '(unmatched)').replace(/_/g, ' ');
-    const title = (merged && merged.title) || fallbackName;
+    let title = (merged && merged.title) || fallbackName;
+    // A LoopList row: cycle count first, then the song and its section.
+    if (s.loop) title = `${s.loop.cycles}× · ${title} · ${s.loop.name || 'section'} ${formatTime(s.loop.startT)}`;
     const artist = (merged && merged.artist) || '';
     const row = document.createElement('div');
     row.className = 'sls-row';
@@ -9024,7 +9087,7 @@ function loadSong(song, opts) {
   if (typeof refreshLyricsForNewSong === 'function') refreshLyricsForNewSong();
   // Load this song's MIDI automation so the lane shows its markers and the
   // dispatcher fires events during playback.
-  loadAutomationForSong(_songBaseForRestore);
+  automationLoading = loadAutomationForSong(_songBaseForRestore);
   // Kick off server-side precache so subsequent plays of this song are
   // hot. Fire-and-forget; the audio elements still drive the immediate
   // first-play stream. This dramatically reduces the cold-fetch wait for
@@ -12799,6 +12862,7 @@ let automationLastTime    = 0;    // for forward-only event firing
 let automationDispatchTimer = null;
 let automationEditingIdx  = null; // null = adding; otherwise index into events
 let automationCurrentBase = null; // which song's events we're showing
+let automationLoading = null;     // promise of the current song's loadAutomationForSong
 // In-memory edits NEVER auto-save (Bill 2026-07-10: the song-end auto-save
 // is retired). The user explicitly commits via the SAVE button; CLEAR and a
 // confirmed lyrics-replace also persist their own wipe. `automationDirty`
@@ -14158,10 +14222,13 @@ async function setupSeamlessLoop(startT, endT) {
   // timeline UI reads media currentTime, so the playhead now follows the
   // loop exactly, wraps included, and disengage hands off with no jump.
   const sectionLen = endT - startT;
+  let cyclesCounted = 0;   // LoopList: whole trips round this loop so far
   if (loopSyncTimer) clearInterval(loopSyncTimer);
   loopSyncTimer = setInterval(() => {
     if (myGen !== loopGeneration || !audioCtx || sectionLen <= 0) return;
     const elapsed = (audioCtx.currentTime - loopStartedAtCtxT) * loopPlaybackRate;
+    const cyclesDone = Math.floor(elapsed / sectionLen);
+    if (cyclesDone > cyclesCounted) { noteLoopCycles(cyclesDone - cyclesCounted); cyclesCounted = cyclesDone; }
     const posT = startT + (((loopInitialOffset + elapsed) % sectionLen) + sectionLen) % sectionLen;
     for (const ae of Object.values(audioElements)) {
       if (!ae || !audioHasSrc(ae)) continue;
