@@ -75,7 +75,10 @@ if [[ "$LOCAL" == "$REMOTE" ]]; then
 fi
 
 # ---- Dirty clone blocks the update ---------------------------------------
-if [[ -n "$(git -C "$BASE" status --porcelain 2>/dev/null)" ]]; then
+# Only edits to TRACKED files count. A stray untracked file (a leftover
+# README.html blocked every update on the mini, 2026-11) cannot be lost by a
+# fast-forward; if it collides with an incoming file the pull itself refuses.
+if [[ -n "$(git -C "$BASE" status --porcelain --untracked-files=no 2>/dev/null)" ]]; then
   log "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
   log "!! LOCAL CHANGES BLOCK AUTO-UPDATE on $HOST_LC"
   log "!! origin/main is at ${REMOTE:0:10} but this clone has uncommitted edits."
