@@ -399,8 +399,9 @@ show nothing new.
 - **Spread** puts one piece on each amp round the circle — kick D, snare V, toms G, hi-hat P, cymbals O,
   percussion B — and every piece on L and R. **Drum amp** puts all six back on D.
 - Output Routing (All Amps, Split, Flip, Swirl) moves the six stems, not the kit pieces.
-- Where the app silences the drum stem — the LOOPER, MPL as the drum track — the pieces are silent
-  too; the LOOPER loops the whole drum stem.
+- In the LOOPER the six pieces loop in place of the whole drum stem, so their faders, M and S work
+  in a loop as they do in the song, and a muted Drums strip leaves them playing. Where the app
+  silences the drum stem for MPL as the drum track, the pieces are silent too.
 - If a piece cannot play (still loading, missing), the whole drum stem plays instead, so the drums
   never drop out. Pieces are cached for gigs with the rest of the song's stems.
 

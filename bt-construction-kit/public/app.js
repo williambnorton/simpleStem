@@ -14118,11 +14118,11 @@ async function setupSeamlessLoop(startT, endT) {
   // that to ~300 ms, plus the actual buffer-source wiring is now
   // synchronous so all six stems start at the SAME audioCtx instant
   // (no perceptible lead-in stagger).
-  const channels = Object.keys(audioElements);
-  const decoded = await Promise.all(channels.map(async (chan) => {
-    const ae = audioElements[chan];
+  // KIT on: the six drum pieces loop too, in place of the drum stem (kit-drums.js).
+  const items = Object.keys(audioElements).map(chan => ({ chan, ae: audioElements[chan], nodes: stripNodes[chan] }))
+    .concat(typeof kitLoopItems === 'function' ? kitLoopItems() : []);
+  const decoded = await Promise.all(items.map(async ({ chan, ae, nodes }) => {
     if (!ae || !ae.src) return null;
-    const nodes = stripNodes[chan];
     if (!nodes) return null;
     try {
       const resp = await fetch(ae.src);
@@ -14166,9 +14166,13 @@ async function setupSeamlessLoop(startT, endT) {
   }
   allLoopBufferSources.clear();
 
+  // The pieces loop only as a full set of six; then the drum stem's loop goes
+  // through the kit's duck, which keeps it shut while the pieces play.
+  const kitLoops = decoded.filter(x => x && x.chan.startsWith('kit:')).length === 6;
   const sources = {};
   for (const item of decoded.filter(Boolean)) {
     const { chan, ae, nodes, fullBuffer, startSample, loopLen, sr } = item;
+    if (chan.startsWith('kit:') && !kitLoops) continue;
     const buf = audioCtx.createBuffer(fullBuffer.numberOfChannels, loopLen, sr);
     // 8 ms equal-power crossfade at the seam (Bill 2026-10-28): the loop's
     // last 8 ms blend into the audio just BEFORE the loop start, so the
@@ -14195,7 +14199,7 @@ async function setupSeamlessLoop(startT, endT) {
     // to animate the playhead. The BufferSource feeds stripGain in
     // parallel; mediaMute=0 means the MediaElement audio adds nothing.
     if (nodes.mediaMute) nodes.mediaMute.gain.value = 0;
-    src.connect(nodes.preFader || nodes.stripGain);
+    src.connect(chan === 'drums' && kitLoops ? kitNodes.duck : (nodes.preFader || nodes.stripGain));
     const offset = Math.max(0, Math.min(loopLen / sr, rawOffset));
     src.start(0, offset);
     sources[chan] = src;
@@ -14213,6 +14217,7 @@ async function setupSeamlessLoop(startT, endT) {
   }
 
   loopBufferSources = sources;
+  if (typeof kitLoopSet === 'function') kitLoopSet(kitLoops);
   loopStartedAtCtxT = audioCtx.currentTime;
   loopPlaybackRate = mediaRate;
   loopInitialOffset = Math.max(0, Math.min(endT - startT, rawOffset));
@@ -14303,6 +14308,7 @@ function tearDownSeamlessLoop() {
 
   loopSavedAEVolumes = {};
   loopBufferSources = {};
+  if (typeof kitLoopSet === 'function') kitLoopSet(false);   // the pieces go back to their elements
   loopStartedAtCtxT = 0;
   loopInitialOffset = 0;
   loopPlaybackRate = 1;

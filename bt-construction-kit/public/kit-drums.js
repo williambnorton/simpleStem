@@ -6,8 +6,9 @@
 // drum stem's transport, and the Drums strip stays their master: its fader, M, S and
 // boost scale all six. Each piece has a strip like a stem's: the ring of amp buttons,
 // a fader with its preset buttons (80% is the level the piece has in the drum stem),
-// M and S, and a level fill. Wherever the app silences the drum stem itself (LOOPER, MPL
-// drums) the pieces are silent too. If a piece cannot play (not loaded, stalled),
+// M and S, and a level fill. In the LOOPER the pieces loop from their own buffers in place
+// of the drum stem's loop (Bill 2026-11-29). Where the app silences the drum stem for MPL
+// drums the pieces are silent too. If a piece cannot play (not loaded, stalled),
 // the whole drum stem comes back, so the drums never drop out.
 //
 // KIT is ON by default (Bill 2026-11-23). While the Drums strip is an MPL strip (INPUT ROUTING:
@@ -150,17 +151,18 @@ function kitWire() {
   n.pre = audioCtx.createGain(); n.pre.gain.value = 0; n.pre.connect(dn.meter);
   for (const p of KIT_PIECES) {
     const src = audioCtx.createMediaElementSource(kitEls[p.id]);
+    const gate = audioCtx.createGain();                             // closed while the LOOPER plays the piece from its loop buffer
     const fader = audioCtx.createGain();
     const group = audioCtx.createGain(); group.gain.value = 0;      // follows the Drums strip
     const split = audioCtx.createChannelSplitter(2);
     const mono = audioCtx.createGain();                             // an amp gets left + right, halved
     mono.channelCount = 1; mono.channelCountMode = 'explicit'; mono.channelInterpretation = 'speakers';
     const tone = audioCtx.createBiquadFilter(); tone.type = 'highshelf'; tone.frequency.value = TONE_HZ;      // the piece's tone dial
-    src.connect(fader); fader.connect(tone); tone.connect(group); group.connect(split); group.connect(mono);
+    src.connect(gate); gate.connect(fader); fader.connect(tone); tone.connect(group); group.connect(split); group.connect(mono);
     src.connect(n.pre);
     const meter = audioCtx.createAnalyser(); meter.fftSize = 1024; meter.smoothingTimeConstant = 0;   // the strip's level fill, pre-fader
     src.connect(meter);
-    n.piece[p.id] = { fader, tone, group, split, mono, meter };
+    n.piece[p.id] = { gate, fader, tone, group, split, mono, meter };
   }
   kitNodes = n;
   kitApplyFaders();
@@ -168,6 +170,23 @@ function kitWire() {
   for (const p of KIT_PIECES) kitApplyRoutes(p.id);
   // follow the drum stem's transport at once, not a tick later
   for (const ev of ['play', 'pause', 'seeking', 'ratechange']) audioElements.drums.addEventListener(ev, () => { try { kitTick(); } catch (e) {} });
+}
+
+// LOOPER (Bill 2026-11-29): with KIT on, the six pieces loop from their own buffers in place of
+// the drum stem's loop, so their faders, M and S — and a muted Drums strip — work in a loop as
+// they do in the song. setupSeamlessLoop (app.js) takes the pieces from kitLoopItems, shaped like
+// its stems (the gate is the piece's mediaMute, its fader the place the loop buffer plugs in),
+// and reports through kitLoopSet whether all six are looping.
+let kitLooping = false;
+function kitLoopItems() {
+  if (!kitNodes || !kit.on || !kitSong || kitFailed) return [];
+  return KIT_PIECES.map(p => ({ chan: 'kit:' + p.id, ae: kitEls[p.id], nodes: { mediaMute: kitNodes.piece[p.id].gate, preFader: kitNodes.piece[p.id].fader } }));
+}
+function kitLoopSet(on) {
+  kitLooping = on;
+  if (!on && kitNodes) for (const p of KIT_PIECES) kitNodes.piece[p.id].gate.gain.value = 1;
+  kitLastG = -1;
+  try { kitTick(); } catch (e) {}
 }
 
 // The level the Drums strip gives the pieces: its fader, its boost and the
@@ -232,15 +251,16 @@ function kitTick() {
   }
   if (!kitSong && kitWasLive === false && kitLastG === 0) return;      // nothing to play, graph already at rest
   const dn = stripNodes.drums, d = audioElements.drums;
-  const live = kit.on && kitReady();
+  const live = kit.on && (kitLooping || kitReady());   // the loop buffers do not wait on the elements
   if (live !== kitWasLive) { kitWasLive = live; kitPaint(); }
-  const stem = dn.mediaMute.gain.value * dn.preFader.gain.value;   // 0 while the app has the drum stem silenced (LOOPER, MPL drums)
+  const stem = (kitLooping ? 1 : dn.mediaMute.gain.value) * dn.preFader.gain.value;   // 0 while the app has the drum stem silenced (MPL drums; a LOOPER running without the pieces)
   const g = live ? kitGroupLevel() * stem : 0;
   if (g !== kitLastG && performance.now() >= kitHoldUntil) {
     kitLastG = g;
     for (const p of KIT_PIECES) kitNodes.piece[p.id].group.gain.setTargetAtTime(g, audioCtx.currentTime, 0.012);
   }
-  const duck = live ? 0 : 1, pre = live ? stem : 0;
+  const stemLoop = !kitLooping && Object.keys(loopBufferSources || {}).length > 0;   // the LOOPER is playing the whole drum stem
+  const duck = live && !stemLoop ? 0 : 1, pre = live ? stem : 0;
   if (kitNodes.duck.gain.value !== duck) kitNodes.duck.gain.value = duck;
   if (kitNodes.pre.gain.value !== pre) kitNodes.pre.gain.value = pre;
 
@@ -279,7 +299,7 @@ function kitTick() {
 function kitGateAt(stemOn, when) {
   if (!kitNodes) return;
   const dn = stripNodes.drums;
-  const g = stemOn && kit.on && kitReady() ? kitGroupLevel() * dn.mediaMute.gain.value : 0;
+  const g = stemOn && kit.on && (kitLooping || kitReady()) ? kitGroupLevel() * (kitLooping ? 1 : dn.mediaMute.gain.value) : 0;
   for (const p of KIT_PIECES) { const gp = kitNodes.piece[p.id].group.gain; try { gp.cancelScheduledValues(when); gp.setValueAtTime(g, when); } catch (e) {} }
   kitHoldUntil = performance.now() + (when - audioCtx.currentTime) * 1000 + 30;
 }
