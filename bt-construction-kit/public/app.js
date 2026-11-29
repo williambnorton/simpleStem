@@ -13353,12 +13353,9 @@ function attachSectionDividerHandlers(node, idx) {
       // strip deletes it.
       if (!dragging && downInStrip) { deleteSectionDividerAt(idx); return; }
       if (dragging) {
-        // Snap window scales with zoom — when the user has zoomed in to
-        // fine-tune a loop boundary, a 2-second candidate magnet would
-        // swallow every drag. Pin the window to ≤ 4 % of the visible span
-        // (≤ 0.4 s when looking at a 10-s window, ≤ 0.04 s at 1 s), and
-        // skip the BPM-grid fallback entirely past ~10x zoom — the user
-        // is asking for raw fine control, not musical alignment.
+        // The dropped marker snaps to the beat grid (snapSectionTime): the
+        // nearest downbeat normally, the nearest beat past ~10x zoom, where
+        // the user is fine-tuning a loop boundary.
         const dur = songDurationSec();
         const { span } = getViewWindow(dur);
         const zoomFactor = (dur > 0 && span > 0) ? (dur / span) : 1;
@@ -14010,8 +14007,8 @@ function onSectionStripClick(ev) {
 function addSectionDividerAt(rawT) {
   const dur = songDurationSec();
   if (!dur) return;
-  // Same zoom-scaled snap as a divider drag: generous at 1×, raw when
-  // zoomed in for fine placement.
+  // Same zoom-scaled snap as a divider drag: the nearest downbeat at 1×,
+  // the nearest beat when zoomed in for fine placement.
   const { span } = getViewWindow(dur);
   const zoomFactor = span > 0 ? dur / span : 1;
   const t = snapSectionTime(rawT, {
@@ -15193,22 +15190,19 @@ function snapTimeToBeat(t) {
   return Math.max(0, Math.round(gridT * 100) / 100);
 }
 
-// Section-specific snap: the nearest downbeat when the song has a beat
-// grid, otherwise the regular snapTimeToBeat (BPM-grid + onset refine).
+// Section-specific snap. A marker ALWAYS lands on the beat grid, so a looped
+// section has no seam (Bill 2026-11-29):
+//   - normally the nearest 1 (downbeat lock, Bill 2026-10-28: every section
+//     is whole bars);
+//   - past 10× zoom (opts.allowBeatFallback=false, a fine-placement drag)
+//     the nearest beat — finer, but still on the grid (it used to stay raw);
+//   - a song with no beat grid: the regular snapTimeToBeat (BPM grid + onset
+//     refine).
 function snapSectionTime(t, opts) {
-  // opts.allowBeatFallback=false skips the snap entirely so a fine-tune
-  // drag at high zoom doesn't get re-quantized to a beat.
-  const allowBeatFallback = !(opts && opts.allowBeatFallback === false);
-  // Downbeat lock (Bill 2026-10-28): with a beat grid, a marker lands on
-  // the nearest 1 so every section is whole bars and loops line up. Fine
-  // drags past 10× zoom (allowBeatFallback=false) stay unsnapped.
-  if (allowBeatFallback) {
-    const db = songDownbeats();
-    if (db) return Math.max(0, Math.round(nearestIn(db, t) * 1000) / 1000);
-  }
-  if (!allowBeatFallback) {
-    return Math.max(0, Math.round(t * 1000) / 1000);
-  }
+  const fine = !!(opts && opts.allowBeatFallback === false);
+  const g = window.songBeatGrid;
+  const grid = fine ? (g && Array.isArray(g.beats) && g.beats.length >= 2 ? g.beats : null) : songDownbeats();
+  if (grid) return Math.max(0, Math.round(nearestIn(grid, t) * 1000) / 1000);
   return snapTimeToBeat(t);
 }
 

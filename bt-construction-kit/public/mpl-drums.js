@@ -468,11 +468,11 @@ const mplPartsOn = () => Object.keys(mplParts).filter(c => mplParts[c]);
 /* How hard the notes play. The drum track and a strip's own MPL part: that strip's fader, M and S —
    80% (where the fader rests) plays the velocities as written; muted, or another strip soloed, is
    silence. A D send: its strip's fader only, because M and S there belong to the stem that is still playing. */
-function mplDrumsLevel(chan, own) {
+function mplDrumsLevel(chan, own, ignoreMute) {
   const ms = mixerState;
   if (!ms || !(currentMasterVolume > 0)) return 0;
   if (own == null ? chan === 'drums' : own) {              // the drum track, or a strip's own MPL part: M and S act on it
-    if (ms.muted[chan]) return 0;
+    if (ms.muted[chan] && !ignoreMute) return 0;           // ignoreMute: the kit pieces, which the Drums mute leaves alone (Bill 2026-11-29)
     if (Object.values(ms.soloed).some(Boolean) && !ms.soloed[chan]) return 0;
   }
   const mine = (own == null ? chan === 'drums' : own) && mplFaderOn(chan);   // an MPL strip: its own MPL fader
@@ -518,7 +518,7 @@ function mplDrumsTick() {
     const x = mplSrcOf(s) === 'exact', part = x ? (mplExactLoad(s) || {}).part : mplDrums.parts[s];   // its transcription, or its part of the song MPL
     if (part) targets.push({ id: s, level: mplDrumsLevel(s, true), part, x });
   }
-  for (const p of kp) targets.push({ id: 'k.' + p, strip: 'drums', kit: p, level: mplDrumsLevel('drums'), part: mplExact.stems[p].part });
+  for (const p of kp) targets.push({ id: 'k.' + p, strip: 'drums', kit: p, level: mplDrumsLevel('drums', null, true), part: mplExact.stems[p].part });
   for (const s of ovs) targets.push({ id: 'ov.' + s, strip: s, level: mplDrumsLevel(s, true), part: mplDrums.overlays[s], ov: true });   // heard with the stem, at the strip's level
   const live = targets.filter(t => t.level > 0);
   if (!c || !live.length) { if (F.tag) mplDrumsCancel(); return; }

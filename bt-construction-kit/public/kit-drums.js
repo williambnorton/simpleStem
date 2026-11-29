@@ -170,6 +170,18 @@ function kitWire() {
   for (const ev of ['play', 'pause', 'seeking', 'ratechange']) audioElements.drums.addEventListener(ev, () => { try { kitTick(); } catch (e) {} });
 }
 
+// The level the Drums strip gives the pieces: its fader, its boost and the
+// master, and silence when another stem is soloed and Drums is not — but NOT
+// its mute (Bill 2026-11-29: "jam along with the hi-hat alone"). Muting the
+// drum track leaves the pieces to their own M and S.
+function kitGroupLevel() {
+  const dn = stripNodes.drums;
+  if (!mixerState.muted.drums) return dn.stripGain.gain.value;
+  if (Object.values(mixerState.soloed).some(Boolean) && !mixerState.soloed.drums) return 0;
+  const boostDb = (mixerState.boost && mixerState.boost.drums) || 0;
+  return mixerState.volumes.drums * Math.max(0, Math.min(1, currentMasterVolume)) * Math.pow(10, boostDb / 20);
+}
+
 // M and S work among the six pieces as they do among the six stems.
 function kitApplyFaders() {
   if (!kitNodes) return;
@@ -223,7 +235,7 @@ function kitTick() {
   const live = kit.on && kitReady();
   if (live !== kitWasLive) { kitWasLive = live; kitPaint(); }
   const stem = dn.mediaMute.gain.value * dn.preFader.gain.value;   // 0 while the app has the drum stem silenced (LOOPER, MPL drums)
-  const g = live ? dn.stripGain.gain.value * stem : 0;
+  const g = live ? kitGroupLevel() * stem : 0;
   if (g !== kitLastG && performance.now() >= kitHoldUntil) {
     kitLastG = g;
     for (const p of KIT_PIECES) kitNodes.piece[p.id].group.gain.setTargetAtTime(g, audioCtx.currentTime, 0.012);
@@ -267,7 +279,7 @@ function kitTick() {
 function kitGateAt(stemOn, when) {
   if (!kitNodes) return;
   const dn = stripNodes.drums;
-  const g = stemOn && kit.on && kitReady() ? dn.stripGain.gain.value * dn.mediaMute.gain.value : 0;
+  const g = stemOn && kit.on && kitReady() ? kitGroupLevel() * dn.mediaMute.gain.value : 0;
   for (const p of KIT_PIECES) { const gp = kitNodes.piece[p.id].group.gain; try { gp.cancelScheduledValues(when); gp.setValueAtTime(g, when); } catch (e) {} }
   kitHoldUntil = performance.now() + (when - audioCtx.currentTime) * 1000 + 30;
 }
@@ -388,11 +400,11 @@ function kitPaint() {
   const on = document.getElementById('kit-on');
   on.textContent = kit.on ? 'KIT ON' : 'KIT OFF'; on.classList.toggle('active', kit.on);
   document.getElementById('kit-status').textContent =
-    mpl ? 'MPL: each fader sets how hard that drum\'s notes play (80% = as written). M and S work among the pieces; the Drums fader, M and S control them all.'
+    mpl ? 'MPL: each fader sets how hard that drum\'s notes play (80% = as written). M and S work among the pieces; the Drums fader and S control them all (M on Drums does not mute the pieces).'
     : !kit.on ? 'Off — the whole drum stem is playing. Click KIT to play the six pieces on their own faders and amps.'
     : kitFailed ? 'The pieces would not load — the whole drum stem is playing.'
     : !live ? 'Loading the six pieces… the whole drum stem plays until they are ready.'
-    : 'Six pieces in place of the drum stem. The Drums fader, M and S control them all.';
+    : 'Six pieces in place of the drum stem. The Drums fader and S control them all; M on Drums does not mute the pieces (use each piece\'s own M and S).';
   const stereo = typeof outputChannelCount !== 'undefined' && outputChannelCount <= 2;
   for (const strip of panel.querySelectorAll('.kit-strip')) {
     const id = strip.dataset.kit, mf = kitMplFader(id), pm = kitPieceMode(id), vol = mf ? kit.mplVol : kit.vol;

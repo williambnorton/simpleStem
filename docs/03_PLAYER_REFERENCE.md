@@ -77,9 +77,10 @@ divider at the playhead. Each number has a color and a default name:
 | 2 | Verse (blue) | 5 | Solo (orange) | 8 | Break (gray) |
 | 3 | Chorus (red) | 6 | Pre (yellow) | 9 | Tag (pink) |
 
-- Placement **snaps** to an auto-detected boundary within ±2 seconds (the
-  faint vertical ticks show where the detector thinks sections start);
-  otherwise it snaps to the BPM grid.
+- A marker always lands on the song's beat grid, so a looped section has no
+  seam: placing or dragging one snaps it to the nearest downbeat (the 1 of
+  a bar); zoomed in past 10× it snaps to the nearest beat instead, for
+  finer placement. ← / → move a marker one bar, Shift + ← / → one beat.
 - **Drag** a divider to move it. **Click** a section label to rename or
   recolor it via the picker. Delete a divider with its **×** or a
   right-click; the previous section absorbs the gap.
@@ -387,7 +388,9 @@ show nothing new.
   that swaps the piece's audio for its MPL transcription; hold it (or Option-click) to hear both. The number
   is how much of the transcription lines up with the audio. See
   [19_MPL_LIBRARY.md](19_MPL_LIBRARY.md), "INPUT ROUTING: MPL | STEM, and MPL strips".
-- **The Drums strip is the kit's master.** Its fader, M, S and boost scale all six pieces.
+- **The Drums strip is the kit's master level.** Its fader, S and boost scale all six pieces. Its **M does
+  not mute the pieces** (2026-11-29): mute the drum track and each piece still follows its own M and S, so
+  S on Hi-Hat plays the hi-hat alone.
 - **Each piece has a strip built like a stem's**, in the order Kick, Snare, Toms, Hi-Hat, Cymbals, Perc: the
   ring of buttons (L and R are the mains, V D B G P O the six amps; a lit button sends the piece there, and
   an amp gets the piece's left and right mixed to one signal), a fader with the 100/75/50/10/5 buttons,
