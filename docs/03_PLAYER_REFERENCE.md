@@ -166,6 +166,15 @@ Right side — managing the timeline as a whole:
   these lights the **●** dot. The stems' levels and mutes are also on the
   timeline (INIT and the fade markers), which goes on steering them while
   the song plays.
+  **While the LOOPER is on, nothing you change on the strips belongs to
+  the song:** the dot stays as it was, SAVE stores the strips from before
+  the loop, and when the LOOPER goes off (or you pause) the strips go back
+  to how they were when it went on.
+- **Clip pad** — the Clip Library's sixteen newest clips sit as small
+  violet buttons round the edge of the transport panel. A click plays the
+  clip on top of whatever is playing, without pausing it; a click on a
+  sounding clip stops it. (The timeline's **+ Clip** action is different:
+  it pauses the song for the clip.)
 - **CLEAR** — *"Remove every action on this song's timeline."* Red for a
   reason.
 

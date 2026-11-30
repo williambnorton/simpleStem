@@ -1375,6 +1375,26 @@ select {
   color: var(--text-muted);
 }
 .playback-controls { position: relative; }
+/* CLIP PAD (Bill 2026-11-30): the Clip Library's clips as small buttons round the edge of the
+   transport panel. Pills in violet, so they do not read as transport buttons. */
+.playback-controls.has-clip-pad { padding-top: 36px; padding-bottom: 36px; }
+.clip-pad-edge { position: absolute; display: flex; gap: 4px; }
+.clip-pad-top, .clip-pad-bottom { left: 8px; right: 8px; justify-content: center; }
+.clip-pad-top { top: 6px; }
+.clip-pad-bottom { bottom: 6px; flex-direction: row-reverse; }
+.clip-pad-left, .clip-pad-right { top: 36px; bottom: 36px; flex-direction: column; justify-content: center; width: 92px; }
+.clip-pad-left { left: 8px; flex-direction: column-reverse; }
+.clip-pad-right { right: 8px; }
+.clip-pad-btn {
+  flex: 1 1 0; min-width: 0; max-width: 112px; height: 22px; padding: 0 8px;
+  border: 1px solid #6d4bd1; border-radius: 11px;
+  background: #ede7ff; color: #3d2a86;
+  font: 700 11px/20px inherit; font-family: inherit;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+}
+.clip-pad-left .clip-pad-btn, .clip-pad-right .clip-pad-btn { flex: 0 0 22px; max-width: none; }
+.clip-pad-btn:hover { background: #dcd0ff; }
+.clip-pad-btn.sounding { background: #6d4bd1; color: #fff; }
 
 /* ============================================================
    BIG-DISPLAY LAYOUT (≥ 1600px wide)

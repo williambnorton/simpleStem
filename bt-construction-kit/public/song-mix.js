@@ -7,11 +7,16 @@
 // A song that has never been saved leaves the strips as they are. The stems' levels and mutes
 // also live on the timeline (INIT and the fade markers), which goes on steering them while
 // the song plays; that is why they do not count towards the unsaved-changes dot here.
+//
+// LOOPER (Bill 2026-11-30): "during a loop, I may drop instruments as part of play, not to be
+// permanent to the song." The strips are noted when the LOOPER goes on and put back when it
+// goes off; while it is on, the dot and SAVE see the strips as they were before the loop.
 const MIX_STEMS = ['vocals', 'drums', 'bass', 'guitar', 'piano', 'other'];
 let mixBase = null;         // the song the baseline belongs to
 let mixBaseline = null;     // the saved (or as-loaded) settings the unsaved dot compares with; null: not settled yet
 let mixPendingMpl = null;   // { base, mpl }: saved MPL switches waiting for the song's MPL (and a first click)
 let mixWasDirty = false;
+let mixLoopSnap = null;     // the strips as they stood when the LOOPER went on
 
 function songMixSnapshot() {
   const swirlAll = outputMode === 'swirl', normal = swirlAll ? baseMatrixFor('normal') : null;   // a swirl is saved as the amps it started from
@@ -44,15 +49,32 @@ function mixDirtyView(m) {
   for (const s of MIX_STEMS) { delete c.stems[s].vol; delete c.stems[s].mute; }
   return JSON.stringify(c);
 }
+// What belongs to the song right now: the strips, or during a loop the strips from before it.
+function songMixStored() { return mixLoopSnap || songMixSnapshot(); }
 function songMixDirty() {
-  return mixBaseline !== null && mixBase === automationCurrentBase && mixDirtyView(songMixSnapshot()) !== mixBaseline;
+  return mixBaseline !== null && mixBase === automationCurrentBase && mixDirtyView(songMixStored()) !== mixBaseline;
 }
-function songMixSaved() { mixBaseline = mixDirtyView(songMixSnapshot()); mixWasDirty = false; }
+function songMixSaved() { mixBaseline = mixDirtyView(songMixStored()); mixWasDirty = false; }
+function songMixLoopStart() { if (!mixLoopSnap) mixLoopSnap = songMixSnapshot(); }
+function songMixLoopEnd() {
+  const m = mixLoopSnap;
+  if (!m) return;
+  mixLoopSnap = null;
+  mixPut(m);
+  mixMplSet(m.mpl);
+}
 
 // A song has loaded: `mix` is what SAVE stored for it, or null.
 function songMixApply(mix, base) {
   mixBase = base; mixBaseline = null; mixPendingMpl = null; mixWasDirty = false;
   if (!mix || mix.v !== 1) return;
+  mixPut(mix);
+  // the MPL switches go on once the song's MPL has loaded (songMixMplTry)
+  mixPendingMpl = { base, mpl: mix.mpl };
+  mixBaseline = mixDirtyView(songMixSnapshot());
+}
+// Set the strips from a mix: everything but the MPL switches.
+function mixPut(mix) {
   // the six stems
   for (const s of MIX_STEMS) {
     const x = mix.stems[s];
@@ -86,7 +108,7 @@ function songMixApply(mix, base) {
     kitApplyRoutes(id);
   }
   kitApplyFaders(); kitApplyTone(); kitSave(); kitPaint();
-  // MPL levels and tracks now; the MPL switches once the song's MPL has loaded (songMixMplTry)
+  // MPL levels and tracks
   for (const s of MIX_STEMS) {
     mplVol[s] = mix.mpl.vol[s];
     mplSwirlStop(s);
@@ -94,8 +116,18 @@ function songMixApply(mix, base) {
   }
   try { localStorage.setItem(MPL_VOL_KEY, JSON.stringify(mplVol)); } catch (e) {}
   mplFaderPaint();
-  mixPendingMpl = { base, mpl: mix.mpl };
-  mixBaseline = mixDirtyView(songMixSnapshot());
+}
+// Set the MPL switches of the strips and pieces as their buttons would.
+function mixMplSet(m) {
+  for (const s of MIX_STEMS) if (m.src[s] !== mplSrc[s]) mplSrcSet(s, m.src[s]);
+  for (const s of MIX_STEMS) {
+    const want = m.strips[s];
+    if (mplStripMode(s) === want) continue;
+    if (s === 'drums') { if (want === 'off') mplDrumsStripOff(); else mplDrumsStripOn(want === 'both'); }
+    else if (want === 'off') mplPartOff(s);
+    else mplPartOn(s, want === 'both');
+  }
+  for (const q of KIT_PIECES) if (mplKitPieceMode(q.id) !== m.pieces[q.id]) mplKitPieceSet(q.id, m.pieces[q.id]);
 }
 // The saved MPL switches go on as their buttons would. They build the audio graph, which has to
 // wait for a first click (the XR18's channel count is read then), and they need the song's MPL.
@@ -105,19 +137,15 @@ function songMixMplTry() {
   if (!currentSong || currentSong.folderName !== p.base) { mixPendingMpl = null; return; }
   if (!window.__hadUserGesture || mplDrumsF.lastFolder !== p.base || mplDrumsF.loading) return;
   mixPendingMpl = null;
-  const m = p.mpl;
-  for (const s of MIX_STEMS) if (m.src[s] !== mplSrc[s]) mplSrcSet(s, m.src[s]);
-  if (m.strips.drums !== 'off') mplDrumsStripOn(m.strips.drums === 'both');
-  for (const s of MIX_STEMS) if (s !== 'drums' && m.strips[s] !== 'off') mplPartOn(s, m.strips[s] === 'both');
-  for (const q of KIT_PIECES) if (m.pieces[q.id] !== 'off') mplKitPieceSet(q.id, m.pieces[q.id]);
-  mixBaseline = mixDirtyView(songMixSnapshot());            // a switch this song has no MPL for is not a change of yours
+  mixMplSet(p.mpl);
+  mixBaseline = mixDirtyView(songMixStored());              // a switch this song has no MPL for is not a change of yours
 }
 setInterval(() => {
   try {
     songMixMplTry();
     if (!automationCurrentBase || automationCurrentBase !== mixBase) return;
     // a song with nothing saved: its starting point is how the strips stand once the song change has settled
-    if (mixBaseline === null) { if (mplDrumsF.lastFolder === mixBase) mixBaseline = mixDirtyView(songMixSnapshot()); return; }
+    if (mixBaseline === null) { if (mplDrumsF.lastFolder === mixBase) mixBaseline = mixDirtyView(songMixStored()); return; }
     const d = songMixDirty();
     if (d !== mixWasDirty) { mixWasDirty = d; markAutomationDirty(); }
   } catch (e) { console.warn('[mix]', e); }

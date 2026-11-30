@@ -12915,6 +12915,7 @@ async function loadAutomationForSong(songBase) {
   // the new song has no sections defined at all.
   sectionLooperActive = false;
   sectionLooperRange = null;
+  songMixLoopEnd();
   const looperBtn = document.getElementById('btn-section-looper');
   const looperLabel = document.getElementById('looper-section-text');
   if (looperBtn) looperBtn.classList.remove('active');
@@ -13024,7 +13025,7 @@ async function saveAutomationForSong(songBase, events) {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     // every strip's settings go with the song too (song-mix.js)
-    body: JSON.stringify({ automation: clean, sections: automationSections, countIn: automationCountIn, mix: songMixSnapshot() }),
+    body: JSON.stringify({ automation: clean, sections: automationSections, countIn: automationCountIn, mix: songMixStored() }),
   });
   if (!r.ok) throw new Error((await r.json()).error || 'save failed');
   const d = await r.json();
@@ -13601,6 +13602,7 @@ function toggleSectionLooper() {
     const range = downbeatLockRange(rawRange);
     sectionLooperRange = range;
     sectionLooperActive = true;
+    songMixLoopStart();   // what is changed on the strips during the loop is not the song's (song-mix.js)
     if (btn) btn.classList.add('active');
     if (label) label.classList.add('looper-active-label');
     setLooperLabel(range);
@@ -13627,6 +13629,7 @@ function toggleSectionLooper() {
     }
     showSeamPanel(false);
     tearDownSeamlessLoop();
+    songMixLoopEnd();
   }
 }
 
@@ -14363,6 +14366,7 @@ function stopLooperIfActive() {
     if (label) label.textContent = 'no section';
   }
   tearDownSeamlessLoop();
+  songMixLoopEnd();
 }
 
 // Click → select (Delete removes it); double-click → edit modal; drag →
