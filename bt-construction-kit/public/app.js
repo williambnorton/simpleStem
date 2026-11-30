@@ -12953,6 +12953,7 @@ async function loadAutomationForSong(songBase) {
     }
     automationSections = Array.isArray(d.sections) ? d.sections.slice() : [];
     automationCountIn = !!d.countIn;
+    if (automationCurrentBase === songBase) songMixApply(d.mix || null, songBase);   // the strips as SAVE left them for this song
     setCachedBeatGrid(songBase, d.beat_grid);
     automationLastSavedJSON = JSON.stringify({ a: events, s: automationSections, c: automationCountIn });
     // Pitch is no longer per-song — it's a session-only effect. Don't
@@ -12989,7 +12990,8 @@ async function saveAutomationForSong(songBase, events) {
   const r = await fetch(`/api/song/${encodeURIComponent(songBase)}/automation`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ automation: clean, sections: automationSections, countIn: automationCountIn }),
+    // every strip's settings go with the song too (song-mix.js)
+    body: JSON.stringify({ automation: clean, sections: automationSections, countIn: automationCountIn, mix: songMixSnapshot() }),
   });
   if (!r.ok) throw new Error((await r.json()).error || 'save failed');
   const d = await r.json();
@@ -13000,6 +13002,7 @@ async function saveAutomationForSong(songBase, events) {
   automationSections = savedSections;
   automationCountIn = savedCountIn;
   automationLastSavedJSON = JSON.stringify({ a: saved, s: savedSections, c: savedCountIn });
+  songMixSaved();
   automationDirty = false;
   // Fresh-stems graduation: saving an init means levels are set — pull
   // the 🆕 pill off the library row and drop off the Fresh Stems list.
@@ -13040,7 +13043,7 @@ function refreshAutomationToolbar() {
 function markAutomationDirty() {
   const cleanNow = automationEvents.map(({ fired, ...rest }) => rest);
   const nowJSON = JSON.stringify({ a: cleanNow, s: automationSections, c: automationCountIn });
-  automationDirty = (nowJSON !== automationLastSavedJSON);
+  automationDirty = (nowJSON !== automationLastSavedJSON) || songMixDirty();   // or a strip setting changed (song-mix.js)
   refreshAutomationToolbar();
 }
 

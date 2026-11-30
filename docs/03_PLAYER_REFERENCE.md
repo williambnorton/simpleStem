@@ -157,7 +157,15 @@ Right side — managing the timeline as a whole:
 - **NEXT ▶** — *"Jump to the next library song that has zero saved
   sections — for working through the library in one sitting."*
 - **SAVE** — *"Save all timeline actions to the song's metadata
-  (auto-saves at song end)."*
+  (auto-saves at song end)."* SAVE also stores, with the song, every
+  strip's settings: for the six stems and the six drum pieces the level,
+  M, S, boost, tone and speaker buttons; KIT on/off; the output mode
+  (Normal / All Amps / Split, Flip); and the MPL switches, MPL levels and
+  MPL tracks. Loading the song puts them back. A song that has never been
+  saved leaves the strips as the last song left them. Changing any of
+  these lights the **●** dot. The stems' levels and mutes are also on the
+  timeline (INIT and the fade markers), which goes on steering them while
+  the song plays.
 - **CLEAR** — *"Remove every action on this song's timeline."* Red for a
   reason.
 

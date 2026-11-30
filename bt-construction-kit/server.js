@@ -6302,6 +6302,46 @@ async function writeMetaBounded(mp, meta) {
 }
 function isDriveTimeout(e) { return e && e.message === 'drive-timeout'; }
 
+// Per-song mix (Bill 2026-11-29): "The most valuable Intellectual Property is the settings for
+// each of these channels." SAVE stores every strip's settings with the song, in metadata.json
+// `mix`, beside the timeline: the six stems and the six kit pieces (level, M, S, boost, tone,
+// speaker buttons), KIT on/off, the output mode, and the MPL switches, levels and tracks. The
+// Performer applies it when the song loads (public/song-mix.js). Rebuilt field by field here,
+// so only known keys with sane values reach the file.
+function cleanSongMix(m) {
+  if (!m || typeof m !== 'object') return null;
+  const STEMS = ['vocals', 'drums', 'bass', 'guitar', 'piano', 'other'];
+  const PIECES = ['kick', 'snare', 'toms', 'hihat', 'cymbals', 'percussion'];
+  const num = (v, lo, hi, d) => (typeof v === 'number' && Number.isFinite(v)) ? Math.max(lo, Math.min(hi, v)) : d;
+  const outs = (a) => Array.isArray(a) ? [...new Set(a.filter(x => Number.isInteger(x) && x >= 0 && x < 18))].sort((x, y) => x - y) : [];
+  const letters = (a, ok) => Array.isArray(a) ? [...new Set(a.filter(x => typeof x === 'string' && x.length === 1 && ok.includes(x)))] : [];
+  const mode = (v) => (v === 'replace' || v === 'both') ? v : 'off';
+  const o = (x) => (x && typeof x === 'object') ? x : {};
+  const kit = o(m.kit), mpl = o(m.mpl), output = o(m.output);
+  const out = {
+    v: 1, saved_at: new Date().toISOString(), stems: {}, kit: { on: !!kit.on, pieces: {} },
+    output: { mode: ['normal', 'all', 'split'].includes(output.mode) ? output.mode : 'normal', flipped: !!output.flipped },
+    mpl: { strips: {}, pieces: {}, src: {}, vol: {}, route: {} },
+  };
+  for (const s of STEMS) {
+    const x = o(o(m.stems)[s]);
+    out.stems[s] = { vol: num(x.vol, 0, 1, 0.8), mute: !!x.mute, solo: !!x.solo, boost: num(x.boost, 0, 50, 0), tone: num(x.tone, -1, 1, 0), routes: outs(x.routes) };
+    out.mpl.strips[s] = mode(o(mpl.strips)[s]);
+    out.mpl.src[s] = o(mpl.src)[s] === 'exact' ? 'exact' : 'song';
+    out.mpl.vol[s] = num(o(mpl.vol)[s], 0, 1, 0.8);
+    out.mpl.route[s] = letters(o(mpl.route)[s], 'VDBGPO');
+  }
+  for (const p of PIECES) {
+    const x = o(o(kit.pieces)[p]);
+    out.kit.pieces[p] = {
+      vol: num(x.vol, 0, 1, 0.8), mute: !!x.mute, solo: !!x.solo, boost: num(x.boost, 0, 50, 0), tone: num(x.tone, -1, 1, 0),
+      routes: letters(x.routes, 'LRVDBGPO'), mplVol: num(x.mplVol, 0, 1, 0.8), mplRoute: letters(x.mplRoute, 'VDBGPO'),
+    };
+    out.mpl.pieces[p] = mode(o(mpl.pieces)[p]);
+  }
+  return out;
+}
+
 app.get('/api/song/:base/automation', async (req, res) => {
   const s = safeSongDir(req.params.base);
   if (!s) return res.status(400).json({ error: 'bad song id' });
@@ -6328,6 +6368,7 @@ app.get('/api/song/:base/automation', async (req, res) => {
       // when absent so the client can always render the knobs at neutral.
       pitch_semis: typeof meta.pitch_semis === 'number' ? meta.pitch_semis : 0,
       pitch_cents: typeof meta.pitch_cents === 'number' ? meta.pitch_cents : 0,
+      mix: (meta.mix && meta.mix.v === 1) ? meta.mix : null,
     });
   } catch (e) {
     if (isDriveTimeout(e)) {
@@ -6488,6 +6529,9 @@ app.put('/api/song/:base/automation', async (req, res) => {
     meta.automation = clean;
     meta.sections   = cleanSections;
     meta.countIn    = countIn;
+    // A save that carries no mix (an older page) leaves the stored one alone.
+    const mix = cleanSongMix(req.body.mix);
+    if (mix) meta.mix = mix;
     await writeMetaBounded(mp, meta);
     // Fresh-stems graduation: an init event = levels have been set — patch
     // the libraryCache row in place (same pattern as favorites/lyrics) so
