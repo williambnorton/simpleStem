@@ -214,19 +214,37 @@ function kitLoopSet(on) {
   try { kitTick(); } catch (e) {}
 }
 
+// SOLO on a piece (Bill 2026-11-30: "hitting solo on drum sub-stem does not solo, muting the other
+// channels as it does with the other faders"): a soloed piece is a solo like a stem's. Everything
+// that is not soloed is silent: the other pieces, the whole drum stem and the other five stems (and
+// their MPL). It counts only while the kit row is in use, so a solo left on a piece cannot silence
+// a song that has no pieces. app.js (applyMixerVolumes, the "clear solos" button) and mpl-drums.js
+// ask kitSoloing(); the tick below re-applies the stems when the answer changes.
+// MUTE on a piece silences that piece only; the whole drum stem keeps playing.
+function kitSoloing() {
+  return KIT_PIECES.some(p => kit.solo[p.id]) && (kitMpl() || (!!kit.on && !!kitSong && !kitFailed));
+}
+let kitWasSoloing = false;
+function kitClearSolos() {                 // the mixer's "clear solos" button; true when a piece was soloed
+  const had = KIT_PIECES.some(p => kit.solo[p.id]);
+  for (const p of KIT_PIECES) kit.solo[p.id] = false;
+  if (had) { kitWasSoloing = false; kitApplyFaders(); kitSave(); kitPaint(); }
+  return had;
+}
+
 // The level the Drums strip gives the pieces: its fader, its boost and the
-// master, and silence when another stem is soloed and Drums is not — but NOT
-// its mute (Bill 2026-11-29: "jam along with the hi-hat alone"). Muting the
-// drum track leaves the pieces to their own M and S.
+// master, and silence when another stem is soloed and neither Drums nor a
+// piece is — but NOT its mute (Bill 2026-11-29: "jam along with the hi-hat
+// alone"). Muting the drum track leaves the pieces to their own M and S.
 function kitGroupLevel() {
-  const dn = stripNodes.drums;
-  if (!mixerState.muted.drums) return dn.stripGain.gain.value;
-  if (Object.values(mixerState.soloed).some(Boolean) && !mixerState.soloed.drums) return 0;
+  const dn = stripNodes.drums, pieceSolo = kitSoloing();
+  if (!mixerState.muted.drums && !(pieceSolo && !mixerState.soloed.drums)) return dn.stripGain.gain.value;   // as the strip plays, another stem's solo included
+  if (Object.values(mixerState.soloed).some(Boolean) && !mixerState.soloed.drums && !pieceSolo) return 0;
   const boostDb = (mixerState.boost && mixerState.boost.drums) || 0;
   return mixerState.volumes.drums * Math.max(0, Math.min(1, currentMasterVolume)) * Math.pow(10, boostDb / 20);
 }
 
-// M and S work among the six pieces as they do among the six stems.
+// Among the six pieces M and S work as they do among the six stems.
 function kitApplyFaders() {
   if (!kitNodes) return;
   const anySolo = KIT_PIECES.some(p => kit.solo[p.id]);
@@ -270,6 +288,8 @@ function kitTick() {
   if (want !== kitProbe) kitCheckSong(want);
   const rdy = !!kit.on && kitReady();
   if (rdy !== kitWasReady) { kitWasReady = rdy; kitPaint(); }   // status must not wait for the first Play to build the audio graph
+  const soloing = kitSoloing();                                // KIT on or off, another song, a saved mix: the stems follow
+  if (soloing !== kitWasSoloing) { kitWasSoloing = soloing; try { applyMixerVolumes(); updateClearAllSolosBtn(); } catch (e) {} }
   if (!kitNodes) {
     if (typeof audioCtx === 'undefined' || !audioCtx || !stripNodes || !stripNodes.drums || !masterMerger) return;
     kitWire();
@@ -367,8 +387,8 @@ function kitBuild() {
         </div>
         <div class="pos-bottom-row">${boost(p, 5)}${boost(p, 10)}${out(p, 'D')}${boost(p, 20)}${boost(p, 50)}</div>
         <div class="channel-buttons">
-          <button class="mute-btn kit-mute" title="Mute ${p.label}">M</button>
-          <button class="solo-btn kit-solo" title="Solo ${p.label} among the drum pieces">S</button>
+          <button class="mute-btn kit-mute" title="Mute ${p.label}. The whole drum stem keeps playing.">M</button>
+          <button class="solo-btn kit-solo" title="Solo ${p.label}: everything that is not soloed goes silent — the other pieces, the whole drum stem and the other stems.">S</button>
           <button class="mpl-strip-btn kit-mpl none">MPL</button>
         </div>
       </div>`).join('')}
@@ -423,7 +443,7 @@ function kitBuild() {
     }
     else if (id && b.classList.contains('fader-preset')) { (kitMplFader(id) ? kit.mplVol : kit.vol)[id] = +b.dataset.pct / 100; kitApplyFaders(); }
     else if (id && b.classList.contains('kit-mute')) { kit.mute[id] = !kit.mute[id]; kitApplyFaders(); }
-    else if (id && b.classList.contains('kit-solo')) { kit.solo[id] = !kit.solo[id]; kitApplyFaders(); }
+    else if (id && b.classList.contains('kit-solo')) { kit.solo[id] = !kit.solo[id]; kitApplyFaders(); kitWasSoloing = kitSoloing(); applyMixerVolumes(); updateClearAllSolosBtn(); }
     else return;
     kitSave(); kitPaint();
   });

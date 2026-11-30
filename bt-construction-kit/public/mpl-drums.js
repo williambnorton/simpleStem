@@ -473,7 +473,8 @@ function mplDrumsLevel(chan, own, ignoreMute) {
   if (!ms || !(currentMasterVolume > 0)) return 0;
   if (own == null ? chan === 'drums' : own) {              // the drum track, or a strip's own MPL part: M and S act on it
     if (ms.muted[chan] && !ignoreMute) return 0;           // ignoreMute: the kit pieces, which the Drums mute leaves alone (Bill 2026-11-29)
-    if (Object.values(ms.soloed).some(Boolean) && !ms.soloed[chan]) return 0;
+    const stemSolo = Object.values(ms.soloed).some(Boolean), kitSolo = typeof kitSoloing === 'function' && kitSoloing();   // a soloed kit piece is a solo too
+    if (chan === 'drums' ? stemSolo && !ms.soloed.drums && !kitSolo : (stemSolo || kitSolo) && !ms.soloed[chan]) return 0;
   }
   const mine = (own == null ? chan === 'drums' : own) && mplFaderOn(chan);   // an MPL strip: its own MPL fader
   return Math.max(0, +(mine ? mplVol[chan] : ms.volumes[chan]) || 0) / 0.8;

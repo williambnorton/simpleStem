@@ -429,7 +429,10 @@ show nothing new.
   ring of buttons (L and R are the mains, V D B G P O the six amps; a lit button sends the piece there, and
   an amp gets the piece's left and right mixed to one signal), a fader with the 100/75/50/10/5 buttons,
   M and S, and a level fill. A fader rests at 80 %, which is the level the piece has in the drum stem.
-  S solos among the six pieces only.
+  **S** on a piece is a solo like a stem's (2026-11-30): everything that is not soloed goes silent, that is
+  the other pieces, the whole drum stem and the other stems; the mixer's clear-solos button drops it too.
+  It counts only while the kit row is in use, so it cannot silence a song without pieces. **M** on a piece
+  silences that piece only; the whole drum stem keeps playing.
 - **Spread** puts one piece on each amp round the circle — kick D, snare V, toms G, hi-hat P, cymbals O,
   percussion B — and every piece on L and R. **Drum amp** puts all six back on D. **Stem → mains** puts
   the whole drum stem on L and R only and each piece on its own amp only, so the mains carry the full kit

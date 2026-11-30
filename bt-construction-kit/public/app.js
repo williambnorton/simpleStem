@@ -11157,7 +11157,8 @@ function toggleLooping() {
 function updateClearAllSolosBtn() {
   const btn = document.getElementById('btn-clear-all-solos');
   if (!btn) return;
-  const anyActive = mixerState && mixerState.soloed && Object.values(mixerState.soloed).some(Boolean);
+  const anyActive = (mixerState && mixerState.soloed && Object.values(mixerState.soloed).some(Boolean))
+    || (typeof kitSoloing === 'function' && kitSoloing());      // a soloed drum kit piece is a solo too (kit-drums.js)
   btn.style.display = anyActive ? '' : 'none';
   btn.title = 'Click to drop every solo at once';
 }
@@ -11180,7 +11181,8 @@ function applyMixerVolumes() {
     return;
   }
 
-  const isSoloActive = Object.values(mixerState.soloed).some(Boolean);
+  // A soloed drum kit piece is a solo like a stem's: every stem that is not soloed is silent (kit-drums.js).
+  const isSoloActive = Object.values(mixerState.soloed).some(Boolean) || (typeof kitSoloing === 'function' && kitSoloing());
 
   Object.keys(audioElements).forEach(chan => {
     const ae = audioElements[chan];
@@ -12768,6 +12770,7 @@ function setupEventListeners() {
         const b = document.getElementById(`solo-${chan}`);
         if (b) b.classList.remove('active');
       });
+      if (typeof kitClearSolos === 'function' && kitClearSolos()) cleared++;   // the drum kit pieces' solos too
       if (cleared) {
         applyMixerVolumes();
         saveMixerState();
