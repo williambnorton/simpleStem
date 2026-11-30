@@ -30,6 +30,9 @@
    Needs mpl-core.js (mplParse) and mpl-drums.js (mplDrums, mplLive, mplDrumsBuild, mplDrumsRebuild,
    mplDrumsClock, mplDrumsF, the strip toggles).
 
+   "🤖 AI" in the bar opens the editor on the row that is playing with the request box ready. "🥁 Wheel" opens the
+   MIDI console's drum wheel (drum-wheel.js): a click writes a beat into the drum row that is playing.
+
    The same controls for one sequence — octave, direction, text, Ask AI — also sit on each fader strip
    while that strip plays its MPL in place of its stem (see "MPL controls on the faders" below). */
 (function () {
@@ -117,7 +120,8 @@
               pendDir: new Map(),      // row → { rev, at }: turns round at song time `at`
               stash: new Map(),        // row → its text before 🗑
               unit: 0, folder: null, built: null, idx: null, len: new Map(), rows: [], rowsFor: null,
-              err: '', warn: '', note: '', typedAt: 0, aiBusy: false, grid: null, cols: [], lastCol: -1 };
+              err: '', warn: '', note: '', typedAt: 0, aiBusy: false, grid: null, cols: [], lastCol: -1,
+              wheel: false, dw: null, dwDrawn: undefined, wnote: '' };   // the drum wheel: open, where it was clicked, what it said
   try { S.open = localStorage.getItem('performer.mplPlayer.open') === '1'; } catch (e) {}
   let el = null, typeTimer = null;
   const song = () => (typeof mplDrums !== 'undefined' && mplDrums && mplDrums.bank && typeof currentSong !== 'undefined' && currentSong
@@ -496,7 +500,31 @@
     el.save = mk('button', btnCss + ';border-color:#c084fc;font-weight:600', 'Save'); el.save.type = 'button';
     el.save.title = 'Write the changed rows to the song\'s MPL file. The file as it was is kept as <song>_MPL.orig.json.';
     el.save.addEventListener('click', save);
-    el.bar.append(el.keys, el.reset, el.hint, el.editBtn, el.save);
+    el.aiBar = mk('button', btnCss, '🤖 AI'); el.aiBar.type = 'button';
+    el.aiBar.title = 'Say what you want and the AI rewrites the row that is playing (pick the strip below; or click a row\'s name first). Its row is used only if it builds and is exactly as long as the row it replaces.';
+    el.aiBar.addEventListener('click', () => { S.edit = true; if (S.id == null) S.follow = true; paint(true); setTimeout(() => { try { el.aiText.focus(); } catch (e) {} }, 0); });
+    el.wheelBtn = mk('button', btnCss, '🥁 Wheel'); el.wheelBtn.type = 'button';
+    el.wheelBtn.title = 'Show or hide the drum wheel: click it to write a new beat, with fills further out, into the drum row that is playing.';
+    el.wheelBtn.addEventListener('click', () => { S.wheel = !S.wheel; paint(); });
+    el.bar.append(el.keys, el.reset, el.hint, el.aiBar, el.wheelBtn, el.editBtn, el.save);
+    el.wheel = mk('div', 'display:none;gap:12px;align-items:center');
+    el.wcv = mk('canvas', 'width:300px;height:300px;cursor:crosshair;border-radius:50%;flex:0 0 auto'); el.wcv.width = el.wcv.height = 300;
+    el.wcv.title = 'Round the wheel = the style, blended with its neighbours. Centre = simplest, edge = busiest (ghost notes, sixteenths, a crash, a fill, up to 4 bars).';
+    el.wcv.addEventListener('click', (e) => {
+      const r = el.wcv.getBoundingClientRect(), k = el.wcv.width / r.width, x = (e.clientX - r.left) * k - el.wcv.width / 2, y = (e.clientY - r.top) * k - el.wcv.height / 2;
+      const rad = Math.hypot(x, y) / (el.wcv.width / 2 - WHEEL_MARGIN);
+      if (rad > 1.06) return;
+      wheelUse(dwStateAt((Math.atan2(y, x) + Math.PI / 2) / (2 * Math.PI) * 360, Math.min(1, rad), 1 + Math.floor(Math.random() * 64), {}));
+      paint();
+    });
+    el.wside = mk('div', 'flex:1;display:flex;flex-direction:column;gap:8px;font-size:12px;color:#b9b2cc;min-width:0');
+    el.winfo = mk('div', 'color:#e6defa;min-height:32px');
+    el.wtake = mk('button', btnCss + ';align-self:flex-start', '🎲 Another take'); el.wtake.type = 'button';
+    el.wtake.title = 'The same place on the wheel, a different roll of the dice.';
+    el.wtake.addEventListener('click', () => { if (S.dw) { wheelUse(dwStateAt(S.dw.deg, S.dw.c, 1 + Math.floor(Math.random() * 64), {})); paint(); } });
+    el.wside.append(mk('div', '', 'Click the wheel: round = the style · out from the centre = busier, then a crash and a fill.'),
+                    mk('div', '', 'The beat goes into the drum row that is playing (or the drum row open in the editor), at that row\'s length. Undo puts the old row back; Save keeps it.'), el.winfo, el.wtake);
+    el.wheel.append(el.wcv, el.wside);
     // the rows
     el.rows = mk('div', 'max-height:206px;overflow:auto;border:1px solid #2c2540;border-radius:6px;padding:3px');
     // the editor
@@ -552,7 +580,7 @@
     el.acts.append(el.undo, el.revert, el.split);
     el.editor.append(el.strips, el.now, el.under.wrap, el.msg, el.gridBar, el.grid, el.ai, el.acts);
     el.note = mk('div', 'font-size:12px;color:#b9b2cc;min-height:16px');
-    el.body.append(el.bar, el.rows, el.editor, el.note);
+    el.body.append(el.bar, el.rows, el.wheel, el.editor, el.note);
     el.box.append(el.head, el.body);
     for (const ev of ['keydown', 'keyup', 'keypress']) el.box.addEventListener(ev, (e) => { if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) e.stopPropagation(); });   // typing here is not a Performer shortcut
     el.box.addEventListener('click', (e) => { const b = e.target && e.target.closest ? e.target.closest('button') : null; if (b) b.blur(); });   // Space stays the Performer's play / pause
@@ -659,6 +687,51 @@
 
   /* ── changing a row ────────────────────────────────────────────────────────────────────── */
   const beatsOf = (m, id, src) => { try { return rowEvents(mplParse, src, getter(m.bank), id).beats; } catch (e) { return null; } };
+  /* THE DRUM WHEEL (Bill 2026-11-30): "a button to open a drum wheel to create - like more complex patterns with
+     fills etc. into new MPL that plays. The functionality can be similar to the MIDI panel." It is the MIDI
+     console's wheel (drum-wheel.js): round = style, blended with its neighbours; out from the centre = busier,
+     then a crash and a fill. A click writes the beat into the drum row the song is playing (or the drum row in
+     the editor), at that row's own length, and it takes over like any edit: at the row's next cycle, Undo puts
+     the old row back, nothing is written until Save. */
+  const WHEEL_MARGIN = 52;
+  const wheelNum = (nm) => { const x = /^([A-G])(#?)(\d)$/.exec(nm); return 12 * (+x[3] + 1) + MPL_SEMIS[x[1]] + (x[2] ? 1 : 0); };
+  function wheelRow(m) {
+    const cur = S.id != null ? m.bank.slots[S.id] : null;
+    if (cur && stripOf(cur) === 'drums') return S.id;
+    const sp = spanNow(m, 'drums');
+    return sp ? sp.id : null;
+  }
+  /* the wheel's beat as this row's text: sixteenths, hits that land together as a stack, a ghost snare written vv,
+     swing as feel marks. The wheel makes 1, 2 or 4 bars; the row takes as many as divide it, repeated to its length. */
+  function wheelSrc(m, id, st) {
+    const N = Math.round(rowLen(m, id) * 4);
+    if (!(N > 0) || Math.abs(N - rowLen(m, id) * 4) > 1e-6) return null;
+    const want = st.c < 0.35 ? 1 : st.c < 0.7 ? 2 : 4;
+    const fit = [4, 2, 1].find(b => b <= want && N % (16 * b) === 0);
+    const g = dwSteps({ ...st, x: { bars: fit || Math.ceil(N / 16) } }), P = fit ? fit * 16 : N, toks = [];
+    for (let i = 0; i < P; i++) {
+      const ns = new Map();
+      for (const [nm, dy] of [[g.kick[i], 0], [g.snare[i], 0], [g.ghost[i], -2], [g.hats[i], 0], [g.perc[i], 0]]) if (nm && !ns.has(wheelNum(nm))) ns.set(wheelNum(nm), dy);
+      const w = [...ns.keys()].sort((a, b) => a - b).map(n => noteName(n) + 'v'.repeat(-ns.get(n)));
+      const feel = '\\'.repeat(Math.min(4, (i % 4 === 2 ? g.swing.s8 : 0) + (i % 2 === 1 ? g.swing.s16 : 0)));
+      toks.push(!w.length ? 'R' : w.length === 1 ? w[0] + feel : '|' + w.join(',') + '|' + feel);
+    }
+    return (prefixOf(curSrc(m, id)) || 'm10,') + (N / P > 1 ? N / P : '') + 's(' + toks.join(',') + ')';
+  }
+  function wheelUse(st) {
+    const m = song(); if (!m) return;
+    const id = wheelRow(m), keep = { err: S.err, warn: S.warn };
+    S.dw = st;
+    if (id == null) { S.wnote = 'No drum row is playing here: pick one in the list (click its name) and click the wheel again.'; return; }
+    const src = wheelSrc(m, id, st), name = m.bank.slots[id].name;
+    if (!src) { S.wnote = name + ' is not a whole number of sixteenths long, so the wheel cannot fill it.'; return; }
+    if (apply(id, src, {})) {
+      S.wnote = dwBlendLabel(st) + ' · complexity ' + st.c.toFixed(2) + ' → ' + name + (S.pendSrc.has(id) ? ', from its next cycle' : '') + '.'
+        + (heard('drums') ? '' : ' Drums are playing the stem: switch Drums to MPL to hear it.');
+      if (S.id === id) show(id);
+    } else S.wnote = 'Not used: ' + S.err;
+    if (S.id !== id) { S.err = keep.err; S.warn = keep.warn; }
+  }
   /* THE NOTE THAT IS SOUNDING (Bill 2026-11-30): "play the MPL in the MPL window and see the underline under the
      note being played. At the same time I want to be able to edit the MPL". The textarea stays an ordinary textarea
      with a see-through background; behind it lies a copy of its text, invisible but for the mark under the token
@@ -1004,7 +1077,7 @@
     if (!el) build();
     if (S.folder !== m.folder) {                             // another song: the edits of the last one went with its file copy
       if (S.dirty.size) toast('MPL Player: ' + S.dirty.size + ' changed row(s) of the last song were not saved.');
-      S.folder = m.folder; S.dirty.clear(); S.undo = []; S.pendSrc.clear(); S.pendState.clear(); S.pendDir.clear(); S.stash.clear(); S.id = null; S.note = ''; S.err = ''; S.warn = '';
+      S.folder = m.folder; S.dirty.clear(); S.undo = []; S.pendSrc.clear(); S.pendState.clear(); S.pendDir.clear(); S.stash.clear(); S.id = null; S.note = ''; S.err = ''; S.warn = ''; S.dw = null; S.wnote = '';
       force = true;
     }
     el.box.style.display = 'flex';
@@ -1017,6 +1090,15 @@
     el.keys.style.background = S.keys ? '#c084fc' : '#221a33'; el.keys.style.color = S.keys ? '#15131c' : '#e6defa';
     el.reset.style.opacity = (loops || outs || S.pendState.size || S.pendDir.size || mplLive.mute.size || mplLive.solo.size || mplLive.rev.size || mplLive.vol.size) ? '1' : '.45';
     el.editBtn.textContent = S.edit ? 'Edit ▾' : 'Edit ▸';
+    const hasWheel = typeof dwSteps === 'function';
+    el.wheelBtn.style.display = hasWheel ? '' : 'none';
+    el.wheelBtn.style.background = S.wheel ? '#c084fc' : '#221a33'; el.wheelBtn.style.color = S.wheel ? '#15131c' : '#e6defa';
+    el.wheel.style.display = S.wheel && hasWheel ? 'flex' : 'none';
+    if (S.wheel && hasWheel) {
+      if (S.dwDrawn !== S.dw) { dwDrawOn(el.wcv, S.dw, WHEEL_MARGIN); S.dwDrawn = S.dw; }
+      el.winfo.textContent = S.wnote;
+      el.wtake.disabled = !S.dw; el.wtake.style.opacity = S.dw ? '1' : '.45';
+    }
     el.save.disabled = !S.dirty.size; el.save.style.opacity = S.dirty.size ? '1' : '.45';
     el.save.textContent = S.dirty.size ? 'Save ' + S.dirty.size + (S.dirty.size === 1 ? ' row' : ' rows') : 'Saved';
     el.note.textContent = S.note;
