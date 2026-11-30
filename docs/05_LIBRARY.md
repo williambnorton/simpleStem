@@ -113,5 +113,6 @@ song appears in the table automatically when done, marked **LOGIC QUEUE**
 until Logic Pro has made its stems (Play gives the original stereo
 meanwhile); no refresh needed. **↻** beside the song count reloads the
 library list at once, for the impatient. The tracker lists your three most recent
-submissions; a row goes away a day after you submitted it, or at once
-with **clear all**.
+submissions that are still on their way; a row disappears when its song
+appears in the library, a day after you submitted it if it never does, or
+at once with **clear all**.

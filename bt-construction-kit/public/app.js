@@ -3752,7 +3752,7 @@ async function fetchIngestTitle(videoId, url) {
     if (!j || !j.title) return;
     const watch = loadIngestWatch();
     const w = watch.find(x => x.videoId === videoId);
-    if (!w || w.base) return;
+    if (!w) return;
     w.title = j.title;
     if (j.channel && !w.artist) w.artist = j.channel;
     saveIngestWatch(watch);
@@ -3993,8 +3993,11 @@ function renderIngestTracker() {
   const STALE_MS = 2 * 60 * 60 * 1000;   // 2 hours
   const now = Date.now();
   const pruned = watch.filter(w => {
-    // Every row goes a day after it was submitted, whatever its state
-    // (Bill 2026-11-29), or sooner with "clear all".
+    // A song that has arrived in the library leaves the tracker at once
+    // (Bill 2026-11-29): the tracker is for what is still on its way.
+    if (w.status === 'done') return false;
+    // Every other row goes a day after it was submitted, or sooner with
+    // "clear all".
     if (now - (w.submittedAt || 0) > 24 * 60 * 60 * 1000) return false;
     if (w.status === 'pasted' || w.status === 'librarian') {
       // Stale 'pasted'/'librarian' — assume it landed and we missed it.
@@ -4011,35 +4014,26 @@ function renderIngestTracker() {
   // Only the three most recent submissions are listed (Bill 2026-11-29).
   el.innerHTML = active.slice(-3).reverse().map(w => {
     const dotCls = w.status === 'failed'    ? 'err'
-                 : w.status === 'done'      ? 'ok'
                  : w.status === 'rendering' ? 'busy'
                  : 'pending';
     const name = w.title ? (w.title + (w.artist ? ' — ' + w.artist : '')) : (w.videoId || w.url.slice(0, 40));
     const vid = (w.title && w.videoId) ? ` <span class="ingest-vid">${escapeHtml(w.videoId)}</span>` : '';
-    const labelHtml = (w.status === 'done' && w.base)
-      ? `<a href="#" class="ingest-load" data-base="${escapeHtml(w.base)}" title="Load the stemmed song">▶ ${escapeHtml(name)}</a>${vid}`
-      : `${escapeHtml(name)}${vid}`;
     const stageLabel = ({
       pasted:     'submitted',
       librarian:  'reading metadata',
       queued:     'queued for stems',
       rendering:  w.phase ? `fetching · ${w.phase}` : 'fetching',
-      done:       'in library',
       failed:     'failed',
     })[w.status] || w.status;
     return `<div class="ingest-row">
       <span class="ingest-dot ${dotCls}"></span>
-      <span class="ingest-label" title="${escapeHtml(w.url)}">${labelHtml}</span>
+      <span class="ingest-label" title="${escapeHtml(w.url)}">${escapeHtml(name)}${vid}</span>
       <span class="ingest-stage">${escapeHtml(stageLabel)}</span>
     </div>`;
   }).join('');
   // Append a clear-all link at the bottom so the operator can nuke
   // stuck rows immediately instead of waiting for the 2-hour timeout.
   el.innerHTML += `<div class="ingest-row ingest-clear-row"><a id="ingest-clear-all" class="ingest-clear-link" href="#" title="Remove all rows from the tracker. Doesn't affect the queue or library — just the visible list.">clear all</a></div>`;
-  el.querySelectorAll('.ingest-load').forEach(a => a.addEventListener('click', (e) => {
-    e.preventDefault();
-    loadSongByBase(a.dataset.base, false);
-  }));
   const clr = document.getElementById('ingest-clear-all');
   if (clr) clr.addEventListener('click', (e) => {
     e.preventDefault();
@@ -4077,8 +4071,6 @@ async function pollIngestWatch() {
   let changed = false, arrived = false;
   for (const w of watch) {
     const prev = w.status;
-    const prevBase = w.base;
-    let hit = null;
     if (failedIds.has(w.videoId)) w.status = 'failed';
     else if (procId && procId === w.videoId) {
       w.status = 'rendering';
@@ -4090,21 +4082,17 @@ async function pollIngestWatch() {
     // first: (a) exact videoId field on the library row (added server-side
     // by scanStems' source_url parser); (b) source_url substring; (c) the
     // legacy folder-name substring kept for songs ingested before scanStems
-    // emitted source_url. Once any match hits, the row turns green
-    // ("in library"); the renderer drops it a day after it was submitted.
-    else if ((hit = libSongs.find(s =>
+    // emitted source_url. Once any match hits, the row is done and the
+    // renderer takes it off the tracker.
+    else if (libSongs.some(s =>
         (w.videoId && s.videoId === w.videoId)
         || (w.videoId && (s.source_url || '').includes(w.videoId))
         || (w.videoId && (s.folderName || s.base || '').toLowerCase().includes(w.videoId.toLowerCase()))
-    ))) {
+    )) {
       if (w.status !== 'done') arrived = true;
       w.status = 'done';
-      // Name the row after the library song and remember it for the ▶ link.
-      w.base = hit.folderName || hit.base || null;
-      if (hit.title) w.title = hit.title;
-      if (hit.artist && hit.artist !== 'Unknown Artist') w.artist = hit.artist;
     }
-    if (w.status !== prev || w.base !== prevBase) {
+    if (w.status !== prev) {
       changed = true;
       w.lastSeenAt = Date.now();
     }
