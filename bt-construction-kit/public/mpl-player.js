@@ -30,8 +30,9 @@
    Needs mpl-core.js (mplParse) and mpl-drums.js (mplDrums, mplLive, mplDrumsBuild, mplDrumsRebuild,
    mplDrumsClock, mplDrumsF, the strip toggles).
 
-   "🤖 AI" in the bar opens the editor on the row that is playing with the request box ready. "🥁 Wheel" opens the
-   MIDI console's drum wheel (drum-wheel.js): a click writes a beat into the drum row that is playing.
+   "🤖 AI" in the bar opens the editor on the row that is playing with the request box ready. "💡" beside it lights
+   when the AI has an alternative for that row waiting; pressing it puts the idea in. "🥁 Wheel" opens the four
+   feel wheels (drum-feel.js): a click on any of them rewrites the drum row that is playing, at once.
 
    The same controls for one sequence — octave, direction, text, Ask AI — also sit on each fader strip
    while that strip plays its MPL in place of its stem (see "MPL controls on the faders" below). */
@@ -121,7 +122,8 @@
               stash: new Map(),        // row → its text before 🗑
               unit: 0, folder: null, built: null, idx: null, len: new Map(), rows: [], rowsFor: null,
               err: '', warn: '', note: '', typedAt: 0, aiBusy: false, grid: null, cols: [], lastCol: -1,
-              wheel: false, dw: null, dwDrawn: undefined, wnote: '' };   // the drum wheel: open, where it was clicked, what it said
+              wheel: false, feel: typeof feelDefault === 'function' ? feelDefault() : null, feelDrawn: '', wnote: '',   // the feel wheels: open, where each is set, what they said
+              ideas: new Map(), ideaBusy: '', ideaSeen: { key: '', at: 0 } };   // the lightbulb: row → the AI's alternative, the row being asked about, how long the row has been in view
   try { S.open = localStorage.getItem('performer.mplPlayer.open') === '1'; } catch (e) {}
   let el = null, typeTimer = null;
   const song = () => (typeof mplDrums !== 'undefined' && mplDrums && mplDrums.bank && typeof currentSong !== 'undefined' && currentSong
@@ -504,27 +506,24 @@
     el.aiBar.title = 'Say what you want and the AI rewrites the row that is playing (pick the strip below; or click a row\'s name first). Its row is used only if it builds and is exactly as long as the row it replaces.';
     el.aiBar.addEventListener('click', () => { S.edit = true; if (S.id == null) S.follow = true; paint(true); setTimeout(() => { try { el.aiText.focus(); } catch (e) {} }, 0); });
     el.wheelBtn = mk('button', btnCss, '🥁 Wheel'); el.wheelBtn.type = 'button';
-    el.wheelBtn.title = 'Show or hide the drum wheel: click it to write a new beat, with fills further out, into the drum row that is playing.';
+    el.wheelBtn.title = 'Show or hide the feel wheels (beat, cymbal, swing, fill): a click on any of them rewrites the drum row that is playing, at once.';
+    el.bulb = mk('button', btnCss, '💡'); el.bulb.type = 'button';
+    el.bulb.addEventListener('click', () => { ideaUse(); paint(); });
     el.wheelBtn.addEventListener('click', () => { S.wheel = !S.wheel; paint(); });
-    el.bar.append(el.keys, el.reset, el.hint, el.aiBar, el.wheelBtn, el.editBtn, el.save);
-    el.wheel = mk('div', 'display:none;gap:12px;align-items:center');
-    el.wcv = mk('canvas', 'width:300px;height:300px;cursor:crosshair;border-radius:50%;flex:0 0 auto'); el.wcv.width = el.wcv.height = 300;
-    el.wcv.title = 'Round the wheel = the style, blended with its neighbours. Centre = simplest, edge = busiest (ghost notes, sixteenths, a crash, a fill, up to 4 bars).';
-    el.wcv.addEventListener('click', (e) => {
-      const r = el.wcv.getBoundingClientRect(), k = el.wcv.width / r.width, x = (e.clientX - r.left) * k - el.wcv.width / 2, y = (e.clientY - r.top) * k - el.wcv.height / 2;
-      const rad = Math.hypot(x, y) / (el.wcv.width / 2 - WHEEL_MARGIN);
-      if (rad > 1.06) return;
-      wheelUse(dwStateAt((Math.atan2(y, x) + Math.PI / 2) / (2 * Math.PI) * 360, Math.min(1, rad), 1 + Math.floor(Math.random() * 64), {}));
-      paint();
-    });
-    el.wside = mk('div', 'flex:1;display:flex;flex-direction:column;gap:8px;font-size:12px;color:#b9b2cc;min-width:0');
-    el.winfo = mk('div', 'color:#e6defa;min-height:32px');
-    el.wtake = mk('button', btnCss + ';align-self:flex-start', '🎲 Another take'); el.wtake.type = 'button';
-    el.wtake.title = 'The same place on the wheel, a different roll of the dice.';
-    el.wtake.addEventListener('click', () => { if (S.dw) { wheelUse(dwStateAt(S.dw.deg, S.dw.c, 1 + Math.floor(Math.random() * 64), {})); paint(); } });
-    el.wside.append(mk('div', '', 'Click the wheel: round = the style · out from the centre = busier, then a crash and a fill.'),
-                    mk('div', '', 'The beat goes into the drum row that is playing (or the drum row open in the editor), at that row\'s length. Undo puts the old row back; Save keeps it.'), el.winfo, el.wtake);
-    el.wheel.append(el.wcv, el.wside);
+    el.bar.append(el.keys, el.reset, el.hint, el.aiBar, el.bulb, el.wheelBtn, el.editBtn, el.save);
+    el.wheel = mk('div', 'display:none;flex-direction:column;gap:6px');
+    el.wrow = mk('div', 'display:flex;gap:6px');
+    el.wcv = {};
+    for (const w of (typeof FEEL_WHEELS !== 'undefined' ? FEEL_WHEELS : [])) {
+      const col = mk('div', 'display:flex;flex-direction:column;align-items:center;gap:2px;flex:1 1 0;min-width:0');
+      const cv = mk('canvas', 'width:180px;height:180px;cursor:crosshair;flex:0 0 auto'); cv.width = cv.height = 180;
+      cv.title = w.title + ': round the wheel = which kind · ' + w.hint + '. The drum row changes at once.';
+      cv.addEventListener('click', (e) => { const at = feelPick(cv, w, e, WHEEL_MARGIN); if (!at) return; S.feel[w.key] = at; wheelUse(); paint(); });
+      col.append(mk('div', 'font:700 11px system-ui,sans-serif;letter-spacing:.06em;color:#e6defa', w.title), cv, mk('div', 'font-size:10.5px;color:#b9b2cc', w.hint));
+      el.wcv[w.key] = cv; el.wrow.appendChild(col);
+    }
+    el.winfo = mk('div', 'font-size:12px;color:#e6defa;min-height:16px');
+    el.wheel.append(el.wrow, el.winfo);
     // the rows
     el.rows = mk('div', 'max-height:206px;overflow:auto;border:1px solid #2c2540;border-radius:6px;padding:3px');
     // the editor
@@ -687,47 +686,27 @@
 
   /* ── changing a row ────────────────────────────────────────────────────────────────────── */
   const beatsOf = (m, id, src) => { try { return rowEvents(mplParse, src, getter(m.bank), id).beats; } catch (e) { return null; } };
-  /* THE DRUM WHEEL (Bill 2026-11-30): "a button to open a drum wheel to create - like more complex patterns with
-     fills etc. into new MPL that plays. The functionality can be similar to the MIDI panel." It is the MIDI
-     console's wheel (drum-wheel.js): round = style, blended with its neighbours; out from the centre = busier,
-     then a crash and a fill. A click writes the beat into the drum row the song is playing (or the drum row in
-     the editor), at that row's own length, and it takes over like any edit: at the row's next cycle, Undo puts
-     the old row back, nothing is written until Save. */
-  const WHEEL_MARGIN = 52;
-  const wheelNum = (nm) => { const x = /^([A-G])(#?)(\d)$/.exec(nm); return 12 * (+x[3] + 1) + MPL_SEMIS[x[1]] + (x[2] ? 1 : 0); };
+  /* THE FEEL WHEELS (Bill 2026-11-30): "We need to be able to adjust the drums in a jam ... I dont need many genres,
+     I need different feels ... these drum circles are a stack of them, adjusted by different things. All of these
+     adjust the MPL right away." Four wheels (drum-feel.js): BEAT, CYMBAL, SWING, FILL. A click on any of them writes
+     the beat of all four into the drum row the song is playing (or the drum row in the editor), at that row's own
+     length, and the row changes at once, not at its next cycle. Undo steps back; Revert row puts the file's row
+     back; nothing is written until Save. */
+  const WHEEL_MARGIN = 8;
   function wheelRow(m) {
     const cur = S.id != null ? m.bank.slots[S.id] : null;
     if (cur && stripOf(cur) === 'drums') return S.id;
     const sp = spanNow(m, 'drums');
     return sp ? sp.id : null;
   }
-  /* the wheel's beat as this row's text: sixteenths, hits that land together as a stack, a ghost snare written vv,
-     swing as feel marks. The wheel makes 1, 2 or 4 bars; the row takes as many as divide it, repeated to its length. */
-  function wheelSrc(m, id, st) {
-    const N = Math.round(rowLen(m, id) * 4);
-    if (!(N > 0) || Math.abs(N - rowLen(m, id) * 4) > 1e-6) return null;
-    const want = st.c < 0.35 ? 1 : st.c < 0.7 ? 2 : 4;
-    const fit = [4, 2, 1].find(b => b <= want && N % (16 * b) === 0);
-    const g = dwSteps({ ...st, x: { bars: fit || Math.ceil(N / 16) } }), P = fit ? fit * 16 : N, toks = [];
-    for (let i = 0; i < P; i++) {
-      const ns = new Map();
-      for (const [nm, dy] of [[g.kick[i], 0], [g.snare[i], 0], [g.ghost[i], -2], [g.hats[i], 0], [g.perc[i], 0]]) if (nm && !ns.has(wheelNum(nm))) ns.set(wheelNum(nm), dy);
-      const w = [...ns.keys()].sort((a, b) => a - b).map(n => noteName(n) + 'v'.repeat(-ns.get(n)));
-      const feel = '\\'.repeat(Math.min(4, (i % 4 === 2 ? g.swing.s8 : 0) + (i % 2 === 1 ? g.swing.s16 : 0)));
-      toks.push(!w.length ? 'R' : w.length === 1 ? w[0] + feel : '|' + w.join(',') + '|' + feel);
-    }
-    return (prefixOf(curSrc(m, id)) || 'm10,') + (N / P > 1 ? N / P : '') + 's(' + toks.join(',') + ')';
-  }
-  function wheelUse(st) {
+  function wheelUse() {
     const m = song(); if (!m) return;
     const id = wheelRow(m), keep = { err: S.err, warn: S.warn };
-    S.dw = st;
-    if (id == null) { S.wnote = 'No drum row is playing here: pick one in the list (click its name) and click the wheel again.'; return; }
-    const src = wheelSrc(m, id, st), name = m.bank.slots[id].name;
-    if (!src) { S.wnote = name + ' is not a whole number of sixteenths long, so the wheel cannot fill it.'; return; }
-    if (apply(id, src, {})) {
-      S.wnote = dwBlendLabel(st) + ' · complexity ' + st.c.toFixed(2) + ' → ' + name + (S.pendSrc.has(id) ? ', from its next cycle' : '') + '.'
-        + (heard('drums') ? '' : ' Drums are playing the stem: switch Drums to MPL to hear it.');
+    if (id == null) { S.wnote = 'No drum row is playing here: pick one in the list (click its name) and click a wheel again.'; return; }
+    const N = Math.round(rowLen(m, id) * 4), name = m.bank.slots[id].name;
+    if (!(N > 0) || Math.abs(N - rowLen(m, id) * 4) > 1e-6) { S.wnote = name + ' is not a whole number of sixteenths long, so the wheels cannot fill it.'; return; }
+    if (apply(id, feelSrc(S.feel, N, prefixOf(curSrc(m, id)), noteName), { now: true })) {
+      S.wnote = feelLabel(S.feel) + ' → ' + name + '.' + (heard('drums') ? '' : ' Drums are playing the stem: switch Drums to MPL to hear it.');
       if (S.id === id) show(id);
     } else S.wnote = 'Not used: ' + S.err;
     if (S.id !== id) { S.err = keep.err; S.warn = keep.warn; }
@@ -807,7 +786,7 @@
       if (S.undo.length > 100) S.undo.shift();
     } else if (last && opts.typing) last.at = Date.now();
     if (!S.dirty.has(id)) S.dirty.set(id, String(slot.src || ''));
-    const c = mplDrumsClock(), at = c ? nextCycle(m, id, c.pos, c.rate) : null;
+    const c = mplDrumsClock(), at = c && !opts.now ? nextCycle(m, id, c.pos, c.rate) : null;   // opts.now (the feel wheels): do not wait for the cycle
     if (c && at != null) { S.pendSrc.set(id, { src, at }); S.note = slot.name + ': the new text takes over at its next cycle.'; }
     else {
       S.pendSrc.delete(id);
@@ -887,8 +866,9 @@
   }
 
   /* ask the AI to change one row; the answer is used only if it builds and keeps the row's length. Returns what to tell the user. */
-  async function aiRow(id, hint) {
-    const m = song(); if (!m || id == null || !m.bank.slots[id]) return '';
+  /* ask the AI for a row in place of row id: { src, reply }, or { err }. Nothing is changed here. Its row counts
+     only if it is exactly as long as the row it would replace. */
+  async function aiFetch(m, id, hint) {
     const slot = m.bank.slots[id], cur = curSrc(m, id), beats = beatsOf(m, id, cur), strip = stripOf(slot);
     try {
       const withRows = (m.bank.slots || []).filter((s, i) => i !== id && s && s.role === 'part' && slot.phrase && s.phrase === slot.phrase).map(s => ({ name: s.name, src: s.src }));
@@ -898,14 +878,50 @@
       const j = await r.json().catch(() => ({}));
       const got = j && j.ok && j.result && (j.result.slots || []).find(x => x && typeof x.src === 'string' && x.src.trim());
       const now = song();
-      if (!got) return 'AI: ' + ((j && j.error) || 'no row came back.');
-      if (!now || now.folder !== m.folder) return 'The song changed while the AI was working; its row was not used.';
+      if (!got) return { err: 'AI: ' + ((j && j.error) || 'no row came back.') };
+      if (!now || now.folder !== m.folder) return { err: 'The song changed while the AI was working; its row was not used.' };
       const nb = beatsOf(now, id, got.src);
-      if (beats != null && nb != null && Math.abs(nb - beats) > 1e-6) return 'The AI\'s row is ' + (+nb.toFixed(2)) + ' beats, not ' + (+beats.toFixed(2)) + ', so it was not used: ' + got.src.slice(0, 160);
-      if (apply(id, got.src, {})) { if (S.id === id) show(id); return 'AI: ' + (j.result.reply || 'done.') + (S.pendSrc.has(id) ? ' It takes over at the row\'s next cycle.' : '') + ' (Undo puts the row back.)'; }
-      const why = S.err; S.err = '';
-      return 'The AI\'s row was not used (' + why + '): ' + got.src.slice(0, 160);
-    } catch (e) { return 'AI: ' + ((e && e.message) || e); }
+      if (beats != null && nb != null && Math.abs(nb - beats) > 1e-6) return { err: 'The AI\'s row is ' + (+nb.toFixed(2)) + ' beats, not ' + (+beats.toFixed(2)) + ', so it was not used: ' + got.src.slice(0, 160) };
+      return { src: got.src, reply: j.result.reply || '' };
+    } catch (e) { return { err: 'AI: ' + ((e && e.message) || e) }; }
+  }
+  async function aiRow(id, hint) {
+    const m = song(); if (!m || id == null || !m.bank.slots[id]) return '';
+    const a = await aiFetch(m, id, hint);
+    if (a.err) return a.err;
+    if (apply(id, a.src, {})) { if (S.id === id) show(id); return 'AI: ' + (a.reply || 'done.') + (S.pendSrc.has(id) ? ' It takes over at the row\'s next cycle.' : '') + ' (Undo puts the row back.)'; }
+    const why = S.err; S.err = '';
+    return 'The AI\'s row was not used (' + why + '): ' + a.src.slice(0, 160);
+  }
+  /* THE LIGHTBULB (Bill 2026-11-30): "next to the AI button a lightbulb if there is an alternative pattern that AI
+     might suggest, and pressing the button replaces the MPL with the idea MPL." The row in view is the one in the
+     editor, else the one the chosen strip is playing. One request at a time, one per row text; an idea is kept
+     until it is used, the row changes or the song changes. */
+  const ideaRow = (m) => { if (S.id != null) return S.id; const sp = spanNow(m, S.strip); return sp ? sp.id : null; };
+  const ideaKey = (m, id) => m.folder + '\n' + id + '\n' + curSrc(m, id);
+  async function ideaAsk(m, id) {
+    const key = ideaKey(m, id);
+    if (S.ideaBusy || S.aiBusy || !m.bank.slots[id]) return;
+    S.ideaBusy = key;
+    const a = await aiFetch(m, id, 'Suggest ONE alternative for this row: a different idea for the same instrument that would also work here, in the same style and key, clearly not the same rhythm or notes. Exactly the same length.');
+    S.ideaBusy = '';
+    const now = song();
+    if (now && now.folder === m.folder) {
+      const why = a.err || (a.src.trim() === curSrc(now, id).trim() ? 'the AI gave the same row back' : check(now, id, a.src));
+      S.ideas.set(key, why ? { none: why } : { src: a.src, reply: a.reply });
+    }
+    paint();
+  }
+  function ideaUse() {
+    const m = song(); if (!m) return;
+    const id = ideaRow(m); if (id == null) return;
+    const key = ideaKey(m, id), idea = S.ideas.get(key);
+    S.ideas.delete(key);
+    if (!idea || idea.none) { ideaAsk(m, id); return; }      // not lit: ask now (or again)
+    if (apply(id, idea.src, {})) {
+      if (S.id === id) show(id);
+      S.note = '💡 ' + (idea.reply || 'The idea is in ' + m.bank.slots[id].name + '.') + (S.pendSrc.has(id) ? ' It takes over at the row\'s next cycle.' : '') + ' (Undo puts the row back.)';
+    } else { S.note = 'The idea was not used: ' + S.err; S.err = ''; }
   }
   async function askAi() {
     const m = song(); const hint = el.aiText.value.trim();
@@ -1077,7 +1093,7 @@
     if (!el) build();
     if (S.folder !== m.folder) {                             // another song: the edits of the last one went with its file copy
       if (S.dirty.size) toast('MPL Player: ' + S.dirty.size + ' changed row(s) of the last song were not saved.');
-      S.folder = m.folder; S.dirty.clear(); S.undo = []; S.pendSrc.clear(); S.pendState.clear(); S.pendDir.clear(); S.stash.clear(); S.id = null; S.note = ''; S.err = ''; S.warn = ''; S.dw = null; S.wnote = '';
+      S.folder = m.folder; S.dirty.clear(); S.undo = []; S.pendSrc.clear(); S.pendState.clear(); S.pendDir.clear(); S.stash.clear(); S.id = null; S.note = ''; S.err = ''; S.warn = ''; S.wnote = ''; S.ideas.clear();
       force = true;
     }
     el.box.style.display = 'flex';
@@ -1090,15 +1106,30 @@
     el.keys.style.background = S.keys ? '#c084fc' : '#221a33'; el.keys.style.color = S.keys ? '#15131c' : '#e6defa';
     el.reset.style.opacity = (loops || outs || S.pendState.size || S.pendDir.size || mplLive.mute.size || mplLive.solo.size || mplLive.rev.size || mplLive.vol.size) ? '1' : '.45';
     el.editBtn.textContent = S.edit ? 'Edit ▾' : 'Edit ▸';
-    const hasWheel = typeof dwSteps === 'function';
+    const hasWheel = typeof feelSrc === 'function' && !!S.feel;
     el.wheelBtn.style.display = hasWheel ? '' : 'none';
     el.wheelBtn.style.background = S.wheel ? '#c084fc' : '#221a33'; el.wheelBtn.style.color = S.wheel ? '#15131c' : '#e6defa';
     el.wheel.style.display = S.wheel && hasWheel ? 'flex' : 'none';
     if (S.wheel && hasWheel) {
-      if (S.dwDrawn !== S.dw) { dwDrawOn(el.wcv, S.dw, WHEEL_MARGIN); S.dwDrawn = S.dw; }
-      el.winfo.textContent = S.wnote;
-      el.wtake.disabled = !S.dw; el.wtake.style.opacity = S.dw ? '1' : '.45';
+      const sig = JSON.stringify(S.feel);
+      if (S.feelDrawn !== sig) { for (const w of FEEL_WHEELS) feelDraw(el.wcv[w.key], w, S.feel[w.key], WHEEL_MARGIN); S.feelDrawn = sig; }
+      el.winfo.textContent = S.wnote || 'Set now: ' + feelLabel(S.feel) + '. Click a wheel and the drum row that is playing changes at once.';
     }
+    // the lightbulb: lit when the AI's alternative for the row in view is waiting
+    const iid = ideaRow(m), ikey = iid != null ? ideaKey(m, iid) : '';
+    if (ikey !== S.ideaSeen.key) S.ideaSeen = { key: ikey, at: Date.now() };
+    const idea = ikey ? S.ideas.get(ikey) : null, asking = !!ikey && S.ideaBusy === ikey;
+    if (S.edit && ikey && !idea && !S.ideaBusy && !S.aiBusy && Date.now() - S.ideaSeen.at > 5000) ideaAsk(m, iid);   // the editor is open and the row has stayed: ask once
+    const lit = !!(idea && idea.src), rowName = iid != null ? m.bank.slots[iid].name : '';
+    el.bulb.textContent = asking ? '💡…' : '💡';
+    el.bulb.disabled = iid == null || asking;
+    el.bulb.style.background = lit ? '#f1c40f' : '#221a33'; el.bulb.style.borderColor = lit ? '#f1c40f' : '#4b3b6b';
+    el.bulb.style.opacity = lit ? '1' : asking ? '.8' : '.5';
+    el.bulb.title = iid == null ? 'No row in view.'
+      : lit ? 'The AI has an alternative for ' + rowName + ': ' + (idea.reply || idea.src.slice(0, 120)) + ' — press to put it in (Undo puts the old row back).'
+      : asking ? 'Asking the AI for an alternative to ' + rowName + '… (up to a minute)'
+      : idea ? 'No alternative for ' + rowName + ' (' + idea.none + '). Press to ask again.'
+      : 'No alternative for ' + rowName + ' yet. Press to ask the AI for one now; with the editor open it is asked for by itself once a row has been in view for five seconds.';
     el.save.disabled = !S.dirty.size; el.save.style.opacity = S.dirty.size ? '1' : '.45';
     el.save.textContent = S.dirty.size ? 'Save ' + S.dirty.size + (S.dirty.size === 1 ? ' row' : ' rows') : 'Saved';
     el.note.textContent = S.note;

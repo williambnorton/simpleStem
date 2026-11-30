@@ -2,14 +2,15 @@
 // hi-hat, toms, cymbals, percussion (in the song folder, beside the six stems) — each on its own fader
 // and spread around the six amps. Shown only for a song that has the pieces.
 //
-// With KIT on, the six pieces play in place of the whole drum stem. They follow the
-// drum stem's transport, and the Drums strip stays their master: its fader, M, S and
-// boost scale all six. Each piece has a strip like a stem's: the ring of amp buttons,
+// With KIT on, the six pieces play WITH the whole drum stem (Bill 2026-11-30: "I'd like kit on to keep
+// the full drum track playing as well. That might be sent to the mains"; until then they played in
+// its place). They follow the drum stem's transport, and the Drums strip stays their master: its
+// fader, S and boost scale all six; its M silences the whole stem and leaves the pieces playing.
+// "Stem → mains" puts the whole stem on L and R and each piece on its amp alone, so nothing is doubled. Each piece has a strip like a stem's: the ring of amp buttons,
 // a fader with its preset buttons (80% is the level the piece has in the drum stem),
 // M and S, and a level fill. In the LOOPER the pieces loop from their own buffers in place
-// of the drum stem's loop (Bill 2026-11-29). Where the app silences the drum stem for MPL
-// drums the pieces are silent too. If a piece cannot play (not loaded, stalled),
-// the whole drum stem comes back, so the drums never drop out.
+// beside the drum stem's loop (Bill 2026-11-29). Where the app silences the drum stem for MPL
+// drums the pieces are silent too.
 //
 // KIT is ON by default (Bill 2026-11-23). While the Drums strip is an MPL strip (INPUT ROUTING:
 // MPL, or its MPL button) the row is shown for every song with a drum MPL and its faders are MPL
@@ -75,6 +76,7 @@ function kitSpread() { const r = {}; for (const p of KIT_PIECES) r[p.id] = ['L',
 function kitSave() {
   const routes = Object.assign({}, kit.routes);
   for (const id of Object.keys(kitSwirl)) routes[id] = kitSwirl[id].prev;      // a swirling piece is saved with the amps it had before
+  if (kitRing) Object.assign(routes, kitRing);                                 // and so are all six while the whole rig swirls
   try { localStorage.setItem(KIT_KEY, JSON.stringify(Object.assign({}, kit, { routes }))); } catch (e) {}
 }
 
@@ -97,6 +99,30 @@ function kitSwirlStart(id) {
   };
   step();
   s.timer = setInterval(step, 1000);
+}
+// OUTPUT ROUTING › Swirl (Bill 2026-11-30: "Swirl should include the drum sub-channels, sending their
+// destinations around the speaker loop. It should behave like the other stems"): app.js calls these as
+// it starts the Swirl, on each of its steps and when it ends. Every amp a piece is on moves one place
+// round the ring, L and R stay, and the pieces get their own amps back when the Swirl ends.
+let kitRing = null;          // the pieces' amps before the Swirl
+function kitRingStart() {
+  KIT_PIECES.forEach(p => kitSwirlStop(p.id, true));
+  kitRing = {};
+  for (const p of KIT_PIECES) kitRing[p.id] = [...(kit.routes[p.id] || [])];
+}
+function kitRingStep() {
+  if (!kitRing) return;
+  for (const p of KIT_PIECES) {
+    kit.routes[p.id] = (kit.routes[p.id] || []).map(k => { const i = KIT_RING.indexOf(k); return i < 0 ? k : KIT_RING[(i + 1) % KIT_RING.length]; });
+    kitApplyRoutes(p.id);
+  }
+  kitPaint();
+}
+function kitRingStop() {
+  if (!kitRing) return;
+  for (const p of KIT_PIECES) { kit.routes[p.id] = kitRing[p.id]; kitApplyRoutes(p.id); }
+  kitRing = null;
+  kitPaint();
 }
 // the piece's own dial plus the Drums strip's dial, which moves all six
 function kitApplyTone() {
@@ -148,14 +174,7 @@ function kitUnload() {
 }
 
 function kitWire() {
-  const dn = stripNodes.drums;
   const n = { piece: {} };
-  // between the drum stem and its strip: closed while the pieces play in its place
-  n.duck = audioCtx.createGain();
-  dn.mediaMute.disconnect(dn.preFader);
-  dn.mediaMute.connect(n.duck); n.duck.connect(dn.preFader);
-  // the pieces light the Drums strip's level fill, as the stem did
-  n.pre = audioCtx.createGain(); n.pre.gain.value = 0; n.pre.connect(dn.meter);
   for (const p of KIT_PIECES) {
     const src = audioCtx.createMediaElementSource(kitEls[p.id]);
     const gate = audioCtx.createGain();                             // closed while the LOOPER plays the piece from its loop buffer
@@ -166,7 +185,6 @@ function kitWire() {
     mono.channelCount = 1; mono.channelCountMode = 'explicit'; mono.channelInterpretation = 'speakers';
     const tone = audioCtx.createBiquadFilter(); tone.type = 'highshelf'; tone.frequency.value = TONE_HZ;      // the piece's tone dial
     src.connect(gate); gate.connect(fader); fader.connect(tone); tone.connect(group); group.connect(split); group.connect(mono);
-    src.connect(n.pre);
     const meter = audioCtx.createAnalyser(); meter.fftSize = 1024; meter.smoothingTimeConstant = 0;   // the strip's level fill, pre-fader
     src.connect(meter);
     n.piece[p.id] = { gate, fader, tone, group, split, mono, meter };
@@ -266,10 +284,6 @@ function kitTick() {
     kitLastG = g;
     for (const p of KIT_PIECES) kitNodes.piece[p.id].group.gain.setTargetAtTime(g, audioCtx.currentTime, 0.012);
   }
-  const stemLoop = !kitLooping && Object.keys(loopBufferSources || {}).length > 0;   // the LOOPER is playing the whole drum stem
-  const duck = live && !stemLoop ? 0 : 1, pre = live ? stem : 0;
-  if (kitNodes.duck.gain.value !== duck) kitNodes.duck.gain.value = duck;
-  if (kitNodes.pre.gain.value !== pre) kitNodes.pre.gain.value = pre;
 
   // transport: the pieces go where the drum stem goes
   const follow = kit.on && kitSong && !kitFailed;
@@ -329,10 +343,11 @@ function kitBuild() {
   panel.innerHTML = `
     <div class="kit-head">
       <span class="kit-title">DRUM KIT</span>
-      <button id="kit-on" class="kit-on" title="KIT: play this song's six drum pieces (Logic Pro 13 stems) in place of the whole drum stem, each on its own fader and amp. The Drums strip's fader, M and S still control all six.">KIT OFF</button>
+      <button id="kit-on" class="kit-on" title="KIT: play this song's six drum pieces (Logic Pro 13 stems) with the whole drum stem, each on its own fader and amp. The Drums strip's fader and S control all six; its M silences the whole stem and leaves the pieces.">KIT OFF</button>
       <span id="kit-status" class="kit-status"></span>
       <button id="kit-spread" class="kit-preset" title="Spread: one piece on each amp round the circle — kick D, snare V, toms G, hi-hat P, cymbals O, percussion B — and every piece on L and R.">Spread</button>
       <button id="kit-home" class="kit-preset" title="Drum amp: every piece on the drum amp (D) and L and R, as the whole drum stem plays.">Drum amp</button>
+      <button id="kit-mains" class="kit-preset" title="Stem → mains: the whole drum stem on L and R only, and each piece on its own amp only (kick D, snare V, toms G, hi-hat P, cymbals O, percussion B), so the mains carry the full kit and nothing plays twice in one speaker.">Stem → mains</button>
     </div>
     <div class="kit-strips">${KIT_PIECES.map(p => `
       <div class="kit-strip" data-kit="${p.id}">
@@ -371,6 +386,10 @@ function kitBuild() {
     if (b.id === 'kit-on') { kit.on = !kit.on; }
     else if (b.id === 'kit-spread') { KIT_PIECES.forEach(p => kitSwirlStop(p.id)); kit.routes = kitSpread(); KIT_PIECES.forEach(p => kitApplyRoutes(p.id)); }
     else if (b.id === 'kit-home') { for (const p of KIT_PIECES) { kitSwirlStop(p.id); kit.routes[p.id] = ['L', 'R', 'D']; kitApplyRoutes(p.id); } }
+    else if (b.id === 'kit-mains') {
+      for (const p of KIT_PIECES) { kitSwirlStop(p.id); kit.routes[p.id] = [p.amp]; kitApplyRoutes(p.id); }
+      stopStripSwirl('drums', false); setStripRoutes('drums', [KIT_OUT.L, KIT_OUT.R], true);
+    }
     else if (id && b.classList.contains('kit-all') && kitMplFader(id)) {          // an MPL fader: every Logic track, or back to the drum track
       const all = 'VDBGPO'.split('').every(k => (kit.mplRoute[id] || []).includes(k));
       kit.mplRoute[id] = all ? ['D'] : 'VDBGPO'.split('');
@@ -428,10 +447,10 @@ function kitPaint() {
   on.textContent = kit.on ? 'KIT ON' : 'KIT OFF'; on.classList.toggle('active', kit.on);
   document.getElementById('kit-status').textContent =
     mpl ? 'MPL: each fader sets how hard that drum\'s notes play (80% = as written). M and S work among the pieces; the Drums fader and S control them all (M on Drums does not mute the pieces).'
-    : !kit.on ? 'Off — the whole drum stem is playing. Click KIT to play the six pieces on their own faders and amps.'
-    : kitFailed ? 'The pieces would not load — the whole drum stem is playing.'
-    : !live ? 'Loading the six pieces… the whole drum stem plays until they are ready.'
-    : 'Six pieces in place of the drum stem. The Drums fader and S control them all; M on Drums does not mute the pieces (use each piece\'s own M and S).';
+    : !kit.on ? 'Off — the whole drum stem is playing alone. Click KIT to add the six pieces on their own faders and amps.'
+    : kitFailed ? 'The pieces would not load — the whole drum stem is playing alone.'
+    : !live ? 'Loading the six pieces… the whole drum stem plays alone until they are ready.'
+    : 'Six pieces with the whole drum stem. The Drums fader and S control them all; M on Drums silences the whole stem and leaves the pieces (each has its own M and S).';
   const stereo = typeof outputChannelCount !== 'undefined' && outputChannelCount <= 2;
   for (const strip of panel.querySelectorAll('.kit-strip')) {
     const id = strip.dataset.kit, mf = kitMplFader(id), pm = kitPieceMode(id), vol = mf ? kit.mplVol : kit.vol;

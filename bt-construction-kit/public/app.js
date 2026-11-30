@@ -6647,8 +6647,9 @@ async function presetSpreadToSixAux() {
 //   All Amps every stem to every amp + L/R
 //   Split    left signal → odd amps (1/3/5) + L, right signal → even amps
 //            (2/4/6) + R. With Flip: left → even, right → odd.
-//   Swirl    goes to Normal, then every stem steps to the next amp each
-//            second, round and round, until another button is picked.
+//   Swirl    goes to Normal, then every stem — and every drum kit piece —
+//            steps to the next amp each second, round and round, until
+//            another button is picked.
 //   Flip     mirrors left/right: swaps the left/right signal assignment and
 //            mirrors O↔P, G↔B, L↔R. Pressing it during Swirl ends the
 //            Swirl (back to Normal) and then flips.
@@ -6717,6 +6718,7 @@ function rotateRingOnce() {
 function stopSwirl() {
   if (swirlTimer) clearInterval(swirlTimer);
   swirlTimer = null;
+  if (typeof kitRingStop === 'function') kitRingStop();     // the kit pieces swirl with the stems (kit-drums.js)
 }
 
 // The matrix for a mode, before Flip. Split keeps a jam/SOURCE stereo pair
@@ -6758,7 +6760,8 @@ function setOutputMode(mode) {
   if (mode === 'normal' || mode === 'swirl') outputFlipped = false;
   if (mode === 'swirl') {
     applyOutputRouting();           // Normal first
-    swirlTimer = setInterval(() => applyRoutingMatrix(rotateRingOnce()), SWIRL_STEP_MS);
+    if (typeof kitRingStart === 'function') kitRingStart();
+    swirlTimer = setInterval(() => { applyRoutingMatrix(rotateRingOnce()); if (typeof kitRingStep === 'function') kitRingStep(); }, SWIRL_STEP_MS);
     renderRoutingFxButtons();
     return;
   }
@@ -14257,7 +14260,7 @@ async function setupSeamlessLoop(startT, endT) {
   // that to ~300 ms, plus the actual buffer-source wiring is now
   // synchronous so all six stems start at the SAME audioCtx instant
   // (no perceptible lead-in stagger).
-  // KIT on: the six drum pieces loop too, in place of the drum stem (kit-drums.js).
+  // KIT on: the six drum pieces loop too, beside the drum stem (kit-drums.js).
   const items = Object.keys(audioElements).map(chan => ({ chan, ae: audioElements[chan], nodes: stripNodes[chan] }))
     .concat(typeof kitLoopItems === 'function' ? kitLoopItems() : []);
   const decoded = await Promise.all(items.map(async ({ chan, ae, nodes }) => {
@@ -14305,8 +14308,7 @@ async function setupSeamlessLoop(startT, endT) {
   }
   allLoopBufferSources.clear();
 
-  // The pieces loop only as a full set of six; then the drum stem's loop goes
-  // through the kit's duck, which keeps it shut while the pieces play.
+  // The pieces loop only as a full set of six.
   const kitLoops = decoded.filter(x => x && x.chan.startsWith('kit:')).length === 6;
   const sources = {};
   for (const item of decoded.filter(Boolean)) {
@@ -14338,7 +14340,7 @@ async function setupSeamlessLoop(startT, endT) {
     // to animate the playhead. The BufferSource feeds stripGain in
     // parallel; mediaMute=0 means the MediaElement audio adds nothing.
     if (nodes.mediaMute) nodes.mediaMute.gain.value = 0;
-    src.connect(chan === 'drums' && kitLoops ? kitNodes.duck : (nodes.preFader || nodes.stripGain));
+    src.connect(nodes.preFader || nodes.stripGain);
     const offset = Math.max(0, Math.min(loopLen / sr, rawOffset));
     src.start(0, offset);
     sources[chan] = src;

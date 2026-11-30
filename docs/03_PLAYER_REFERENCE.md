@@ -415,8 +415,9 @@ A song that has Logic Pro 13 kit-piece stems (`kick.m4a`, `snare.m4a`, `hihat.m4
 `cymbals.m4a`, `percussion.m4a` in the song folder, beside the six stems) shows a **DRUM KIT** panel under the six strips. Songs without them
 show nothing new.
 
-- **KIT** — on (the default since 2026-11-23): the six pieces play in place of the whole drum stem, each on
-  its own fader. Off: the whole drum stem plays. The choice is remembered.
+- **KIT** — on (the default since 2026-11-23): the six pieces play with the whole drum stem, each on
+  its own fader (until 2026-11-30 they played in its place). **M** on the Drums strip silences the whole
+  stem and leaves the pieces. Off: the whole drum stem plays alone. The choice is remembered.
 - **Each piece also has** the boost buttons (+5, +10, +20, +50 dB, one at a time) and an **MPL nn%** button
   that swaps the piece's audio for its MPL transcription; hold it (or Option-click) to hear both. The number
   is how much of the transcription lines up with the audio. See
@@ -430,9 +431,12 @@ show nothing new.
   M and S, and a level fill. A fader rests at 80 %, which is the level the piece has in the drum stem.
   S solos among the six pieces only.
 - **Spread** puts one piece on each amp round the circle — kick D, snare V, toms G, hi-hat P, cymbals O,
-  percussion B — and every piece on L and R. **Drum amp** puts all six back on D.
-- Output Routing (All Amps, Split, Flip, Swirl) moves the six stems, not the kit pieces.
-- In the LOOPER the six pieces loop in place of the whole drum stem, so their faders, M and S work
+  percussion B — and every piece on L and R. **Drum amp** puts all six back on D. **Stem → mains** puts
+  the whole drum stem on L and R only and each piece on its own amp only, so the mains carry the full kit
+  and nothing plays twice in one speaker.
+- Output Routing **Swirl** takes the kit pieces round the amps with the stems (their own amps come back
+  when it ends). All Amps, Split and Flip move the six stems, not the kit pieces.
+- In the LOOPER the six pieces loop beside the whole drum stem, so their faders, M and S work
   in a loop as they do in the song, and a muted Drums strip leaves them playing. Where the app
   silences the drum stem for MPL as the drum track, the pieces are silent too.
 - If a piece cannot play (still loading, missing), the whole drum stem plays instead, so the drums
