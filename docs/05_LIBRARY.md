@@ -115,4 +115,7 @@ meanwhile); no refresh needed. **↻** beside the song count reloads the
 library list at once, for the impatient. The tracker lists your three most recent
 submissions that are still on their way; a row disappears when its song
 appears in the library, a day after you submitted it if it never does, or
-at once with **clear all**.
+at once with **clear all**. A song's arrival, and later the arrival of its
+stems, is noted in the **Activity** report under the table. To find the
+newest songs, click the **Age** column header (days since the stems were
+made; newest first).

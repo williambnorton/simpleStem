@@ -152,8 +152,8 @@ Pipeline (acquisition machine):
   `_done/`, failures to `_failed/`.
 - `stem.sh` — yt-dlp → 48 kHz `source.wav` → `metadata.json` →
   `STEMS/<slug>/<slug>_SOURCE.m4a` → `LOGIC_QUEUE/<slug>.json`. The stems come
-  from the Logic Pro Stem Splitter run over that queue (Performer panel
-  "Logic stemming queue").
+  from the Logic Pro Stem Splitter run over that queue (Claude runs it when
+  asked; the Performer's "Logic stemming queue" panel was removed 2026-11-29).
   Earlier `loop_detect.py` / mixdown emitters were retired 2026-06-27 — see
   the Status & roadmap note about the future loop construction kit.
   The legacy Google-Sheet batch path (`mpbbatch.bash`) and the Docker bundle

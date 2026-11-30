@@ -4588,6 +4588,13 @@ function librarySortValue(m, key) {
       if (!lastAt) return Number.MAX_SAFE_INTEGER;
       return Math.max(0, Math.floor((Date.now() - new Date(lastAt).getTime()) / 86400000));
     }
+    case 'age': {
+      // Time since the stems were made, so the first click lists the
+      // newest songs first (Bill 2026-11-29).
+      // A song still waiting for its stems has no date yet and is the newest of all.
+      const at = stems && stems.stemmed_at;
+      return at ? Date.now() - new Date(at).getTime() : (stems && stems.awaitingStems ? 0 : Number.MAX_SAFE_INTEGER);
+    }
     default:         return (m.title || '').toLowerCase();
   }
 }
@@ -4970,8 +4977,21 @@ function renderLibrary() {
     row.appendChild(keyCell);
     row.appendChild(singerCell);
     row.appendChild(drumCell);
+    // Age (Bill 2026-11-29): days since the stems were made, to find the newest songs.
+    const ageCell = document.createElement('div');
+    ageCell.className = 'song-age-cell';
+    const stemmedAt = (stemsForPlays && stemsForPlays.stemmed_at) || null;
+    if (stemmedAt) {
+      ageCell.textContent = `${Math.max(0, Math.floor((Date.now() - new Date(stemmedAt).getTime()) / 86400000))}d`;
+      ageCell.title = `Stems made: ${new Date(stemmedAt).toLocaleString()}`;
+    } else if (stemsForPlays && stemsForPlays.awaitingStems) {
+      ageCell.textContent = 'new';
+      ageCell.title = 'Waiting for Logic Pro stemming';
+    }
+
     row.appendChild(playsCell);
     row.appendChild(lastCell);
+    row.appendChild(ageCell);
     row.appendChild(actionCell);
 
     // Row click: single-click-to-add when a MANUAL (editable) setlist

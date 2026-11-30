@@ -222,7 +222,7 @@ nodes live in Drive and are visible to both.)
 4. **Ingest, then Logic stemming** — `queue_runner.sh` (on the Performer) picks up the job,
    sees `source.wav` already cached, writes `<slug>_SOURCE.m4a` and an
    entry in `LOGIC_QUEUE/`. The Logic Pro Stem Splitter run over that
-   queue (started from the Performer's "Logic stemming queue" panel)
+   queue (Claude runs it when asked)
    produces the six stems and six kit pieces as m4a.
 5. **No mixdowns.** The minus-mixes (`_-V`, `_-V-G`, `_-V-G-B`, `_DO` in `M4A/`) were retired in
    June 2026; the mixer's INSTRUMENT ROUTING buttons (SOURCE, STEMS, D, BD, B, BDV) do that job live.

@@ -1012,6 +1012,24 @@ function getSourceMtimes() {
   return out;
 }
 
+// Activity lines for a song arriving in the library and for its stems arriving
+// (Bill 2026-11-29): the ingest tracker drops a row once its song is listed, and the
+// Logic queue panel is gone, so the Activity report is where these are said.
+function logLibraryArrivals(prevSongs, nextSongs) {
+  if (!Array.isArray(prevSongs) || !prevSongs.length || !Array.isArray(nextSongs)) return;   // nothing to compare with
+  const stemmed = s => !!(s.stems && Object.values(s.stems).some(Boolean));
+  const prev = new Map(prevSongs.filter(s => s.type === 'stems').map(s => [s.folderName, s]));
+  const lines = [];
+  for (const s of nextSongs) {
+    if (s.type !== 'stems') continue;
+    const p = prev.get(s.folderName), name = (s.title || s.folderName) + (s.artist ? ' — ' + s.artist : '');
+    if (!p) lines.push(stemmed(s) ? `new song in the library: ${name}` : `new song in the library, waiting for Logic Pro stemming: ${name}`);
+    else if (!stemmed(p) && stemmed(s)) lines.push(`stems in place: ${name}`);
+  }
+  if (lines.length > 8) logActivity('ok', 'library', `${lines.length} songs new or newly stemmed in the library`);   // a catalog that came back after a gap
+  else for (const l of lines) logActivity('ok', 'library', l);
+}
+
 function refreshLibraryCache(reason, force) {
   if (libraryRefreshing) return Promise.resolve();
   libraryRefreshing = true;
@@ -1149,6 +1167,7 @@ function refreshLibraryCache(reason, force) {
                 if (dropped) console.log(`[lib] hid ${dropped} dot-folder row(s) from the catalog`);
               }
             } catch (e) { console.warn('[lib] dot-folder filter failed:', e.message); }
+            try { logLibraryArrivals(libraryCache && libraryCache.data && libraryCache.data.songs, fromCatalog.data.songs); } catch (e) {}
             libraryCache = {
               scannedAt: fromCatalog.scannedAt || new Date().toISOString(),
               checkedAt: new Date().toISOString(),
@@ -4689,7 +4708,7 @@ app.post('/api/enqueue', async (req, res) => {
 // New songs are stem-split in Logic Pro. stem.sh makes the song
 // folder with <folder>_SOURCE.m4a and drops LOGIC_QUEUE/<folder>.json. Claude
 // drives Logic Pro's Stem Splitter over the queued folders once Bill hands the
-// Mac over with the button in the Performer (public/logic-queue.js). The
+// Mac over (POST /api/logic-queue/handover; the Performer's own panel and button were removed 2026-11-29). The
 // handover is a flag file, LOGIC_QUEUE/_handover.json, plus a caffeinate that
 // keeps the screen from sleeping or locking while Claude works. A finished
 // song's entry moves to LOGIC_QUEUE/_done/.
