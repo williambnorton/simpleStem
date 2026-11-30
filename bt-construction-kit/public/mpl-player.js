@@ -521,6 +521,7 @@
     el.text = mk('textarea', 'width:100%;box-sizing:border-box;min-height:54px;resize:vertical;background:#0d0b13;color:#f2ecff;border:1px solid #4b3b6b;border-radius:5px;' +
                              'padding:6px 8px;font:12px/1.4 ui-monospace,Menlo,monospace');
     el.text.spellcheck = false;
+    el.under = underlay(el.text);
     el.text.addEventListener('input', () => {
       S.follow = false; S.typedAt = Date.now();
       clearTimeout(typeTimer);
@@ -549,7 +550,7 @@
     el.split.title = 'Split this row\'s text so each sequence group sits on its own line; press again to join it. Only the layout changes: it plays the same.';
     el.split.addEventListener('click', () => { splitRow(); paint(); });
     el.acts.append(el.undo, el.revert, el.split);
-    el.editor.append(el.strips, el.now, el.text, el.msg, el.gridBar, el.grid, el.ai, el.acts);
+    el.editor.append(el.strips, el.now, el.under.wrap, el.msg, el.gridBar, el.grid, el.ai, el.acts);
     el.note = mk('div', 'font-size:12px;color:#b9b2cc;min-height:16px');
     el.body.append(el.bar, el.rows, el.editor, el.note);
     el.box.append(el.head, el.body);
@@ -658,6 +659,60 @@
 
   /* ── changing a row ────────────────────────────────────────────────────────────────────── */
   const beatsOf = (m, id, src) => { try { return rowEvents(mplParse, src, getter(m.bank), id).beats; } catch (e) { return null; } };
+  /* THE NOTE THAT IS SOUNDING (Bill 2026-11-30): "play the MPL in the MPL window and see the underline under the
+     note being played. At the same time I want to be able to edit the MPL". The textarea stays an ordinary textarea
+     with a see-through background; behind it lies a copy of its text, invisible but for the mark under the token
+     at the playhead. mark(m, id) is called many times a second; it touches the page only when the token changes. */
+  function underlay(ta) {
+    const wrap = mk('div', 'position:relative;background:' + ta.style.background + ';border-radius:' + ta.style.borderRadius);
+    const back = mk('div', 'position:absolute;left:0;top:0;bottom:0;box-sizing:border-box;border:1px solid transparent;overflow:hidden;pointer-events:none;' +
+                           'color:transparent;white-space:pre-wrap;overflow-wrap:break-word;padding:' + ta.style.padding + ';font:' + ta.style.font);
+    ta.style.background = 'transparent'; ta.style.position = 'relative'; ta.style.verticalAlign = 'top';
+    wrap.append(back, ta);
+    ta.addEventListener('scroll', () => { back.scrollTop = ta.scrollTop; });
+    let shown = '', segs = null, segKey = null;
+    /* the text as a time line: [{ b0, b1, s, e }] — notes, stacks, rests and calls in the order they sound (as rowEvents walks them) */
+    const line = (m, id, src) => {
+      if (segKey && segKey.m === m && segKey.id === id && segKey.src === src) return segs;
+      segKey = { m, id, src }; segs = null;
+      try {
+        let beat = 0; const out = [];
+        for (const t of mplParse(src, getter(m.bank), new Set([id]))) {
+          if (t.launch != null || t.ch || t.pc != null || t.feelSet != null) continue;
+          if (t.note == null && !t.notes && !t.rest) continue;
+          const d = t.dur || 1;
+          if (t.s != null) out.push({ b0: beat, b1: beat + d, s: t.s, e: t.e });
+          beat += d;
+        }
+        segs = out;
+      } catch (e) {}                                         // a text that does not parse has no time line
+      return segs;
+    };
+    function mark(m, id) {
+      const v = ta.value; let g = null;
+      const list = m && id != null && ta.style.display !== 'none' ? line(m, id, v) : null;
+      if (list && list.length) {
+        const p = passes(m, id), pos = posNow(), sp = passAt(p.song.concat(p.ov), pos);
+        if (sp) {
+          let b = beatAt(m, pos) - sp.b0;
+          if (mplLive.rev.has(id)) b = list[list.length - 1].b1 - b;
+          g = list.find(x => b >= x.b0 - 1e-6 && b < x.b1 - 1e-6) || null;
+        }
+      }
+      const key = (g ? g.s + ':' + g.e : '-') + ':' + ta.clientWidth + ':' + v;
+      if (key === shown) return;
+      shown = key;
+      back.style.width = (ta.clientWidth + 2) + 'px';        // the textarea's own text width, whatever its scroll bar takes
+      back.textContent = '';
+      if (!g) return;
+      const hit = mk('span', 'text-decoration:underline;text-decoration-color:#00e676;text-decoration-thickness:2px;text-underline-offset:2px;background:rgba(0,230,118,.28);border-radius:2px', v.slice(g.s, g.e));
+      back.append(v.slice(0, g.s), hit, v.slice(g.e) + '\n');
+      // a long row: keep the note in sight, unless the cursor is in the text
+      if (document.activeElement !== ta && (hit.offsetTop < ta.scrollTop || hit.offsetTop + hit.offsetHeight > ta.scrollTop + ta.clientHeight)) ta.scrollTop = Math.max(0, hit.offsetTop - ta.clientHeight / 3);
+      back.scrollTop = ta.scrollTop;
+    }
+    return { wrap, mark };
+  }
   function check(m, id, src) {                               // null when the song builds with this text, else why not
     const slot = m.bank.slots[id], keep = slot.src;
     slot.src = src;
@@ -835,6 +890,7 @@
     c.text = mk('textarea', 'width:100%;box-sizing:border-box;height:150px;resize:vertical;background:#0d0b13;color:#f2ecff;border:1px solid #4b3b6b;border-radius:4px;padding:5px 6px;' +
                             'font:13px/1.4 ui-monospace,Menlo,monospace');
     c.text.spellcheck = false;
+    c.under = underlay(c.text);
     c.text.addEventListener('input', () => {
       c.typedAt = Date.now(); clearTimeout(c.timer);
       const id = c.id;
@@ -857,7 +913,7 @@
     c.aiBtn.addEventListener('click', () => { go(); c.aiBtn.blur(); });
     ai.append(c.ai, c.aiBtn);
     c.msg = mk('div', 'font-size:10.5px;min-height:13px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical');
-    c.box.append(c.src, c.info, c.head, row, c.text, ai, c.msg);
+    c.box.append(c.src, c.info, c.head, row, c.under.wrap, ai, c.msg);
     for (const ev of ['keydown', 'keyup', 'keypress']) c.box.addEventListener(ev, (e) => { if (/^(INPUT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) e.stopPropagation(); });   // typing here is not a Performer shortcut
     host.appendChild(c.box);
     return c;
@@ -916,6 +972,14 @@
     c.msg.style.color = c.err ? '#ff7b7b' : '#b9b2cc'; c.msg.title = msg;
   }
   setInterval(() => { for (const st of STRIPS) { try { scPaint(st); } catch (e) { console.warn('[mpl-player] strip', st, e); } } }, 150);
+  /* the mark under the sounding note, in the panel's editor and on each strip that shows its sequence */
+  setInterval(() => {
+    try {
+      const m = song(); if (!m) return;
+      if (el && S.open && S.edit) el.under.mark(m, S.id);
+      for (const st of STRIPS) { const c = SC[st]; if (c && c.box.style.display !== 'none') c.under.mark(m, c.id); }
+    } catch (e) { console.warn('[mpl-player] mark', e); }
+  }, 50);
 
   async function save() {
     const m = song(); if (!m || !S.dirty.size) return;
