@@ -121,6 +121,10 @@ function kitSongWanted() {
 }
 
 // Does this song have kit pieces? One small request per song load; a song without them answers 404.
+// The six pieces are then fetched whole and played from memory (Bill 2026-11-29). As six more
+// streams beside the six stems, a piece could hang in its first seek on the first Play after a
+// page load (stalled, never ready), and the whole drum stem played in place of the pieces until
+// the next pause and Play.
 function kitCheckSong(folder) {
   kitProbe = folder;
   kitUnload();
@@ -128,15 +132,18 @@ function kitCheckSong(folder) {
   const base = `/api/audio/stems/${encodeURIComponent(folder)}/`;
   fetch(base + 'kick.m4a', { method: 'HEAD' }).then(r => {
     if (kitProbe !== folder || !r.ok || /text\/html/.test(r.headers.get('content-type') || '')) return;
-    kitSong = folder; kitFailed = false; kitHadAll = false; kitBadSince = 0;
-    for (const p of KIT_PIECES) { kitEls[p.id].src = base + p.id + '.m4a'; kitEls[p.id].load(); }
-    kitPaint();
-  }).catch(() => {});
+    return Promise.all(KIT_PIECES.map(p => fetch(base + p.id + '.m4a').then(f => { if (!f.ok) throw new Error(p.id + ' ' + f.status); return f.blob(); }))).then(blobs => {
+      if (kitProbe !== folder) return;
+      kitSong = folder; kitFailed = false; kitHadAll = false; kitBadSince = 0;
+      KIT_PIECES.forEach((p, i) => { kitEls[p.id].src = URL.createObjectURL(blobs[i]); kitEls[p.id].load(); });
+      kitPaint();
+    });
+  }).catch(e => { console.warn('[kit] pieces not loaded:', e && e.message); });
 }
 function kitUnload() {
   if (!kitSong) return;
   kitSong = null; kitFailed = false;
-  for (const p of KIT_PIECES) { const el = kitEls[p.id]; try { el.pause(); el.removeAttribute('src'); el.load(); } catch (e) {} }
+  for (const p of KIT_PIECES) { const el = kitEls[p.id]; try { el.pause(); URL.revokeObjectURL(el.src); el.removeAttribute('src'); el.load(); } catch (e) {} }
   kitPaint();
 }
 
