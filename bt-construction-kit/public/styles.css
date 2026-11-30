@@ -7432,6 +7432,17 @@ body.gig-mode .variant-chip:not(.chip-cached):not(.chip-drumloop) { display: non
 .looper-extra-btn:hover { background: rgba(46, 204, 113, 0.22); }
 .looper-extra-count { text-align: center; font: 800 13px/18px 'Space Grotesk', sans-serif; color: var(--text-dim, #aaa); }
 .looper-extra-count.on { color: #2ecc71; }
+/* LOOPER dashboard: cycle, time in this cycle, time looping. */
+.looper-dash {
+  display: flex; align-items: center; gap: 32px; padding: 8px 18px; margin-bottom: 8px;
+  border: 2px solid rgba(46, 204, 113, 0.9); background: rgba(46, 204, 113, 0.10);
+  font-family: 'Space Grotesk', sans-serif;
+}
+.looper-dash-title { font-size: 14px; font-weight: 800; letter-spacing: 0.08em; color: #1e9e57; }
+.looper-dash-item { display: flex; align-items: baseline; gap: 8px; }
+.looper-dash-lbl { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: var(--text-dim, #888); }
+.looper-dash-num { font-size: 28px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.looper-dash-of { font-size: 14px; font-weight: 600; color: var(--text-dim, #888); font-variant-numeric: tabular-nums; }
 /* LOOPER on: a heavy frame on the timeline round what is looping. */
 .looper-frame {
   position: absolute; top: 0; bottom: 0; box-sizing: border-box;

@@ -602,6 +602,13 @@
             </div>
           </div>
 
+          <!-- LOOPER dashboard (Bill 2026-11-30): shown while the LOOPER is on. -->
+          <div id="looper-dash" class="looper-dash glass-card" style="display:none">
+            <span class="looper-dash-title">LOOPER</span>
+            <span class="looper-dash-item" title="Which time round the loop is playing"><span class="looper-dash-lbl">CYCLE</span><span id="looper-dash-cycle" class="looper-dash-num">1</span></span>
+            <span class="looper-dash-item" title="How far into this cycle the playhead is, and how long one cycle is"><span class="looper-dash-lbl">THIS CYCLE</span><span id="looper-dash-pos" class="looper-dash-num">00:00</span><span id="looper-dash-len" class="looper-dash-of">/ 00:00</span></span>
+            <span class="looper-dash-item" title="How long the loop has played since the LOOPER went on"><span class="looper-dash-lbl">LOOPING FOR</span><span id="looper-dash-total" class="looper-dash-num">00:00</span></span>
+          </div>
           <!-- Loop seam editor (Bill 2026-10-28) — shown while LOOPER runs.
                Orange = the drum stem just before the loop END, blue = just
                after the loop START, both centred on the wrap, so the hits

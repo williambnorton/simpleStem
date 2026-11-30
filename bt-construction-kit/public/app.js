@@ -13601,6 +13601,36 @@ function looperRawRange(t, idx) {
   const last = Math.min(i + looperExtra, ends.length - 1);
   return { startT: i ? ends[i - 1] : 0, endT: ends[last], color: cuts[i] ? cuts[i].color : null, firstIdx: i, sections: last - i + 1 };
 }
+// LOOPER DASHBOARD (Bill 2026-11-30): while the LOOPER is on, which cycle is
+// playing, how far into it the playhead is, and how long the loop has played.
+// A cycle is counted each time the playhead goes back to the top, so it also
+// counts with the MPL drums, where no audio buffers loop. The tick stops
+// itself once the LOOPER is off, whichever way it went off.
+let looperDash = null;   // { cycle, total, lastPos, lastAt, timer }
+const mmss = (sec) => { const n = Math.max(0, Math.floor(sec)); return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'); };
+function looperDashStart() {
+  if (looperDash) clearInterval(looperDash.timer);
+  looperDash = { cycle: 1, total: 0, lastPos: null, lastAt: performance.now(), timer: setInterval(looperDashTick, 200) };
+  looperDashTick();
+}
+function looperDashTick() {
+  const d = looperDash, r = sectionLooperRange, el = document.getElementById('looper-dash');
+  if (!d || !el) return;
+  if (!sectionLooperActive || !r) { clearInterval(d.timer); looperDash = null; el.style.display = 'none'; return; }
+  const now = performance.now(), len = r.endT - r.startT;
+  const pos = Math.min(len, Math.max(0, currentPlayheadSec() - r.startT));
+  if (isPlaying) {
+    d.total += (now - d.lastAt) / 1000;
+    if (d.lastPos != null && pos < d.lastPos - len / 2) d.cycle++;
+    d.lastPos = pos;
+  }
+  d.lastAt = now;
+  document.getElementById('looper-dash-cycle').textContent = d.cycle;
+  document.getElementById('looper-dash-pos').textContent = mmss(pos);
+  document.getElementById('looper-dash-len').textContent = '/ ' + mmss(len);
+  document.getElementById('looper-dash-total').textContent = mmss(d.total);
+  el.style.display = '';
+}
 // The - / + beside LOOPER. A LOOPER that is on takes the new span at once,
 // from the same first section; it stops at the last section of the song.
 function setLooperExtra(n) {
@@ -13655,6 +13685,7 @@ function toggleSectionLooper() {
     const range = downbeatLockRange(rawRange);
     sectionLooperRange = range;
     sectionLooperActive = true;
+    looperDashStart();
     songMixLoopStart();   // what is changed on the strips during the loop is not the song's (song-mix.js)
     if (btn) btn.classList.add('active');
     if (label) label.classList.add('looper-active-label');
@@ -13969,9 +14000,16 @@ function applyCachedBeatGrid() {
 }
 function saveComputedBeatGrid(base, g) {
   if (!g || g.fit !== 'drums' || !Array.isArray(g.beats) || g.beats.length < 8) return;
+  // The fit can put the first beat a few ms before 0 s, and the server refuses
+  // a grid with a beat before 0, so such a song never got its grid saved (nine
+  // songs, found 2026-11-30). That beat moves to 0; earlier ones are dropped,
+  // the downbeats staying where they are.
+  const beats = g.beats.map(t => Math.round(t * 1000) / 1000);
+  let downbeat = g.downbeat | 0;
+  if (beats.length > 1 && beats[0] < 0 && beats[0] > -0.05 && beats[1] > 0) beats[0] = 0;
+  while (beats.length && beats[0] < 0) { beats.shift(); downbeat = (downbeat + 3) % 4; }
   const body = {
-    beats: g.beats.map(t => Math.round(t * 1000) / 1000),
-    downbeat: g.downbeat | 0, bpm: Math.round((g.bpm || 0) * 100) / 100,
+    beats, downbeat, bpm: Math.round((g.bpm || 0) * 100) / 100,
     source: g.source || '', fit: g.fit,
   };
   fetch(`/api/song/${encodeURIComponent(base)}/beat-grid`, {

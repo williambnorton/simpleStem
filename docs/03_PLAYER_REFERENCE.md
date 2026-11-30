@@ -223,6 +223,10 @@ The LOOPER card sits next to the transport:
   this section alone). A running loop takes the new span at once, from the
   same first section, and stops at the last section of the song. A new song
   starts at +0; a LoopList button puts back the span its loop had.
+- **LOOPER dashboard** — a strip under the LOOPER card while the LOOPER is
+  on: **CYCLE** (which time round is playing), **THIS CYCLE** (how far into
+  it, and how long one cycle is) and **LOOPING FOR** (how long the loop has
+  played since the LOOPER went on), all in MM:SS.
 - **Click track** (alarm-clock icon) — *"Toggle click track (per-section:
   drives the section's click feel during playback)."* A click at song BPM
   for the current section; the count-in and click flags are stored on the
