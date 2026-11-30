@@ -111,4 +111,6 @@ through *pasted → librarian → queued → fetching → done* (or *failed* —
 see [09_TROUBLESHOOTING.md](09_TROUBLESHOOTING.md#an-ingest-failed)). The
 song appears in the table automatically when done, marked **LOGIC QUEUE**
 until Logic Pro has made its stems (Play gives the original stereo
-meanwhile); no refresh needed.
+meanwhile); no refresh needed. The tracker lists your three most recent
+submissions; a row goes away a day after you submitted it, or at once
+with **clear all**.

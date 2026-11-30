@@ -3952,7 +3952,7 @@ document.addEventListener('click', (e) => {
 // Track every URL the operator submits in this session so we can show
 // per-submission status. Persists to localStorage so a page reload
 // doesn't lose what you were watching. Entries:
-//   { url, videoId, title, status, submittedAt, lastSeenAt, doneAt }
+//   { url, videoId, title, status, submittedAt, lastSeenAt }
 // Status values: 'pasted' | 'librarian' | 'queued' | 'rendering' | 'done' | 'failed'
 const INGEST_KEY = 'simpleStem.ingestWatch.v1';
 function loadIngestWatch() {
@@ -3983,9 +3983,9 @@ function renderIngestTracker() {
   const STALE_MS = 2 * 60 * 60 * 1000;   // 2 hours
   const now = Date.now();
   const pruned = watch.filter(w => {
-    // Finished rows stay a day (or until "clear all") so the ▶ link to the
-    // stemmed song stays handy (Bill 2026-10-31; was 60 s).
-    if (w.status === 'done') return (now - (w.doneAt || 0)) < 24 * 60 * 60 * 1000;
+    // Every row goes a day after it was submitted, whatever its state
+    // (Bill 2026-11-29), or sooner with "clear all".
+    if (now - (w.submittedAt || 0) > 24 * 60 * 60 * 1000) return false;
     if (w.status === 'pasted' || w.status === 'librarian') {
       // Stale 'pasted'/'librarian' — assume it landed and we missed it.
       if (now - (w.submittedAt || 0) > STALE_MS) return false;
@@ -3998,7 +3998,8 @@ function renderIngestTracker() {
   const active = pruned;
   if (!active.length) { el.innerHTML = ''; el.classList.remove('show'); return; }
   el.classList.add('show');
-  el.innerHTML = active.slice().reverse().map(w => {
+  // Only the three most recent submissions are listed (Bill 2026-11-29).
+  el.innerHTML = active.slice(-3).reverse().map(w => {
     const dotCls = w.status === 'failed'    ? 'err'
                  : w.status === 'done'      ? 'ok'
                  : w.status === 'rendering' ? 'busy'
@@ -4066,14 +4067,12 @@ async function pollIngestWatch() {
     // by scanStems' source_url parser); (b) source_url substring; (c) the
     // legacy folder-name substring kept for songs ingested before scanStems
     // emitted source_url. Once any match hits, the row turns green
-    // ("in library") and the renderer drops it from the visible list
-    // after the doneAt grace window (60s by default).
+    // ("in library"); the renderer drops it a day after it was submitted.
     else if ((hit = libSongs.find(s =>
         (w.videoId && s.videoId === w.videoId)
         || (w.videoId && (s.source_url || '').includes(w.videoId))
         || (w.videoId && (s.folderName || s.base || '').toLowerCase().includes(w.videoId.toLowerCase()))
     ))) {
-      if (w.status !== 'done') { w.doneAt = Date.now(); }
       w.status = 'done';
       // Name the row after the library song and remember it for the ▶ link.
       w.base = hit.folderName || hit.base || null;

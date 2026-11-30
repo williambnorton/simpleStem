@@ -66,7 +66,8 @@ You can paste:
 
 The **ingest tracker** appears under the box and follows your submission
 through its stages: *pasted → librarian → queued → fetching → done*. It
-polls every few seconds and fades once the song lands in the library.
+polls every few seconds. It lists your three most recent submissions and
+drops each one a day after you submitted it.
 
 **The .webloc drop.** Drag a YouTube URL from Chrome's address bar to the
 Desktop (macOS makes a `.webloc` file) and drop it into
