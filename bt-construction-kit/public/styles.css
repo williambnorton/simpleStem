@@ -1395,6 +1395,17 @@ select {
 .clip-pad-left .clip-pad-btn, .clip-pad-right .clip-pad-btn { flex: 0 0 22px; max-width: none; }
 .clip-pad-btn:hover { background: #dcd0ff; }
 .clip-pad-btn.sounding { background: #6d4bd1; color: #fff; }
+/* Clip level: five joined steps, square-cornered so they do not read as clips. */
+.clip-pad-level { display: flex; flex: 0 0 auto; margin-left: 6px; }
+.clip-pad-lv {
+  height: 22px; min-width: 28px; padding: 0 4px;
+  border: 1px solid #6d4bd1; border-left-width: 0;
+  background: #fff; color: #3d2a86;
+  font: 700 10px/20px inherit; font-family: inherit; cursor: pointer;
+}
+.clip-pad-lv:first-child { border-left-width: 1px; border-radius: 4px 0 0 4px; }
+.clip-pad-lv:last-child { border-radius: 0 4px 4px 0; }
+.clip-pad-lv.on { background: #6d4bd1; color: #fff; }
 
 /* ============================================================
    BIG-DISPLAY LAYOUT (≥ 1600px wide)

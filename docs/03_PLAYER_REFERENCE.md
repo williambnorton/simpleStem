@@ -175,6 +175,10 @@ Right side — managing the timeline as a whole:
   clip on top of whatever is playing, without pausing it; a click on a
   sounding clip stops it. (The timeline's **+ Clip** action is different:
   it pauses the song for the clip.)
+  The five steps at the end of the top row (**−20 −10 0 +10 +20**) set the
+  level of every clip against the tracks, in dB; 0 is the clip as recorded,
+  and a limiter keeps the louder steps from distorting. A clip plays on L/R
+  and on all six amps.
 - **CLEAR** — *"Remove every action on this song's timeline."* Red for a
   reason.
 
