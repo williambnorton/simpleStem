@@ -13954,14 +13954,17 @@ function nearestIn(arr, t) {
   return (t - arr[lo - 1] <= arr[lo] - t) ? arr[lo - 1] : arr[lo];
 }
 // Lock a section's loop edges to the nearest downbeats and count its
-// bars. Only edges within half a beat of a downbeat snap, so a divider you
-// deliberately moved by a beat (Shift+arrow — the tracker picked the
-// wrong 1) is left where you put it. No grid → unchanged, bars unknown.
+// bars. Only edges within three quarters of a beat of a downbeat snap, so
+// a divider you deliberately moved by a beat (Shift+arrow — the tracker
+// picked the wrong 1) is left where you put it. No grid → unchanged, bars
+// unknown. (Half a beat until 2026-11-30: Werewolves of London, verse 1 —
+// its divider sits 0.51 beat before the bar line, so the start stayed put
+// while the end snapped, and the loop ran 8 bars and half a beat.)
 function downbeatLockRange(range) {
   const db = songDownbeats();
   if (!db) return { ...range, bars: null };
   const bar = (db[db.length - 1] - db[0]) / (db.length - 1);
-  const snap = (t) => { const n = nearestIn(db, t); return Math.abs(n - t) <= bar / 8 ? n : t; };
+  const snap = (t) => { const n = nearestIn(db, t); return Math.abs(n - t) <= bar * 3 / 16 ? n : t; };
   let s = snap(range.startT), e = snap(range.endT);
   if (e - s < bar * 0.5) { s = range.startT; e = range.endT; }
   const bars = Math.round(((e - s) / bar) * 4) / 4;   // to the beat
