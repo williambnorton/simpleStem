@@ -4012,6 +4012,8 @@ select {
 }
 
 .library-header .title-area { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.library-reload-btn { border: 1px solid rgba(0, 0, 0, 0.18); border-radius: 6px; background: rgba(0, 0, 0, 0.03); color: var(--text-main); font: inherit; font-size: 14px; line-height: 1; padding: 2px 7px; cursor: pointer; }
+.library-reload-btn:disabled { opacity: 0.4; cursor: default; }
 .library-header h2 {
   font-size: 15px;
   font-weight: 800;

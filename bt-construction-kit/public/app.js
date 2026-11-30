@@ -3949,6 +3949,16 @@ document.addEventListener('click', (e) => {
   window.open('/jam.html', 'simplestem-jam', 'popup=yes,width=1280,height=860');
 });
 
+// ↻ beside the song count (Bill 2026-11-29): reload the song library now. The page
+// otherwise loads it once, and again when a song you submitted arrives.
+document.addEventListener('click', async (e) => {
+  const b = e.target && e.target.closest ? e.target.closest('#btn-reload-library') : null;
+  if (!b || b.disabled) return;
+  b.disabled = true;
+  try { await fetchLibrary(true); if (typeof renderGigSidebar === 'function') renderGigSidebar(); }
+  finally { b.disabled = false; }
+});
+
 // Track every URL the operator submits in this session so we can show
 // per-submission status. Persists to localStorage so a page reload
 // doesn't lose what you were watching. Entries:
@@ -4037,20 +4047,34 @@ function renderIngestTracker() {
     renderIngestTracker();
   });
 }
+let ingestLibAt = 0;          // when pollIngestWatch last asked for the library list
+let ingestQueueBusy = false;  // the ingest queue had something in it at the last poll
 async function pollIngestWatch() {
   const watch = loadIngestWatch();
-  if (!watch.length) return;
-  let q, lib;
+  // Rows that are finished or failed need nothing more from the server
+  // (Bill 2026-11-29); before, every listed row kept the poll going.
+  const open = w => w.status !== 'done' && w.status !== 'failed';
+  if (!watch.some(open)) return;
+  let q, lib = null;
   try { q   = await fetch('/api/queue').then(r => r.json()); } catch (e) { return; }
-  try { lib = await fetch('/api/library').then(r => r.json()); } catch (e) { lib = { songs: [] }; }
   const incomingIds = new Set((q.incoming || []).map(f => extractVideoId(f)));
   const queuedIds   = new Set((q.queued   || []).map(j => extractVideoId(j.name || '')));
   const failedIds   = new Set((q.failed   || []).map(f => extractVideoId(f)));
   const processing  = q.processing || null;
   const procId = processing ? extractVideoId(processing.song || processing.job || '') : null;
-  const libSongs = lib.songs || [];
+  // The library list is about 1 MB, so it is asked for only when a row may
+  // have finished: the queue has just emptied, or a minute has gone by
+  // since the last look.
+  const busy = !!(processing || (q.incoming || []).length || (q.queued || []).length);
+  const emptied = ingestQueueBusy && !busy;
+  ingestQueueBusy = busy;
+  if (emptied || Date.now() - ingestLibAt > 60000) {
+    ingestLibAt = Date.now();
+    try { lib = await fetch('/api/library').then(r => r.json()); } catch (e) {}
+  }
+  const libSongs = (lib && lib.songs) || [];
 
-  let changed = false;
+  let changed = false, arrived = false;
   for (const w of watch) {
     const prev = w.status;
     const prevBase = w.base;
@@ -4073,6 +4097,7 @@ async function pollIngestWatch() {
         || (w.videoId && (s.source_url || '').includes(w.videoId))
         || (w.videoId && (s.folderName || s.base || '').toLowerCase().includes(w.videoId.toLowerCase()))
     ))) {
+      if (w.status !== 'done') arrived = true;
       w.status = 'done';
       // Name the row after the library song and remember it for the ▶ link.
       w.base = hit.folderName || hit.base || null;
@@ -4086,6 +4111,7 @@ async function pollIngestWatch() {
   }
   if (changed) saveIngestWatch(watch);
   renderIngestTracker();
+  if (arrived) fetchLibrary();   // the new song joins the table without a page reload
 }
 
 async function enqueueUrl() {
@@ -4248,8 +4274,8 @@ async function probeHealthForCaption() {
   }
 }
 
-// Fetch songs from server
-async function fetchLibrary() {
+// Fetch songs from server. force (the ↻ button): the server reads its catalog again first.
+async function fetchLibrary(force) {
   setLibrarySpinnerCaption('Requesting /api/library…');
   // Stage-2 probe: if /api/library hasn't responded in 1.5s, ping /api/health
   // so the caption shows whether the server itself is alive. Repeats every
@@ -4260,7 +4286,7 @@ async function fetchLibrary() {
   }, 1500);
   const clearHealthTimer = () => { try { clearTimeout(healthTimer); clearTimeout(healthTimer._h); } catch (e) {} };
   try {
-    const res = await fetch('/api/library');
+    const res = await fetch(force ? '/api/library?refresh=1' : '/api/library');
     clearHealthTimer();
     if (!res.ok) throw new Error('Failed to load library');
     setLibrarySpinnerCaption('Parsing library response…');
