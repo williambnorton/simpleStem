@@ -215,6 +215,14 @@ The LOOPER card sits next to the transport:
   section's name and time range, playback wraps seamlessly at the section
   boundary, and the playhead follows the loop. Move to a different section
   (or drag the divider) and the loop follows.
+  The loop's edges lock to the bar line when the divider is within three
+  quarters of a beat of it. While the LOOPER is on (or armed), a heavy green
+  frame on the timeline surrounds what is looping.
+- **+ / −** beside LOOPER — loop this section and the next ones with it.
+  The number between them is how many sections follow the first (**+0** =
+  this section alone). A running loop takes the new span at once, from the
+  same first section, and stops at the last section of the song. A new song
+  starts at +0; a LoopList button puts back the span its loop had.
 - **Click track** (alarm-clock icon) — *"Toggle click track (per-section:
   drives the section's click feel during playback)."* A click at song BPM
   for the current section; the count-in and click flags are stored on the

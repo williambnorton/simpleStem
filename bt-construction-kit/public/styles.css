@@ -7422,6 +7422,25 @@ body.gig-mode .variant-chip:not(.chip-cached):not(.chip-drumloop) { display: non
   font-weight: 600;
 }
 .looper-btn.active .looper-btn-sub { color: rgba(255,255,255,0.85); }
+/* This section and the next N: the - / + beside LOOPER, the count between them. */
+.looper-extra { flex: 0 0 40px; display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
+.looper-extra-btn {
+  height: 20px; padding: 0; line-height: 16px;
+  background: rgba(46, 204, 113, 0.08); border: 1px solid rgba(46, 204, 113, 0.45); border-radius: 5px;
+  color: var(--text-main, #eee); font: 800 14px 'Space Grotesk', sans-serif; cursor: pointer;
+}
+.looper-extra-btn:hover { background: rgba(46, 204, 113, 0.22); }
+.looper-extra-count { text-align: center; font: 800 13px/18px 'Space Grotesk', sans-serif; color: var(--text-dim, #aaa); }
+.looper-extra-count.on { color: #2ecc71; }
+/* LOOPER on: a heavy frame on the timeline round what is looping. */
+.looper-frame {
+  position: absolute; top: 0; bottom: 0; box-sizing: border-box;
+  border: 5px solid #2ecc71; border-radius: 6px;
+  box-shadow: 0 0 14px rgba(46, 204, 113, 0.75), inset 0 0 12px rgba(46, 204, 113, 0.4);
+  pointer-events: none; z-index: 2;
+}
+.looper-frame.cut-left { border-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.looper-frame.cut-right { border-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
 
 /* Artist on the same line as title at the same font size — replaces the
    previous two-row title/artist layout. The em-dash separator and artist

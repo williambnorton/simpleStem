@@ -774,6 +774,8 @@ window.addEventListener('DOMContentLoaded', () => {
   // Section LOOPER button — toggle the section-loop on/off
   const looperBtn = document.getElementById('btn-section-looper');
   if (looperBtn) looperBtn.addEventListener('click', toggleSectionLooper);
+  document.getElementById('btn-looper-more')?.addEventListener('click', () => setLooperExtra(looperExtra + 1));
+  document.getElementById('btn-looper-less')?.addEventListener('click', () => setLooperExtra(looperExtra - 1));
 
   // Count-in toggle. State is per-song; flips immediately in memory and
   // rides the next explicit SAVE (no auto-save — Bill 2026-07-10; saving
@@ -1546,7 +1548,11 @@ async function armLooperWhenPlaying(base, loop) {
     clearInterval(timer);
     const t = currentPlayheadSec();
     if (t < loopSeekT(loop) - 1 || t > loop.endT - 0.1) seekAllAudioTo(loopSeekT(loop));
-    if (!sectionLooperActive) toggleSectionLooper();
+    if (!sectionLooperActive) {
+      // the dividers inside the stored loop are the sections it took in after the first
+      setLooperExtra((automationSections || []).filter(x => x.t > loopSeekT(loop) + 1 && x.t < loop.endT - 1).length);
+      toggleSectionLooper();
+    }
   }, 200);
 }
 // Each whole trip round the LOOPER's section is counted for the LoopList.
@@ -1558,7 +1564,7 @@ function noteLoopCycles(n) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       base: automationCurrentBase, startT: r.startT, endT: r.endT, markT: r.origStartT,
-      name: SECTION_COLORS[r.color]?.name || 'section', bars: r.bars || null, cycles: n,
+      name: (SECTION_COLORS[r.color]?.name || 'section') + (r.sections > 1 ? ' +' + (r.sections - 1) : ''), bars: r.bars || null, cycles: n,
     }),
   }).then(renderLoopBank).catch(() => {});
 }
@@ -12915,6 +12921,8 @@ async function loadAutomationForSong(songBase) {
   // the new song has no sections defined at all.
   sectionLooperActive = false;
   sectionLooperRange = null;
+  looperExtra = 0;
+  renderLooperExtra();
   songMixLoopEnd();
   const looperBtn = document.getElementById('btn-section-looper');
   const looperLabel = document.getElementById('looper-section-text');
@@ -13254,6 +13262,7 @@ function renderAutomationLane() {
   // Markers stack at the lane's bottom anchor.
   if (bands) {
     renderSectionBands(bands, dur);
+    renderLooperFrame();
   }
 
   // Pass 1 — compute each event's x position (px) so we can detect
@@ -13497,7 +13506,7 @@ function attachSectionDividerHandlers(node, idx) {
         // loop is unrelated.
         if (sectionLooperActive && sectionLooperRange) {
           const playheadT = currentPlayheadSec();
-          const rawRange = findSectionAt(playheadT);
+          const rawRange = looperRawRange(playheadT, looperExtra ? sectionLooperRange.firstIdx : undefined);
           const newRange = rawRange && downbeatLockRange(rawRange);
           if (newRange && (
             Math.abs(newRange.startT - sectionLooperRange.startT) > 0.001 ||
@@ -13565,6 +13574,7 @@ let automationCountIn = false;
 // existing timeline / automation sync code keeps working.
 let sectionLooperActive = false;
 let sectionLooperRange  = null;
+let looperExtra         = 0;    // sections looped together with the first one (the - / + beside LOOPER)
 let loopBufferSources   = {};   // chan → AudioBufferSourceNode
 let loopStartedAtCtxT   = 0;
 let loopInitialOffset   = 0;
@@ -13575,24 +13585,67 @@ let loopSyncTimer       = null; // keeps MediaElements pinned to the loop positi
 // If `t` is between two section boundaries, this is the band running from
 // the prior section's end to the next section's end. If no sections exist,
 // returns null. If t is past the last section, the range extends to song end.
-function findSectionAt(t) {
-  const sections = (automationSections || []).slice().sort((a, b) => a.t - b.t);
-  if (!sections.length) return null;
-  let prevT = 0;
-  for (const s of sections) {
-    if (t >= prevT && t < s.t) return { startT: prevT, endT: s.t, color: s.color };
-    prevT = s.t;
-  }
+// The LOOPER's span before the downbeat lock: the section at t, and the
+// next looperExtra sections with it (Bill 2026-11-30: "this and the next
+// $count sections looped together"). `idx` names the first section by its
+// number from the top of the song instead of by t: while a span of several
+// sections loops, the playhead may be in any of them.
+function looperRawRange(t, idx) {
+  const cuts = (automationSections || []).slice().sort((a, b) => a.t - b.t);
+  if (!cuts.length) return null;
+  const ends = cuts.map(c => c.t);
   const dur = songDurationSec();
-  return dur ? { startT: prevT, endT: dur, color: null } : null;
+  if (dur > ends[ends.length - 1]) ends.push(dur);      // the tail after the last divider
+  const i = Number.isInteger(idx) && idx < ends.length ? idx : ends.findIndex((e, k) => t >= (k ? ends[k - 1] : 0) && t < e);
+  if (i < 0) return null;
+  const last = Math.min(i + looperExtra, ends.length - 1);
+  return { startT: i ? ends[i - 1] : 0, endT: ends[last], color: cuts[i] ? cuts[i].color : null, firstIdx: i, sections: last - i + 1 };
 }
-
+// The - / + beside LOOPER. A LOOPER that is on takes the new span at once,
+// from the same first section; it stops at the last section of the song.
+function setLooperExtra(n) {
+  looperExtra = Math.max(0, n);
+  const raw = sectionLooperActive && sectionLooperRange ? looperRawRange(currentPlayheadSec(), sectionLooperRange.firstIdx) : null;
+  if (raw) {
+    looperExtra = raw.sections - 1;
+    const nr = downbeatLockRange(raw);
+    nr.origStartT = raw.startT;
+    nr.origEndT = raw.endT;
+    sectionLooperRange = nr;
+    setLooperLabel(nr);
+    if (isPlaying) setupSeamlessLoop(nr.startT, nr.endT).catch(err => console.warn('[loop] re-arm failed:', err));
+    renderSeamEditor();
+  }
+  renderLooperExtra();
+}
+function renderLooperExtra() {
+  const el = document.getElementById('looper-extra-count');
+  if (!el) return;
+  el.textContent = '+' + looperExtra;
+  el.classList.toggle('on', looperExtra > 0);
+}
+// LOOPER on: a heavy frame on the timeline round what is looping.
+function renderLooperFrame() {
+  const bands = document.getElementById('midi-lane-bands');
+  if (!bands) return;
+  bands.querySelectorAll('.looper-frame').forEach(e => e.remove());
+  const r = sectionLooperRange, dur = songDurationSec();
+  if (!sectionLooperActive || !r || !dur) return;
+  const { s: vs, e: ve, span } = getViewWindow(dur);
+  const t0 = Math.max(r.startT, vs), t1 = Math.min(r.endT, ve);
+  if (t1 <= t0) return;
+  const f = document.createElement('div');
+  f.className = 'looper-frame' + (r.startT < vs ? ' cut-left' : '') + (r.endT > ve ? ' cut-right' : '');
+  f.style.left = ((t0 - vs) / span) * 100 + '%';
+  f.style.width = ((t1 - t0) / span) * 100 + '%';
+  bands.appendChild(f);
+}
 function toggleSectionLooper() {
   const btn = document.getElementById('btn-section-looper');
   const label = document.getElementById('looper-section-text');
   if (!sectionLooperActive) {
     const t = currentPlayheadSec();
-    const rawRange = findSectionAt(t);
+    const rawRange = looperRawRange(t);
     if (!rawRange) {
       if (label) label.textContent = 'no section here';
       return;
@@ -13630,6 +13683,7 @@ function toggleSectionLooper() {
     showSeamPanel(false);
     tearDownSeamlessLoop();
     songMixLoopEnd();
+    renderLooperFrame();
   }
 }
 
@@ -13654,6 +13708,7 @@ function loopSeamNudge(dir) {
   }
   setupSeamlessLoop(sectionLooperRange.startT, sectionLooperRange.endT).catch(() => {});
   renderSeamEditor();
+  renderLooperFrame();
 }
 // "Write to markers": move the dividers that bound the loop to the adjusted
 // start / end (seam editor ms nudges, snaps, ±beat). SAVE persists.
@@ -13967,20 +14022,24 @@ function downbeatLockRange(range) {
   const snap = (t) => { const n = nearestIn(db, t); return Math.abs(n - t) <= bar * 3 / 16 ? n : t; };
   let s = snap(range.startT), e = snap(range.endT);
   if (e - s < bar * 0.5) { s = range.startT; e = range.endT; }
-  const bars = Math.round(((e - s) / bar) * 4) / 4;   // to the beat
+  // Counted along the grid, not by the song's mean bar: the tempo drifts, and
+  // over a span of several sections the mean is a beat or more out.
+  const at = (t) => { let i = 0; while (i < db.length - 2 && db[i + 1] <= t) i++; return i + (t - db[i]) / (db[i + 1] - db[i]); };
+  const bars = Math.round((at(e) - at(s)) * 4) / 4;   // to the beat
   return { ...range, startT: s, endT: e, bars };
 }
 function setLooperLabel(range) {
   const label = document.getElementById('looper-section-text');
   if (!label || !range) return;
-  const name = SECTION_COLORS[range.color]?.name || 'section';
+  const name = (SECTION_COLORS[range.color]?.name || 'section') + (range.sections > 1 ? ' +' + (range.sections - 1) : '');
   const bars = range.bars ? ` · ${range.bars} bar${range.bars === 1 ? '' : 's'}${Number.isInteger(range.bars) ? '' : ' (not whole bars)'}` : '';
   label.textContent = `${name}${bars} · ${range.startT.toFixed(2)}s → ${range.endT.toFixed(2)}s`;
+  renderLooperFrame();
 }
 // After a divider moves while LOOPER runs, re-lock and re-arm the loop.
 function rearmLooperFromMarkers() {
   if (!sectionLooperActive || !sectionLooperRange) return;
-  const raw = findSectionAt(currentPlayheadSec());
+  const raw = looperRawRange(currentPlayheadSec(), looperExtra ? sectionLooperRange.firstIdx : undefined);
   if (!raw) return;
   const nr = downbeatLockRange(raw);
   if (Math.abs(nr.startT - sectionLooperRange.startT) < 0.001 && Math.abs(nr.endT - sectionLooperRange.endT) < 0.001) return;
@@ -14367,6 +14426,7 @@ function stopLooperIfActive() {
     const label = document.getElementById('looper-section-text');
     if (btn) btn.classList.remove('active');
     if (label) label.textContent = 'no section';
+    renderLooperFrame();
   }
   tearDownSeamlessLoop();
   songMixLoopEnd();

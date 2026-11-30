@@ -527,6 +527,12 @@
                   <span class="looper-btn-label">LOOPER</span>
                   <span class="looper-btn-sub" id="looper-section-text">no section</span>
                 </button>
+                <!-- This section and the next N, looped together (Bill 2026-11-30). -->
+                <div class="looper-extra" title="Loop this section and the next ones with it. +0 = this section alone.">
+                  <button id="btn-looper-more" class="looper-extra-btn" type="button" title="Add the next section to the loop">+</button>
+                  <span id="looper-extra-count" class="looper-extra-count">+0</span>
+                  <button id="btn-looper-less" class="looper-extra-btn" type="button" title="One section fewer in the loop">−</button>
+                </div>
                 <!-- The seam buttons used to be nested INSIDE this button,
                      which HTML forbids: the browser pushed them out, so they
                      showed all the time and did nothing. They now live in
