@@ -11160,11 +11160,14 @@ function updateClearAllSolosBtn() {
   if (!btn) return;
   const anyActive = (mixerState && mixerState.soloed && Object.values(mixerState.soloed).some(Boolean))
     || (typeof kitSoloing === 'function' && kitSoloing());      // a soloed drum kit piece is a solo too (kit-drums.js)
-  btn.style.display = anyActive ? '' : 'none';
+  btn.classList.toggle('idle', !anyActive);                     // always in the mixer header (Bill 2026-12-01), dim while nothing is soloed
   btn.title = 'Click to drop every solo at once';
+  const um = document.getElementById('btn-clear-all-mutes');
+  if (um) um.classList.toggle('idle', !(CHANNELS.some(c => mixerState.muted[c]) || (typeof kitMuted === 'function' && kitMuted())));
 }
 
 function applyMixerVolumes() {
+  try { updateClearAllSolosBtn(); } catch (e) {}                // every mute and solo change comes through here: UNSOLO and UNMUTE follow
   // M4A playback uses the drums element as a single-track carrier — bypass
   // the multitrack mixer (mute/solo/faders) so leftover stems state can't
   // silence it. The mixer UI is hidden in M4A mode anyway.
@@ -12779,6 +12782,16 @@ function setupEventListeners() {
       updateClearAllSolosBtn();
     });
     updateClearAllSolosBtn();
+  }
+  // Master MUTE clear (Bill 2026-12-01): "an unsolo button and unmute button to turn off all the mutes and solo
+  // buttons ... in the stem mixer header area so it is clear it applies to the stem mixer console".
+  const clearMutesBtn = document.getElementById('btn-clear-all-mutes');
+  if (clearMutesBtn) {
+    clearMutesBtn.addEventListener('click', () => {
+      CHANNELS.forEach(chan => { if (mixerState.muted[chan]) { const b = document.getElementById(`mute-${chan}`); if (b) b.click(); } });   // as a click on each M: heard, kept, and on the timeline
+      if (typeof kitClearMutes === 'function') kitClearMutes();                                                                           // the drum kit pieces' mutes too
+      updateClearAllSolosBtn();
+    });
   }
   
   // Reset Faders button removed per Bill — kept null-guard in case any other

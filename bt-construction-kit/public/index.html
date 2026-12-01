@@ -672,11 +672,11 @@
             <div class="mixer-header">
               <h3 class="section-title"><i data-lucide="sliders"></i> Stem Mixer Console</h3>
               <!-- Pitch Fix pane moved out to sit next to LOOPER (06/2026). -->
-              <!-- Master SOLO clear: enabled only when at least one strip is
-                   soloed. Click to clear every solo at once. Sits next to
-                   the collapse arrow so it lives with the other mixer-level
-                   controls. -->
-              <button id="btn-clear-all-solos" class="btn-mixer-master clear-solos-btn" type="button" style="display:none;" title="Click to drop every solo at once">UNSOLO</button>
+              <!-- Master SOLO and MUTE clear (Bill 2026-12-01: both always in the mixer header, "so it is
+                   clear it applies to the stem mixer console"). Each is dim while nothing is soloed or
+                   muted; a click clears every solo, or every mute, of the six strips and the kit pieces. -->
+              <button id="btn-clear-all-solos" class="btn-mixer-master clear-solos-btn idle" type="button" title="Click to drop every solo at once">UNSOLO</button>
+              <button id="btn-clear-all-mutes" class="btn-mixer-master clear-solos-btn clear-mutes-btn idle" type="button" title="Click to drop every mute at once">UNMUTE</button>
               <!-- XR18 connection state indicator + recovery buttons.
                    Updates live based on Web Audio's outputChannelCount:
                    18 ch = green / connected; <=2 = yellow / disconnected.
@@ -1340,8 +1340,8 @@ Use this button only when the Mac-side audio daemon is wedged (rare). The full r
   <script src="app.js"></script>
   <script src="mpl-core.js?v=20261123b"></script>
   <script src="mpl-drums.js?v=20261130a"></script>
-  <script src="kit-drums.js?v=20261130b"></script>
-  <script src="song-mix.js?v=20261130a"></script>
+  <script src="kit-drums.js?v=20261201a"></script>
+  <script src="song-mix.js?v=20261201a"></script>
   <script src="clip-pad.js?v=20261130d"></script>
   <script src="drum-feel.js?v=20261201b"></script>
   <script src="mpl-player.js?v=20261201c"></script>

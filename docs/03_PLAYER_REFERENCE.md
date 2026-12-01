@@ -277,8 +277,11 @@ controls.
 
 ### Mixer header
 
-- **UNSOLO** — *"Click to drop every solo at once."* Appears only while at
-  least one strip is soloed.
+- **UNSOLO** and **UNMUTE** — always in the header, dim while nothing is
+  soloed or muted. *"Click to drop every solo at once."* / *"Click to drop
+  every mute at once."* Both cover the six strips and the drum kit pieces.
+  UNMUTE works as a click on each lit **M**, so the unmutes go on the
+  timeline as they would by hand.
 - **XR18 state badge** — live connection state from Web Audio's channel
   count: green **XR18 ACTIVE · 18 ch out** when the board is the default
   output; amber when the XR18 is connected but not the default output;
@@ -375,8 +378,15 @@ positions on stage:
   All four are one mutually exclusive latch per strip: off → +N → off, and
   selecting any one releases the others. Boost never moves the fader and
   is never recorded into automation.
+- **Strip name** — double-click the name at the top of a strip to rename it
+  for this song (for example **Other → Organ**; up to 12 characters; Enter
+  keeps it, Esc leaves it, an empty name puts the stem's name back). The
+  name is part of the song's mix: the unsaved dot lights and **SAVE** stores
+  it in the song's `metadata.json` (`mix.stems.<stem>.label`). Another song
+  shows its own names.
 - **M / S** — mute and solo. Solo mutes everything else; multiple solos
-  are allowed; **UNSOLO** in the header clears them all. Keyboard:
+  are allowed; **UNSOLO** and **UNMUTE** in the header clear them all. M and S
+  are stored with the song by **SAVE**, with the rest of the strip settings. Keyboard:
   **Cmd+1…6** mute, **Cmd+Shift+1…6** solo (V, D, B, G, P, O order).
 
 ![Channel strip](images/player_channel_strip.svg)

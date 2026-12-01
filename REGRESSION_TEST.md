@@ -274,6 +274,8 @@ Test with a sacrificial folder (ZZ_TEST_DELETE_ME pattern), never a real song.
 | CP2 | Clips panel | `+` lists the library; a name click takes a clip off / puts it on; a full pad refuses a 17th |
 | CP3 | Bring a file in | a wav through Add files becomes an .m4a clip on the pad; a non-sound file answers 415 |
 | SAVE1 | SAVE carries the mix | the PUT body has `mix` with `v, stems, kit, output, mpl` |
+| SAVE2 | Strip names | a double-click on Other's name, "Organ", Enter: the strip says Organ, `songMixSnapshot().stems.other.label` is "Organ" and the unsaved dot lights; Esc in the box changes nothing; a song with no saved name shows Other; a saved mix with the label puts Organ back; the click and count-in buttons on the Other strip are still there |
+| SAVE3 | UNSOLO and UNMUTE | both are in the Stem Mixer Console header, dim with nothing soloed or muted; with Bass and Other muted and Guitar soloed both are lit; UNMUTE clears the two mutes and leaves the solo; UNSOLO clears the solo; a muted kit piece lights UNMUTE and is cleared by it |
 | DJ1 | DrumJam window | a real click on the DrumJam pill (or 🎛 DrumJam in the MPL Player bar) opens a window (standards mode) with `#mpl-player-panel` on the left when the song has an MPL and `#drum-jam` on the right; closing it stops the drums and puts the MPL Player back, fixed and foldable. Called without a click the panel opens over the page and says so |
 | DJ2 | A click starts the drums | with the song stopped, a click on Backbeat starts DrumJam: note-ons on IAC channel 10 with `at` times, kicks on the tempo's grid, the song still not playing |
 | DJ3 | Tempo | the slider at 150 while playing: eighth-note hats 200 ms apart |

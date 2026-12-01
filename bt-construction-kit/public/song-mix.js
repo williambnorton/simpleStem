@@ -1,7 +1,7 @@
 // SONG MIX (Bill 2026-11-29): "The most valuable Intellectual Property is the settings for each
 // of these channels." SAVE stores every strip's settings with the song (metadata.json `mix`,
 // through the same request as the timeline), and loading the song puts them back:
-//   - the six stems and the six kit pieces: level, M, S, boost, tone, speaker buttons
+//   - the six stems and the six kit pieces: level, M, S, boost, tone, speaker buttons; the stems' strip names
 //   - KIT on/off and the output mode (Normal / All Amps / Split, Flip)
 //   - MPL: which strips and pieces are switched to MPL, the MPL fader levels and MPL tracks
 // A song that has never been saved leaves the strips as they are. The stems' levels and mutes
@@ -18,6 +18,48 @@ let mixPendingMpl = null;   // { base, mpl }: saved MPL switches waiting for the
 let mixWasDirty = false;
 let mixLoopSnap = null;     // the strips as they stood when the LOOPER went on
 
+// STRIP NAMES (Bill 2026-12-01): "Allow me to rename the channels and remember the new label in the fader settings
+// JSON file for the song. The Other channel is sometimes an organ or special effects. I want to label it as such."
+// A double-click on a strip's name renames it. The name belongs to the song: it is part of the mix that SAVE stores,
+// and a song without one shows the stem's own name.
+const mixLabels = {};       // stem → the song's name for its strip (absent: the stem's own name)
+const MIX_NAMES = {};       // stem → the name the strip is built with
+const mixLabelEl = (s) => document.querySelector('.channel-strip.' + s + '-strip .channel-name');
+function mixLabelPaint() {
+  for (const s of MIX_STEMS) {
+    const el = mixLabelEl(s);
+    if (!el || el.querySelector('input')) continue;
+    const txt = mixLabels[s] || MIX_NAMES[s];
+    if (jamLabelsSaved && jamLabelsSaved[s] != null) jamLabelsSaved[s] = txt;      // a jam track has its own name on the strip for now
+    else if (el.textContent !== txt) el.textContent = txt;
+  }
+}
+function mixLabelSet(s, name) {
+  name = String(name || '').trim().slice(0, 12);
+  if (name && name !== MIX_NAMES[s]) mixLabels[s] = name; else delete mixLabels[s];
+  if (mixLoopSnap) mixLoopSnap.stems[s].label = mixLabels[s] || '';               // a name given during a loop is the song's all the same
+  mixLabelPaint();
+}
+function mixLabelEdit(s) {
+  const el = mixLabelEl(s);
+  if (!el || el.querySelector('input') || (jamLabelsSaved && jamLabelsSaved[s] != null)) return;
+  const inp = document.createElement('input');
+  inp.type = 'text'; inp.maxLength = 12; inp.value = mixLabels[s] || ''; inp.placeholder = MIX_NAMES[s];
+  inp.className = 'channel-name-edit';
+  let done = false;
+  const end = (keep) => { if (done) return; done = true; inp.remove(); if (keep) mixLabelSet(s, inp.value); else mixLabelPaint(); };
+  inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') end(true); else if (e.key === 'Escape') end(false); });
+  inp.addEventListener('blur', () => end(true));
+  el.textContent = ''; el.appendChild(inp); inp.focus(); inp.select();
+}
+for (const s of MIX_STEMS) {
+  const el = mixLabelEl(s);
+  if (!el) continue;
+  MIX_NAMES[s] = el.textContent;
+  el.title = 'Double-click to rename this strip for this song (for example Other → Organ). SAVE stores the name with the song; an empty name puts "' + MIX_NAMES[s] + '" back.';
+  el.addEventListener('dblclick', (e) => { e.preventDefault(); mixLabelEdit(s); });
+}
+
 function songMixSnapshot() {
   const swirlAll = outputMode === 'swirl', normal = swirlAll ? baseMatrixFor('normal') : null;   // a swirl is saved as the amps it started from
   const pend = mixPendingMpl && mixPendingMpl.base === mixBase ? mixPendingMpl.mpl : null;
@@ -25,7 +67,7 @@ function songMixSnapshot() {
   for (const s of MIX_STEMS) {
     stems[s] = {
       vol: mixerState.volumes[s], mute: !!mixerState.muted[s], solo: !!mixerState.soloed[s],
-      boost: mixerState.boost[s] || 0, tone: mixerState.tone[s] || 0,
+      boost: mixerState.boost[s] || 0, tone: mixerState.tone[s] || 0, label: mixLabels[s] || '',
       routes: [...(swirlAll ? normal[s] : stripSwirl[s] ? stripSwirl[s].prev : (routingMatrix[s] || []))].sort((a, b) => a - b),
     };
     mpl.strips[s] = pend ? pend.strips[s] : mplStripMode(s);
@@ -67,6 +109,8 @@ function songMixLoopEnd() {
 // A song has loaded: `mix` is what SAVE stored for it, or null.
 function songMixApply(mix, base) {
   mixBase = base; mixBaseline = null; mixPendingMpl = null; mixWasDirty = false;
+  for (const s of MIX_STEMS) delete mixLabels[s];           // the strip names are the song's: another song starts from the stems' names
+  mixLabelPaint();
   if (!mix || mix.v !== 1) return;
   mixPut(mix);
   // the MPL switches go on once the song's MPL has loaded (songMixMplTry)
@@ -80,7 +124,9 @@ function mixPut(mix) {
     const x = mix.stems[s];
     mixerState.volumes[s] = x.vol; mixerState.muted[s] = x.mute; mixerState.soloed[s] = x.solo;
     mixerState.boost[s] = x.boost; mixerState.tone[s] = x.tone;
+    if (x.label) mixLabels[s] = x.label; else delete mixLabels[s];
   }
+  mixLabelPaint();
   saveMixerState(); loadMixerState();                       // the faders, M, S and tone dials follow the state
   for (const s of MIX_STEMS) {
     setStripTone(s, mix.stems[s].tone);
@@ -116,6 +162,7 @@ function mixPut(mix) {
   }
   try { localStorage.setItem(MPL_VOL_KEY, JSON.stringify(mplVol)); } catch (e) {}
   mplFaderPaint();
+  updateClearAllSolosBtn();                                 // UNSOLO and UNMUTE in the mixer header follow
 }
 // Set the MPL switches of the strips and pieces as their buttons would.
 function mixMplSet(m) {

@@ -6379,7 +6379,8 @@ function cleanSongMix(m) {
   };
   for (const s of STEMS) {
     const x = o(o(m.stems)[s]);
-    out.stems[s] = { vol: num(x.vol, 0, 1, 0.8), mute: !!x.mute, solo: !!x.solo, boost: num(x.boost, 0, 50, 0), tone: num(x.tone, -1, 1, 0), routes: outs(x.routes) };
+    out.stems[s] = { vol: num(x.vol, 0, 1, 0.8), mute: !!x.mute, solo: !!x.solo, boost: num(x.boost, 0, 50, 0), tone: num(x.tone, -1, 1, 0), routes: outs(x.routes),
+      label: typeof x.label === 'string' ? x.label.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 12) : '' };      // the song's own name for the strip (Other → Organ)
     out.mpl.strips[s] = mode(o(mpl.strips)[s]);
     out.mpl.src[s] = o(mpl.src)[s] === 'exact' ? 'exact' : 'song';
     out.mpl.vol[s] = num(o(mpl.vol)[s], 0, 1, 0.8);

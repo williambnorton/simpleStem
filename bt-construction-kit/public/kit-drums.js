@@ -232,6 +232,14 @@ function kitClearSolos() {                 // the mixer's "clear solos" button; 
   return had;
 }
 
+function kitMuted() { return KIT_PIECES.some(p => kit.mute[p.id]); }
+function kitClearMutes() {                 // the mixer's UNMUTE button; true when a piece was muted
+  const had = kitMuted();
+  for (const p of KIT_PIECES) kit.mute[p.id] = false;
+  if (had) { kitApplyFaders(); kitSave(); kitPaint(); }
+  return had;
+}
+
 // The level the Drums strip gives the pieces: its fader, its boost and the
 // master, and silence when another stem is soloed and neither Drums nor a
 // piece is — but NOT its mute (Bill 2026-11-29: "jam along with the hi-hat
@@ -442,7 +450,7 @@ function kitBuild() {
       return;
     }
     else if (id && b.classList.contains('fader-preset')) { (kitMplFader(id) ? kit.mplVol : kit.vol)[id] = +b.dataset.pct / 100; kitApplyFaders(); }
-    else if (id && b.classList.contains('kit-mute')) { kit.mute[id] = !kit.mute[id]; kitApplyFaders(); }
+    else if (id && b.classList.contains('kit-mute')) { kit.mute[id] = !kit.mute[id]; kitApplyFaders(); updateClearAllSolosBtn(); }
     else if (id && b.classList.contains('kit-solo')) { kit.solo[id] = !kit.solo[id]; kitApplyFaders(); kitWasSoloing = kitSoloing(); applyMixerVolumes(); updateClearAllSolosBtn(); }
     else return;
     kitSave(); kitPaint();

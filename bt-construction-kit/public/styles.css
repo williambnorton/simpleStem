@@ -8267,6 +8267,11 @@ body.gig-mode .variant-chip:not(.chip-cached):not(.chip-drumloop) { display: non
 .clear-solos-btn:active {
   transform: translateY(1px);
 }
+.clear-solos-btn.idle { opacity: 0.35; box-shadow: none; }       /* nothing to clear */
+.clear-mutes-btn { background: rgba(231, 76, 60, 0.2); color: #ff8a7a; border-color: rgba(231, 76, 60, 0.55); box-shadow: 0 0 10px rgba(231, 76, 60, 0.3); }
+.clear-mutes-btn:hover { background: rgba(231, 76, 60, 0.3); box-shadow: 0 0 14px rgba(231, 76, 60, 0.45); }
+/* a strip's name while it is being renamed (song-mix.js) */
+.channel-name-edit { width: 7em; font: inherit; color: inherit; background: #15131c; border: 1px solid #8b5cf6; border-radius: 4px; padding: 1px 4px; text-align: center; }
 
 /* ── AI Setlist Builder (Setlist tab) ──────────────────────────────────── */
 .ai-setlist-builder {
