@@ -42,7 +42,7 @@
   const FILL_LENS = [['1 beat', 4, 0.3], ['2 beats', 8, 0.6], ['1 bar', 16, 0.9]];
   const KEY = 'performer.drumJam.v1', CH = 10, LEAD = 320;
   const seqOf = (g, b) => { const t = TREE[g].beats[b]; return { g, b, busy: 0.5, swing: t.swing[1], cymI: t.cym[0], cymR: t.cym[1] }; };
-  const J = { bpm: 120, out: 'logic', vol: 0.8, sel: 0, seqs: [seqOf(0, 0)], fill: { kind: 0, len: 0 } };
+  const J = { bpm: 120, out: 'built', vol: 0.8, sel: 0, seqs: [seqOf(0, 0)], fill: { kind: 0, len: 0 } };
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (s && Array.isArray(s.seqs) && s.seqs.length && s.seqs.every(q => TREE[q.g] && TREE[q.g].beats[q.b])) Object.assign(J, s, { sel: 0 });
@@ -72,7 +72,7 @@
     if (E.on) return;
     try { initAudioCtx(); if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); } catch (e) {}
     Object.assign(E, { on: true, gen: E.gen + 1, T: performance.now() + 120, bar: 0, step: 0, seq: J.sel, cur: { fill: 0, then: null }, next: null, crash: false, marks: [], beat: -1, shown: J.sel, sent: 0, err: '' });
-    E.tag = 'jam' + E.gen;
+    E.tag = 'jam' + E.gen; logicAt = 0;
     timer = setInterval(pump, 25);
     pump(); paint();
   }
@@ -155,6 +155,23 @@
     else hiss(9000, 0.1, 0.3);
   }
 
+  /* Logic takes the notes without a word even when it has no project open (Bill 2026-12-01: "I play the drum jam
+     and hear nothing"). So while the drums go to Logic, ask the Logic bridge every few seconds when Logic was last
+     heard from, and say so when it has been quiet. It is a hint: an idle project can be quiet too. */
+  let logicAt = 0, logicHint = '';
+  function logicCheck() {
+    if (!E.on || J.out !== 'logic') { if (logicHint) { logicHint = ''; paint(); } return; }
+    if (logicAt && performance.now() - logicAt < 5000) return;
+    logicAt = performance.now();
+    fetch('/api/logic/health').then(r => r.json()).then((h) => {
+      const age = h && h.ok && h.logic_seen ? +h.logic_age_sec : null, quiet = age == null || age > 30;
+      const was = logicHint;
+      logicHint = !quiet ? '' : 'If you hear nothing: the notes are going to Logic, but Logic has ' + (age == null ? 'not been heard from' : 'been quiet for ' + (age > 90 ? Math.round(age / 60) + ' min' : Math.round(age) + ' s')) +
+        '. Check that a Logic project with a drum kit on MIDI channel 10 is open, or click Built-in.';
+      if (logicHint !== was) paint();
+    }).catch(() => {});
+  }
+
   /* ── what the buttons do ────────────────────────────────────────────────────────────────── */
   let el = null, open = false, win = null, msg = '', taps = [], ui = null;
   const cur = () => J.seqs[J.sel] || J.seqs[0];
@@ -217,7 +234,7 @@
     el.dot = [0, 1, 2, 3].map(() => { const d = mk('span', 'width:13px;height:13px;border-radius:50%;background:#2c2540;border:1px solid #4b3b6b'); el.dots.appendChild(d); return d; });
     el.outs = mk('div', 'display:flex');
     el.out = [['logic', 'Logic', 'Notes on MIDI channel 10 to Logic, as the MPL drums go. Logic needs a project open with a drum kit on that channel.'], ['built', 'Built-in', 'Plain drum-machine sounds made in the browser. They go where the Drums strip is routed (L, R and its amp). Logic is not needed.']]
-      .map(([v, name, tip], k) => { const b = btn(name, tip, () => { J.out = v; changed(v === 'built' ? 'Built-in sounds.' : 'Sound from Logic.'); }, ';border-radius:' + (k ? '0 6px 6px 0;border-left-width:0' : '6px 0 0 6px')); el.outs.appendChild(b); return { v, b }; });
+      .map(([v, name, tip], k) => { const b = btn(name, tip, () => { J.out = v; logicAt = 0; logicHint = ''; changed(v === 'built' ? 'Built-in sounds.' : 'Sound from Logic.'); }, ';border-radius:' + (k ? '0 6px 6px 0;border-left-width:0' : '6px 0 0 6px')); el.outs.appendChild(b); return { v, b }; });
     el.vol = slider('Volume', 'How loud the drums are: the level of the built-in sounds, the velocity of the notes to Logic.', () => J.vol, (v) => { J.vol = v; }, (v) => Math.round(v * 100) + ' %');
     el.vol.row.style.flex = '1 1 240px';
     el.head = mk('div', ROW + ';gap:12px');
@@ -309,8 +326,8 @@
     el.mpl.textContent = name ? feelSrc(feelOf(q, 0), 16, 'm10,', name) : '';
     el.mpl.style.display = name ? 'block' : 'none';
     el.close.style.display = win ? 'none' : '';
-    el.msg.textContent = E.err || msg || (E.on ? 'Playing sequence ' + (E.shown + 1) + ' at ' + J.bpm + ' bpm.' : 'Click a beat and the drums start. Start and Stop are at the top; Space still plays and pauses the song.');
-    el.msg.style.color = E.err ? '#ffb4a8' : '#e6defa';
+    el.msg.textContent = E.err || logicHint || msg || (E.on ? 'Playing sequence ' + (E.shown + 1) + ' at ' + J.bpm + ' bpm.' : 'Click a beat and the drums start. Start and Stop are at the top; Space still plays and pauses the song.');
+    el.msg.style.color = E.err ? '#ffb4a8' : logicHint ? '#ffd9ae' : '#e6defa';
   }
   /* the beat lights and the sequence that is sounding now */
   function blink() {
@@ -322,6 +339,7 @@
     el.dot.forEach((d, k) => { const on = E.on && E.beat === k; d.style.background = on ? (k === 0 ? '#ffd166' : '#00e676') : '#2c2540'; });
     if (win && el.left) el.left.style.display = window.mplDesk && window.mplDesk.song() ? 'flex' : 'none';
     if (E.err && el.msg.textContent !== E.err) paint();
+    logicCheck();
   }
   function show(on) {
     open = on;

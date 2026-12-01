@@ -280,7 +280,7 @@ Test with a sacrificial folder (ZZ_TEST_DELETE_ME pattern), never a real song.
 | DJ4 | Blues shuffle | ride in long-short eighths (267 and 133 ms at 150), no closed hat |
 | DJ5 | Sequences and fills | + Sequence 2 then a beat: snare fill in the last beat, one crash on the downbeat, then the new beat; + Sequence 3 with toms down, 2 beats; a click on 1 with a 1-bar fill (16 snares, crash, sequence 1); Fill now keeps the sequence |
 | DJ6 | Sliders and cymbal | Busy right: more kicks and ghost notes, left: none; Swing 0 with closed hat 16ths: hats 100 ms apart at 150 |
-| DJ7 | Built-in sound | Built-in: no MIDI goes out, no error, audio context running; Logic again: MIDI resumes |
+| DJ7 | Built-in sound and the Logic hint | a fresh DrumJam (no saved setup) is on Built-in: one click on a beat gives signal at the mixer's analyser and sends no MIDI; with Logic chosen while Logic has been quiet for over 30 s the message line says "If you hear nothing…"; back on Built-in the hint goes |
 | DJ8 | Stop and memory | Stop posts `/api/midi/cancel` and nothing more is sent; `performer.drumJam.v1` holds the setup; Space in the window plays the song and leaves the drums running |
 | DEL2b | Throwaway delete | a made-up STEMS folder + cache folders: DELETE with confirm removes Drive folder, stems cache and loop-session cache; a second DELETE is 404 |
 
