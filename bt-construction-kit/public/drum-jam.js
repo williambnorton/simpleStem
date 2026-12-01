@@ -22,7 +22,12 @@
     { feel: 'Straight', beats: [
       { name: 'Backbeat', beat: 0, cym: [0, 0.5], swing: [0, 0], says: 'kick on 1 and 3, snare on 2 and 4' },
       { name: 'Four on the floor', beat: 1, cym: [1, 0.5], swing: [0, 0], says: 'kick on every beat, open hat on the off-beats' },
-      { name: 'Half-time', beat: 2, cym: [0, 0.5], swing: [0, 0], says: 'one snare a bar, on 3' }] },
+      { name: 'Half-time', beat: 2, cym: [0, 0.5], swing: [0, 0], says: 'one snare a bar, on 3' },
+      { name: 'Driving 8ths', beat: 7, cym: [0, 0.5], swing: [0, 0], says: 'kick on every eighth, snare on 2 and 4' },
+      { name: 'Double kick', beat: 8, cym: [0, 0.5], swing: [0, 0], says: 'two kicks on 1 and two on 3, snare on 2 and 4' },
+      { name: 'Off-beat kick', beat: 9, cym: [0, 0.5], swing: [0, 0], says: 'kick on 1, then on the "and" of 2 and of 3' },
+      { name: 'Kick only', beat: 6, cym: [0, 0.5], swing: [0, 0], says: 'kick on 1 and 3, no snare; Busy to the right puts it on every beat' },
+      { name: 'Snare on four', beat: 10, cym: [0, 0.5], swing: [0, 0], says: 'snare and kick on every beat' }] },
     { feel: 'Blues / swing', beats: [
       { name: 'Blues shuffle', beat: 3, cym: [2, 0.5], swing: [0, 1], says: 'ride in shuffled eighths' },
       { name: 'Swing 8ths', beat: 0, cym: [0, 0.5], swing: [0, 0.65], says: 'a backbeat with the off-beat eighths late' },
@@ -35,6 +40,9 @@
     { feel: 'Leaning', beats: [
       { name: 'Laid back', beat: 0, cym: [0, 0.5], swing: [3, 0.7], says: 'a backbeat with the snare a little late' },
       { name: 'Pushed', beat: 0, cym: [0, 0.5], swing: [4, 0.7], says: 'a backbeat with the kick a little early' }] },
+    { feel: 'Half-time', beats: [
+      { name: 'Half-time, two kicks', beat: 11, cym: [0, 0.5], swing: [0, 0], says: 'kick on 1 and 2, snare on 3' },
+      { name: 'One drop', beat: 12, cym: [0, 0.5], swing: [0, 0], says: 'reggae: kick and snare together on 3, nothing on 1' }] },
   ];
   const CYMS = ['Closed hat', 'Open + closed', 'Ride', 'Ride + bell', 'Pedal hat', 'Tambourine'];       // the CYMBAL wheel's kinds, in its order
   const RATES = [['quarters', 0.15], ['8ths', 0.5], ['16ths', 0.85]];

@@ -282,6 +282,7 @@ Test with a sacrificial folder (ZZ_TEST_DELETE_ME pattern), never a real song.
 | DJ6 | Sliders and cymbal | Busy right: more kicks and ghost notes, left: none; Swing 0 with closed hat 16ths: hats 100 ms apart at 150 |
 | DJ7 | Built-in sound and the Logic hint | a fresh DrumJam (no saved setup) is on Built-in: one click on a beat gives signal at the mixer's analyser and sends no MIDI; with Logic chosen while Logic has been quiet for over 30 s the message line says "If you hear nothing…"; back on Built-in the hint goes |
 | DJ8 | Stop and memory | Stop posts `/api/midi/cancel` and nothing more is sent; `performer.drumJam.v1` holds the setup; Space in the window plays the song and leaves the drums running |
+| DJ9 | The 18 beats | the hierarchy shows 18 beats in 6 groups; a click on Double kick gives kicks on 1, 1-and, 3, 3-and with the snare on 2 and 4; Kick only sends no snare; One drop sends kick and snare together on 3 only; `node drumjam_coverage/score.js` reports basic beat 71.1% and stretches made 66.1% on line C of the whole library, and `node drumjam_coverage/dm.js <cache>/DRUM_MACHINE <Drive>/STEMS` reports 105 of 110 songs, 80 exactly |
 | DEL2b | Throwaway delete | a made-up STEMS folder + cache folders: DELETE with confirm removes Drive folder, stems cache and loop-session cache; a second DELETE is 404 |
 
 ## Updates to this spec

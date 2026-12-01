@@ -26,6 +26,15 @@ const FEEL_BEATS = [
   { K: '9000006090000060', S: '0000900000009000', G: '0000002000300002' },   // Blues: the pick-ups sit where a shuffle puts them
   { K: '9006006090060060', S: '0000900000009000', G: '0002000000020000' },   // Dotted: the kick walks in dotted eighths (3 + 3 + 2)
   { K: '9000900090009000', S: '0090009000900090', G: '0304030403040304' },   // Train: snare on every "and"
+  /* DrumJam's further beats (Bill 2026-12-01: the starter beats should make 75% of the library's drum patterns). They are the
+     commonest kick and snare bars of the library that the six above do not make; the BEAT wheel keeps its six spokes. */
+  { K: '9020402060204020', S: '0000000000000000', G: '0000000000000000' },   // 6 Kick only: 1, then 1 and 3, then every beat
+  { K: '9060806090608060', S: '0000900000009000', G: '0000000000000000' },   // 7 Driving 8ths: the kick on every eighth
+  { K: '9060003090700040', S: '0000900000009000', G: '0000000000000000' },   // 8 Double kick: 1-and, 3-and
+  { K: '9050006030700040', S: '0000900000009000', G: '0000000000000000' },   // 9 Off-beat kick: 1, the "and" of 2, the "and" of 3
+  { K: '9000900090409000', S: '9000900090009000', G: '0000000000000000' },   // 10 Snare on four: snare and kick on every beat
+  { K: '9000705000300060', S: '0000000090000000', G: '0000000000000000' },   // 11 Half-time, two kicks: 1 and 2, snare on 3
+  { K: '4000000090000000', S: '0000000090000000', G: '0000000000000000' },   // 12 One drop: kick and snare together on 3
 ];
 const FEEL_KICK = 36, FEEL_SNARE = 38, FEEL_CRASH = 49;
 const FEEL_TOMS = [50, 47, 45, 43];                        // high, mid, low, floor
