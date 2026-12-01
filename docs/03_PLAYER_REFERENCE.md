@@ -179,6 +179,11 @@ Right side — managing the timeline as a whole:
   level of every clip against the tracks, in dB; 0 is the clip as recorded,
   and a limiter keeps the louder steps from distorting. A clip plays on L/R
   and on all six amps.
+  The **+** after the level steps opens the **Clips** panel: **Add files…**
+  brings sound files in from the computer (wav, mp3, m4a, aiff; each becomes
+  a clip), **▶** plays a clip, and a click on a clip's name puts it on the
+  pad or takes it off (sixteen at most). Until you choose, the pad holds the
+  sixteen newest.
 - **CLEAR** — *"Remove every action on this song's timeline."* Red for a
   reason.
 

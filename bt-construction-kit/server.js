@@ -595,6 +595,7 @@ async function songStemM4as(folder, names) {
 // "Skip for all" in the fill-missing-lyrics workflow.
 const recentLyricsSkips = new Map();    // folderName → true | false
 const recentLibraryMoves = new Map();   // folderName → 'jam' | 'song' (PUT /api/song/:base/library)
+const recentFavorites = new Map();      // folderName → { favorite, favorited_at } (PUT /api/song/:base/favorite)
 
 async function scanStems() {
   if (!fs.existsSync(STEMS_DIR)) {
@@ -1491,6 +1492,7 @@ function overlayCachedState(data) {
     if (s.type === 'stems' && s.folderName) {
       if (recentLyricsSkips.has(s.folderName)) s.lyrics_skip = recentLyricsSkips.get(s.folderName);
       if (recentLibraryMoves.has(s.folderName)) s.library = recentLibraryMoves.get(s.folderName);
+      if (recentFavorites.has(s.folderName)) Object.assign(s, recentFavorites.get(s.folderName));
       healStemsFromCache(s);
       s.cached = isStemsFolderCached(s.folderName);
       // fetched, SOURCE in place, no stems yet: the song is waiting for Logic Pro stemming (bug sweep 2026-11-23)
@@ -2539,6 +2541,28 @@ app.get('/api/custom-loops/list', (req, res) => {
       .sort((a, b) => b.mtime - a.mtime);
   } catch (e) {}
   res.json({ loops: files, count: files.length });
+});
+
+// Bring a clip in from a sound file (Bill 2026-11-30: "a way for all of those little sound clips to be
+// brought in or swapped out"). The body is the file as it is; ffmpeg makes the .m4a the pad plays. It
+// lands in the local cache, where the pad reads, and is then copied to Drive.
+app.post('/api/custom-loops/upload', express.raw({ type: () => true, limit: '60mb' }), (req, res) => {
+  const name = sanitizeName(String(req.query.name || '').replace(/\.[a-z0-9]{1,5}$/i, ''));
+  if (!name) return res.status(400).json({ error: 'need a name' });
+  if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'empty file' });
+  let file = name + '.m4a';
+  for (let i = 2; fs.existsSync(path.join(AUDIO_CACHE_CUSTOM_LOOPS, file)); i++) file = `${name}_${i}.m4a`;
+  const tmp = path.join(require('os').tmpdir(), `clip_in_${Date.now()}_${process.pid}`);
+  const out = path.join(AUDIO_CACHE_CUSTOM_LOOPS, file);
+  fs.writeFile(tmp, req.body, (e) => {
+    if (e) return res.status(500).json({ error: e.message });
+    require('child_process').execFile('ffmpeg', ['-y', '-loglevel', 'error', '-i', tmp, '-vn', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', out], { timeout: 60000 }, (err) => {
+      fs.unlink(tmp, () => {});
+      if (err) { fs.unlink(out, () => {}); return res.status(415).json({ error: 'not a sound file ffmpeg can read' }); }
+      fs.copyFile(out, path.join(CUSTOM_LOOPS_DIR, file), (e2) => { if (e2) console.warn('[clip upload] Drive copy failed:', e2.message); });
+      res.json({ ok: true, file });
+    });
+  });
 });
 
 app.delete('/api/custom-loops/:file', (req, res) => {
@@ -4195,6 +4219,8 @@ async function hardDeleteSong(s) {
   try { fs.rmSync(path.join(AUDIO_CACHE_STEMS, s.b), { recursive: true, force: true }); } catch (e) {}
   try { fs.rmSync(path.join(AUDIO_CACHE_SOURCES, s.b + '.m4a'), { force: true }); } catch (e) {}
   try { fs.rmSync(path.join(AUDIO_CACHE_SONG_SOURCES, s.b + '_SOURCE.m4a'), { force: true }); } catch (e) {}
+  try { fs.rmSync(path.join(AUDIO_CACHE_LOOPSESS, s.b), { recursive: true, force: true }); } catch (e) {}
+  recentSongDeletes.set(s.b, Date.now());   // a stale CATALOG.json must not bring the row back
   if (libraryCache && libraryCache.data && Array.isArray(libraryCache.data.songs)) {
     libraryCache.data.songs = libraryCache.data.songs.filter(x => x.folderName !== s.b);
     try { fs.writeFileSync(LIBRARY_CACHE_FILE, JSON.stringify(libraryCache)); } catch (e) {}
@@ -4208,6 +4234,15 @@ app.delete('/api/song/:base', async (req, res) => {
   if (!req.body || req.body.confirm !== s.b) {
     return res.status(428).json({ error: 'confirm required: resend with body {"confirm":"' + s.b + '"}' });
   }
+  let onDrive;
+  try {
+    onDrive = await withDriveBudget(fsp.access(s.dir).then(() => true, () => false), 3000, 'stat-song');
+  } catch (e) {
+    return res.status(503).json({ error: 'Drive did not answer — nothing was deleted. Try again when Drive is up.' });
+  }
+  const hasRow = !!(libraryCache && libraryCache.data && Array.isArray(libraryCache.data.songs) &&
+                    libraryCache.data.songs.some(x => x.type === 'stems' && x.folderName === s.b));
+  if (!onDrive && !hasRow) return res.status(404).json({ error: 'nothing to delete: no such song' });
   try {
     await hardDeleteSong(s);
   } catch (e) {
@@ -4215,7 +4250,7 @@ app.delete('/api/song/:base', async (req, res) => {
   }
   setImmediate(() => { recomputeStemsHealth().catch(() => {}); });
   logActivity('warn', 'library', `song deleted: ${s.b} (stems + source + caches)`);
-  res.json({ ok: true, deleted: s.b });
+  res.json({ ok: true, deleted: s.b, ghostRowCleared: !onDrive });
 });
 
 // ── Prune the library (Bill 2026-11-01) ──────────────────────────────────
@@ -6975,6 +7010,7 @@ app.put('/api/song/:base/favorite', async (req, res) => {
     if (flag) meta.favorited_at = at;
     else      delete meta.favorited_at;
     await writeMetaBounded(mp, meta);
+    recentFavorites.set(s.b, { favorite: flag, favorited_at: at });
     // Patch libraryCache in place so GET /api/favorites returns the new
     // state immediately. Without this, the song stays at favorite: false
     // in the cached songs[] until the next CATALOG.json rebuild (could be
@@ -7610,7 +7646,8 @@ app.post('/api/looplist', (req, res) => {
 // client's synthetic gig stays manageable.
 app.get('/api/favorites', (req, res) => {
   try {
-    const songs = (libraryCache && libraryCache.data && libraryCache.data.songs) || [];
+    const songs = ((libraryCache && libraryCache.data && libraryCache.data.songs) || [])
+      .map(s => recentFavorites.has(s.folderName) ? { ...s, ...recentFavorites.get(s.folderName) } : s);
     const favs = songs
       .filter(s => s.type === 'stems' && s.favorite === true)
       .map(s => ({ base: s.folderName, title: s.title, artist: s.artist, favorited_at: s.favorited_at || null }))
@@ -8861,84 +8898,6 @@ app.post('/api/midi/clock', async (req, res) => {
   } catch (e) {
     res.status(503).json({ error: 'midi sidecar unreachable', detail: e.message });
   }
-});
-
-// Hard delete a song: remove its STEMS folder (if present), its M4A files,
-// and its cache. Body must include { confirm: "<base>" } matching the song
-// id — a deliberate guard against accidental deletes. NOT reversible.
-//
-// Two modes:
-//   - stems+m4a: the base names a STEMS folder; folder + matching m4a + caches go.
-//   - m4a-only:  the base does NOT have a STEMS folder, but there are m4a files
-//                that share that base prefix (e.g. orphaned variants like
-//                Harvest_Moon_..._Neil_Young_-V-G-B.m4a with no stems folder).
-//                Just the m4a files + their caches are removed.
-app.delete('/api/song/:base', (req, res) => {
-  const s = safeSongDir(req.params.base);
-  if (!s) return res.status(400).json({ error: 'bad song id' });
-  if (!req.body || req.body.confirm !== s.b) {
-    return res.status(400).json({ error: 'confirmation mismatch — send { confirm: "<base>" }' });
-  }
-  const stemsExists = fs.existsSync(s.dir);
-  // Find every m4a file that starts with the base prefix. The trailing
-  // underscore guards against partial matches (e.g. base "Mary" matching
-  // "Mary_Jane's_Last_Dance.m4a" — only ones with "_" after the prefix).
-  let m4aMatches = [];
-  try {
-    for (const f of fs.readdirSync(M4A_DIR)) {
-      if (f.startsWith(s.b + '_') && f.endsWith('.m4a')) m4aMatches.push(f);
-    }
-  } catch (e) {}
-  if (!stemsExists && m4aMatches.length === 0) {
-    // Nothing on disk. If a stale catalog row still lists the song, this
-    // delete is ghost-row cleanup: tombstone it and patch the live cache
-    // (2026-08-14, after watching a deleted test song resurrect from a
-    // catalog built during its lifetime).
-    try {
-      const songs = libraryCache && libraryCache.data && libraryCache.data.songs;
-      if (Array.isArray(songs) && songs.some(x => x.type === 'stems' && x.folderName === s.b)) {
-        recentSongDeletes.set(s.b, Date.now());
-        libraryCache.data.songs = songs.filter(x => !(x.type === 'stems' && x.folderName === s.b));
-        console.log(`[delete] ${s.b}: no files on disk; cleared ghost library row + tombstoned`);
-        return res.json({ ok: true, base: s.b, ghostRowCleared: true });
-      }
-    } catch (e) {}
-    return res.status(404).json({ error: 'nothing to delete: no stems folder and no matching m4a files' });
-  }
-  try {
-    let removedM4a = 0;
-    if (stemsExists) {
-      fs.rmSync(s.dir, { recursive: true, force: true });
-      try { fs.rmSync(path.join(AUDIO_CACHE_STEMS, s.b), { recursive: true, force: true }); } catch (e) {}
-    }
-    for (const f of m4aMatches) {
-      try { fs.rmSync(path.join(M4A_DIR, f), { force: true }); } catch (e) {}
-      try { fs.rmSync(path.join(AUDIO_CACHE_M4A, f), { force: true }); } catch (e) {}
-      removedM4a++;
-    }
-    console.log(`[delete] ${s.b}: ${stemsExists ? 'removed STEMS folder + ' : ''}${removedM4a} m4a`);
-    // Loop-overdub layers for the song die with it (found in the 2026-08-14
-    // deletion audit: LOOPSESS survived a delete and orphaned the layers).
-    try { fs.rmSync(path.join(AUDIO_CACHE_LOOPSESS, s.b), { recursive: true, force: true }); } catch (e) {}
-    // Tombstone so a stale CATALOG.json cannot resurrect the row.
-    recentSongDeletes.set(s.b, Date.now());
-    // Patch libraryCache in place so the deleted song disappears from the
-    // portal immediately, even before the next CATALOG.json rebuild.
-    try {
-      const songs = libraryCache && libraryCache.data && libraryCache.data.songs;
-      if (Array.isArray(songs)) {
-        libraryCache.data.songs = songs.filter(x => {
-          if (x.type === 'stems' && x.folderName === s.b) return false;
-          if (x.type === 'm4a'   && x.fileName && m4aMatches.includes(x.fileName)) return false;
-          return true;
-        });
-      }
-    } catch (e) { console.warn('[delete] cache patch failed:', e.message); }
-    // Also kick off a background refresh in case the Librarian has rebuilt
-    // CATALOG.json — picks up any non-obvious changes too.
-    try { refreshLibraryCache('song-deleted', true); } catch (e) {}
-    res.json({ ok: true, base: s.b, removedM4a, stemsFolderExisted: stemsExists });
-  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // Re-fetch a song from a NEW url: update source_url in metadata, delete the

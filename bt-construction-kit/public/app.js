@@ -1514,6 +1514,7 @@ async function renderLoopBank() {
     if (r.ok) loops = (await r.json()).loops || [];
   } catch (e) {}
   loops = loops.filter(l => findMergedForBase(l.base)).slice(0, 10);
+  prefetchSetlistStems(loops.map(l => l.base));      // a LoopList button then starts from memory
   bank.innerHTML = '<div class="switcher-separator"><span>LoopList</span></div>' +
     (loops.length ? '' : '<div class="loop-bank-empty">No loops counted yet. Switch the LOOPER on while a song plays.</div>');
   for (const l of loops) {
@@ -1553,7 +1554,7 @@ async function armLooperWhenPlaying(base, loop) {
       setLooperExtra((automationSections || []).filter(x => x.t > loopSeekT(loop) + 1 && x.t < loop.endT - 1).length);
       toggleSectionLooper();
     }
-  }, 200);
+  }, 50);
 }
 // Each whole trip round the LOOPER's section is counted for the LoopList.
 function noteLoopCycles(n) {
@@ -4750,7 +4751,7 @@ function renderLibrary() {
     if (favBtn && stemsVarForStar) {
       favBtn.addEventListener('click', async (e) => {
         e.stopPropagation();
-        const newVal = !isFav;
+        const newVal = !stemsVarForStar.favorite;
         favBtn.classList.toggle('on', newVal);
         favBtn.textContent = newVal ? '★' : '☆';
         try {
@@ -6688,14 +6689,14 @@ function defaultRoutes(ch) {
 
 // Replace the matrix wholesale, rebuilding only the stems whose routes
 // actually changed (a full applyRouting() stutters the untouched stems).
-function applyRoutingMatrix(next) {
+function applyRoutingMatrix(next, save = true) {
   Object.keys(audioElements).forEach(ch => {
     const before = (routingMatrix[ch] || []).join(',');
     const after = [...(next[ch] || [])].sort((a, b) => a - b);
     routingMatrix[ch] = after;
     if (after.join(',') !== before) applyRoutingForStem(ch);
   });
-  saveRoutingMatrix();
+  if (save) saveRoutingMatrix();
   renderRoutingGrids();
   renderRoutingFxButtons();
 }
@@ -6761,7 +6762,7 @@ function setOutputMode(mode) {
   if (mode === 'swirl') {
     applyOutputRouting();           // Normal first
     if (typeof kitRingStart === 'function') kitRingStart();
-    swirlTimer = setInterval(() => { applyRoutingMatrix(rotateRingOnce()); if (typeof kitRingStep === 'function') kitRingStep(); }, SWIRL_STEP_MS);
+    swirlTimer = setInterval(() => { applyRoutingMatrix(rotateRingOnce(), false); if (typeof kitRingStep === 'function') kitRingStep(); }, SWIRL_STEP_MS);
     renderRoutingFxButtons();
     return;
   }
@@ -12919,6 +12920,8 @@ let automationDirty       = false;
 let automationLastSavedJSON = '[]';  // canonical snapshot to compare against
 
 async function loadAutomationForSong(songBase) {
+  // Stop then Play loads the same song again: its unsaved dividers, actions and count-in stay as they are.
+  if (songBase && songBase === automationCurrentBase && automationDirty) { automationLastTime = 0; return; }
   automationCurrentBase = songBase;
   automationLastTime = 0;
   // Reset the LOOPER on every song load. Otherwise the loop range from the

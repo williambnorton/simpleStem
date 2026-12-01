@@ -172,7 +172,7 @@ Test with a sacrificial folder (ZZ_TEST_DELETE_ME pattern), never a real song.
 
 | ID | Test | Pass criterion |
 |---|---|---|
-| DEL1 | Confirm guard | wrong confirm 400, missing confirm 400, unknown base with no library row 404; target song untouched after all three |
+| DEL1 | Confirm guard | wrong confirm 428, missing confirm 428, unknown base with no folder and no library row 404; target song untouched after all three (2026-11-30: one handler now; the status for a bad confirm is 428) |
 | DEL2 | Performer cleanup | after DELETE with correct confirm: Drive STEMS folder gone, `~/.bt-cache/STEMS/<base>` gone, `~/.bt-cache/LOOPSESS/<base>` gone, matching M4A + caches gone, library row gone immediately |
 | DEL3 | No ghost resurrection | after a catalog mirror reload (stale CATALOG.json still listing the song), the deleted row stays gone (tombstone filter). Repeat DELETE on the already-deleted base returns ghostRowCleared when a stale row exists |
 | DEL4 | Librarian propagation | OPERATOR: within a few minutes of Drive sync, `ls STEMS | grep <base>` on the mini is empty; the next catalog pass drops the row from CATALOG.json |
@@ -251,6 +251,30 @@ Test with a sacrificial folder (ZZ_TEST_DELETE_ME pattern), never a real song.
 - Never flip Wi-Fi off or kick coreaudiod from automation; never leave
   playback running between phases.
 - The player collapses on load failure — a P7 re-check beats confusion.
+
+## Added 2026-11-30 (features of the week of 2026-11-23)
+
+| ID | Test | Pass criterion |
+|---|---|---|
+| L4b | Star on then off | two clicks on one row's star, no redraw between: PUT true then PUT false |
+| L4c | Star through a refresh | PUT favorite true, then `/api/library?refresh=1` still says true; `/api/favorites` lists it |
+| LC6 | Multi-section loop | LOOPER `+` takes in the next section: range grows, whole bars; frame round the looped sections; `−` puts it back |
+| LC7 | LOOPER dashboard | cycle count and MM:SS show while the LOOPER is on, hidden when off |
+| LC8 | Unsaved lane edits survive Stop | add a divider or toggle count-in, Stop, Play: the edit is still there and SAVE is still lit |
+| LL1 | LoopList fetch-ahead | every LoopList song is `ready` in `stemCache` soon after page load |
+| LL2 | LoopList switching time | click to sound on back-to-back LoopList buttons: median under 300 ms (2026-11-30: 150 ms) |
+| KIT1 | Piece solo is a solo | S on a piece silences the six stems and the other pieces; clear-solos clears it |
+| KIT2 | Piece mute | M on a piece leaves the drum stem at its level |
+| KIT3 | Drums M / S with KIT on | M silences the stem and leaves the pieces; S keeps stem and pieces |
+| KIT4 | Swirl with KIT | pieces move round the ring with the stems; routes back afterwards; the saved routing matrix does not change while it turns |
+| MPL1 | Underline | with a strip playing its MPL, the editor underlines the sounding note and stays editable |
+| MPL2 | Feel wheels | four wheels; a pick changes the row at once; Undo puts it back |
+| MPL3 | AI and lightbulb | the request carries the row's length; no answer leaves the row alone and says so |
+| CP1 | Clip pad | 16 clips, 5 levels; a clip plays and stops |
+| CP2 | Clips panel | `+` lists the library; a name click takes a clip off / puts it on; a full pad refuses a 17th |
+| CP3 | Bring a file in | a wav through Add files becomes an .m4a clip on the pad; a non-sound file answers 415 |
+| SAVE1 | SAVE carries the mix | the PUT body has `mix` with `v, stems, kit, output, mpl` |
+| DEL2b | Throwaway delete | a made-up STEMS folder + cache folders: DELETE with confirm removes Drive folder, stems cache and loop-session cache; a second DELETE is 404 |
 
 ## Updates to this spec
 

@@ -1406,6 +1406,23 @@ select {
 .clip-pad-lv:first-child { border-left-width: 1px; border-radius: 4px 0 0 4px; }
 .clip-pad-lv:last-child { border-radius: 0 4px 4px 0; }
 .clip-pad-lv.on { background: #6d4bd1; color: #fff; }
+/* Clips panel: bring files in, choose what sits on the pad. */
+.clip-pad-edit, .clip-pad-add { margin-left: 6px; border-left-width: 1px; border-radius: 4px; flex: 0 0 auto; }
+.clip-pad-panel {
+  position: absolute; left: 8px; right: 8px; top: 34px; z-index: 30; max-height: 260px; overflow: auto;
+  padding: 8px; border: 1px solid #6d4bd1; border-radius: 8px; background: #fff; color: #3d2a86;
+  box-shadow: 0 6px 20px rgba(0,0,0,.35); font-size: 11px;
+}
+.clip-pad-panel-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.clip-pad-panel-head span { flex: 1; }
+.clip-pad-panel-list { display: flex; flex-wrap: wrap; gap: 4px; }
+.clip-pad-row { display: inline-flex; border: 1px solid #b9a8ee; border-radius: 11px; overflow: hidden; }
+.clip-pad-row button { height: 20px; border: 0; background: #fff; color: #3d2a86; font: 700 11px/20px inherit; font-family: inherit; cursor: pointer; }
+.clip-pad-hear { width: 22px; padding: 0; border-right: 1px solid #b9a8ee !important; }
+.clip-pad-hear.sounding { background: #6d4bd1; color: #fff; }
+.clip-pad-name { padding: 0 8px; max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.clip-pad-row.on, .clip-pad-row.on .clip-pad-name { background: #ede7ff; }
+.clip-pad-row.on { border-color: #6d4bd1; }
 
 /* ============================================================
    BIG-DISPLAY LAYOUT (≥ 1600px wide)
