@@ -285,6 +285,16 @@
                   <span class="stat-lbl">MPL Drums</span>
                 </div>
               </div>
+              <!-- DrumJam (Bill 2026-12-01): a drum track from a feel and a tempo, with its own
+                   Start and Stop; no song has to be playing (drum-jam.js). -->
+              <div class="meta-stat-pill hover-glow" id="active-meta-drumjam" onclick="window.drumJam && window.drumJam.toggle()"
+                   title="DRUMJAM: click a feel and a beat, set the tempo, and the drums play on their own clock. Up to three sequences with fills between. Opens in its own window beside the MPL Player.">
+                <i data-lucide="drum" class="text-green"></i>
+                <div>
+                  <span class="stat-val">Jam</span>
+                  <span class="stat-lbl">DrumJam</span>
+                </div>
+              </div>
               <!-- Backing-track pill — toggles the pre-mixed stereo m4a
                    from BACKING_TRACKS/ instead of the six-stem mix.
                    Enabled only when the server matched a backing track
@@ -1334,8 +1344,8 @@ Use this button only when the Mac-side audio daemon is wedged (rare). The full r
   <script src="song-mix.js?v=20261130a"></script>
   <script src="clip-pad.js?v=20261130d"></script>
   <script src="drum-feel.js?v=20261201a"></script>
-  <script src="mpl-player.js?v=20261201b"></script>
-  <script src="drum-designer.js?v=20261201d"></script>
+  <script src="mpl-player.js?v=20261201c"></script>
+  <script src="drum-jam.js?v=20261201a"></script>
   <script src="mic_listener.js"></script>
   
   <script>

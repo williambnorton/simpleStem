@@ -115,7 +115,7 @@
   if (typeof document === 'undefined') return;
 
   /* ── the panel ─────────────────────────────────────────────────────────────────────────── */
-  let docked = false;                                        // in the window drum-designer.js opens (see dock)
+  let docked = false;                                        // in the window drum-jam.js opens (see dock)
   const S = { open: false, edit: false, keys: false, strip: 'drums', follow: false, id: null, undo: [], dirty: new Map(),
               pendSrc: new Map(),      // row → { src, at }: text that takes over at song time `at`
               pendState: new Map(),    // row → { off, at }: drops out / comes back at song time `at`
@@ -511,9 +511,9 @@
     el.bulb = mk('button', btnCss, '💡'); el.bulb.type = 'button';
     el.bulb.addEventListener('click', () => { ideaUse(); paint(); });
     el.wheelBtn.addEventListener('click', () => { S.wheel = !S.wheel; paint(); });
-    el.desBtn = mk('button', btnCss, '🎛 Designer'); el.desBtn.type = 'button';
-    el.desBtn.title = 'Opens a window of its own with this MPL Player on the left and the Drum Designer on the right: the drum machine\'s settings and the drum row as a grid of steps. Every change sounds at once.';
-    el.desBtn.addEventListener('click', () => { if (window.drumDesigner) window.drumDesigner.toggle(); });
+    el.desBtn = mk('button', btnCss, '🎛 DrumJam'); el.desBtn.type = 'button';
+    el.desBtn.title = 'Opens a window of its own with this MPL Player on the left and DrumJam on the right: a drum track from a feel and a tempo, with its own Start and Stop.';
+    el.desBtn.addEventListener('click', () => { if (window.drumJam) window.drumJam.toggle(); });
     el.bar.append(el.keys, el.reset, el.hint, el.aiBar, el.bulb, el.wheelBtn, el.desBtn, el.editBtn, el.save);
     el.wheel = mk('div', 'display:none;flex-direction:column;gap:6px');
     el.wrow = mk('div', 'display:flex;gap:6px');
@@ -715,24 +715,10 @@
     } else S.wnote = 'Not used: ' + S.err;
     if (S.id !== id) { S.err = keep.err; S.warn = keep.warn; }
   }
-  /* For the Drum Designer (drum-designer.js): the drum row in view, its text, its steps in time, and the way
-     to change it at once. */
-  window.mplDesk = {
-    song, row: wheelRow, noteName,
-    name: (m, id) => m.bank.slots[id].name,
-    src: (m, id) => curSrc(m, id),
-    prefix: (m, id) => prefixOf(curSrc(m, id)),
-    events: (m, id) => rowEvents(mplParse, curSrc(m, id), getter(m.bank), id),
-    step: (m, id) => { const p = passes(m, id), pos = posNow(), sp = passAt(p.song.concat(p.ov), pos); return sp ? (beatAt(m, pos) - sp.b0) * 4 : null; },
-    write: (id, src) => { const keep = { err: S.err, warn: S.warn }, ok = apply(id, src, { now: true }), err = ok ? '' : S.err; if (ok && S.id === id) show(id); if (S.id !== id) { S.err = keep.err; S.warn = keep.warn; } paint(); return err; },
-    undo: () => undo(),
-    feel: () => S.feel,
-    setFeel: (key, at) => { S.feel[key] = at; },
-    heard: () => heard('drums'),
-    dock,
-  };
+  /* For DrumJam (drum-jam.js), which opens the window this panel docks into. */
+  window.mplDesk = { song, noteName, dock };
   /* THE WINDOW (Bill 2026-12-01): "I want the MPL Player and the drum designer to be in separate larger pane".
-     drum-designer.js opens a window and asks for this panel: docked, it fills its side of that window and is
+     drum-jam.js opens a window and asks for this panel: docked, it fills its side of that window and is
      always unfolded; undocked, it is the folding panel at the bottom of the page again. Returns the panel. */
   function dock(on) {
     if (!el) build();

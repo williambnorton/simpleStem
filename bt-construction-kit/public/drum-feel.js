@@ -96,7 +96,7 @@ function feelSteps(F, N) {
    A beat that repeats is written once with its count in front. `name` turns a MIDI note into MPL. */
 const FEEL_DURS = [[16, 'w'], [12, 'h.'], [8, 'h'], [6, 'q.'], [4, 'q'], [3, 'e.'], [2, 'e'], [1, 's']];
 function feelSrc(F, N, prefix, name) { return feelStepsSrc(feelSteps(F, N), N, prefix, name); }
-/* the same from the steps themselves (the Drum Designer draws and edits these) */
+/* the same from the steps themselves */
 function feelStepsSrc(steps, N, prefix, name) {
   const key = (x) => [...x.notes].sort((a, b) => a[0] - b[0]).join(';') + '/' + x.ticks;
   let P = N;

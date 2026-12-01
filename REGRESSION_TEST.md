@@ -274,10 +274,14 @@ Test with a sacrificial folder (ZZ_TEST_DELETE_ME pattern), never a real song.
 | CP2 | Clips panel | `+` lists the library; a name click takes a clip off / puts it on; a full pad refuses a 17th |
 | CP3 | Bring a file in | a wav through Add files becomes an .m4a clip on the pad; a non-sound file answers 415 |
 | SAVE1 | SAVE carries the mix | the PUT body has `mix` with `v, stems, kit, output, mpl` |
-| DD1 | Designer window | a real click on 🎛 Designer opens a window (standards mode) with `#mpl-player-panel` on the left and `#drum-designer` on the right, both full height; the page no longer holds the MPL Player; closing the window puts it back, fixed and foldable. Called without a click (window refused) the designer opens over the page and says so |
-| DD2 | Pen and lanes | a click toggles a hit and the row's MPL changes at once; a drag with Loud writes `^` hits; 3+3+2 on the kick gives steps 0, 3, 6 of every 8; Undo puts the row back |
-| DD3 | Drum machine hierarchy | Straight › Four on the floor › medium: kick on steps 0, 4, 8, 12, open hat on the off-beats, a hand-drawn tom stays; Swung › Blues shuffle: ride, leaning off-beats, no closed hat; Backbeat busy: straight again; Fill toms down, 2 beats: toms only in the last 8 steps, crash on step 0; Fill none: the beat returns; the row keeps its length |
-| DD4 | Keys in the window | Space in the window toggles the Performer's play / pause; Space while the MPL editor's text box has focus does not |
+| DJ1 | DrumJam window | a real click on the DrumJam pill (or 🎛 DrumJam in the MPL Player bar) opens a window (standards mode) with `#mpl-player-panel` on the left when the song has an MPL and `#drum-jam` on the right; closing it stops the drums and puts the MPL Player back, fixed and foldable. Called without a click the panel opens over the page and says so |
+| DJ2 | A click starts the drums | with the song stopped, a click on Backbeat starts DrumJam: note-ons on IAC channel 10 with `at` times, kicks on the tempo's grid, the song still not playing |
+| DJ3 | Tempo | the slider at 150 while playing: eighth-note hats 200 ms apart |
+| DJ4 | Blues shuffle | ride in long-short eighths (267 and 133 ms at 150), no closed hat |
+| DJ5 | Sequences and fills | + Sequence 2 then a beat: snare fill in the last beat, one crash on the downbeat, then the new beat; + Sequence 3 with toms down, 2 beats; a click on 1 with a 1-bar fill (16 snares, crash, sequence 1); Fill now keeps the sequence |
+| DJ6 | Sliders and cymbal | Busy right: more kicks and ghost notes, left: none; Swing 0 with closed hat 16ths: hats 100 ms apart at 150 |
+| DJ7 | Built-in sound | Built-in: no MIDI goes out, no error, audio context running; Logic again: MIDI resumes |
+| DJ8 | Stop and memory | Stop posts `/api/midi/cancel` and nothing more is sent; `performer.drumJam.v1` holds the setup; Space in the window plays the song and leaves the drums running |
 | DEL2b | Throwaway delete | a made-up STEMS folder + cache folders: DELETE with confirm removes Drive folder, stems cache and loop-session cache; a second DELETE is 404 |
 
 ## Updates to this spec
