@@ -31,14 +31,27 @@ const FEEL_KICK = 36, FEEL_SNARE = 38, FEEL_CRASH = 49;
 const FEEL_TOMS = [50, 47, 45, 43];                        // high, mid, low, floor
 /* the beat as N sixteenth steps: [{ notes: Map(MIDI note → loudness mark: 1 = ^, -1 = v, -2 = vv), ticks }]
    (ticks: how many 1/24 beats late the step sounds; negative = early) */
+/* how many sixteenths the FILL wheel takes off the end of a row of N */
+function feelFillLen(F, N) {
+  let L = F.fill.r < 0.15 ? 0 : F.fill.r < 0.45 ? 4 : F.fill.r < 0.8 ? 8 : 16;
+  while (L > 4 && L > N / 2) L /= 2;
+  return L > N ? 0 : L;
+}
+/* how many 1/24 beats late (negative: early) the SWING wheel puts step i, given what sounds on it */
+function feelTicks(F, i, notes) {
+  const sw = F.swing.r < 0.12 ? -1 : F.swing.i, amt = F.swing.r, s4 = i % 4;
+  if (sw === 0 && s4 === 2) return Math.round(4 * amt);
+  if (sw === 1 && s4 % 2 === 1) return Math.round(3 * amt);
+  if (sw === 2) return s4 === 2 ? 4 : s4 === 1 ? 2 : s4 === 3 ? -2 : 0;      // thirds of the beat
+  if (sw === 3 && notes.has(FEEL_SNARE)) return Math.round(3 * amt);
+  if (sw === 4 && notes.has(FEEL_KICK) && !notes.has(FEEL_SNARE)) return -Math.round(3 * amt);
+  return 0;
+}
 function feelSteps(F, N) {
   const B = FEEL_BEATS[F.beat.i] || FEEL_BEATS[0], br = F.beat.r, thr = 0.95 - 0.75 * br;
   const sw = F.swing.r < 0.12 ? -1 : F.swing.i, amt = F.swing.r, trip = sw === 2;
   const lvl = F.cym.r < 0.3 ? 0 : F.cym.r < 0.7 ? 1 : 2;
-  let L = F.fill.r < 0.15 ? 0 : F.fill.r < 0.45 ? 4 : F.fill.r < 0.8 ? 8 : 16;
-  while (L > 4 && L > N / 2) L /= 2;
-  if (L > N) L = 0;
-  const from = N - L, out = [];
+  const L = feelFillLen(F, N), from = N - L, out = [];
   for (let i = 0; i < N; i++) {
     const s = i % 16, s4 = i % 4, bar = Math.floor(i / 16), notes = new Map();
     const w = (str) => +str[s] / 9, hit = (x, ease) => x > 0 && x >= thr - (ease || 0) - 1e-9;
@@ -74,13 +87,7 @@ function feelSteps(F, N) {
       }
       if (i === 0 && L > 0) notes.set(FEEL_CRASH, 0);                // the crash that answers the fill
     }
-    let ticks = 0;
-    if (sw === 0 && s4 === 2) ticks = Math.round(4 * amt);
-    else if (sw === 1 && s4 % 2 === 1) ticks = Math.round(3 * amt);
-    else if (trip) ticks = s4 === 2 ? 4 : s4 === 1 ? 2 : s4 === 3 ? -2 : 0;      // thirds of the beat
-    else if (sw === 3 && notes.has(FEEL_SNARE)) ticks = Math.round(3 * amt);
-    else if (sw === 4 && notes.has(FEEL_KICK) && !notes.has(FEEL_SNARE)) ticks = -Math.round(3 * amt);
-    out.push({ notes, ticks });
+    out.push({ notes, ticks: feelTicks(F, i, notes) });
   }
   return out;
 }
@@ -88,8 +95,10 @@ function feelSteps(F, N) {
    dotted notes (e. q. h.); hits that land together are a stack; swing is written as feel marks.
    A beat that repeats is written once with its count in front. `name` turns a MIDI note into MPL. */
 const FEEL_DURS = [[16, 'w'], [12, 'h.'], [8, 'h'], [6, 'q.'], [4, 'q'], [3, 'e.'], [2, 'e'], [1, 's']];
-function feelSrc(F, N, prefix, name) {
-  const steps = feelSteps(F, N), key = (x) => [...x.notes].sort((a, b) => a[0] - b[0]).join(';') + '/' + x.ticks;
+function feelSrc(F, N, prefix, name) { return feelStepsSrc(feelSteps(F, N), N, prefix, name); }
+/* the same from the steps themselves (the Drum Designer draws and edits these) */
+function feelStepsSrc(steps, N, prefix, name) {
+  const key = (x) => [...x.notes].sort((a, b) => a[0] - b[0]).join(';') + '/' + x.ticks;
   let P = N;
   for (const p of [16, 32, 64]) if (p < N && N % p === 0 && steps.every((x, i) => key(x) === key(steps[i % p]))) { P = p; break; }
   const toks = [], rests = (n) => { for (const [v, d] of FEEL_DURS) while (n >= v) { toks.push('R' + d); n -= v; } };
@@ -151,4 +160,4 @@ function feelDraw(cv, wheel, st, margin) {
     ctx.beginPath(); ctx.arc(x, y, 7, 0, 2 * Math.PI); ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff'; ctx.stroke();
   }
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = { FEEL_WHEELS, feelDefault, feelSteps, feelSrc, feelLabel };
+if (typeof module !== 'undefined' && module.exports) module.exports = { FEEL_WHEELS, feelDefault, feelSteps, feelSrc, feelLabel, feelFillLen, feelTicks, feelStepsSrc };

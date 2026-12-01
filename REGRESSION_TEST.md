@@ -274,6 +274,9 @@ Test with a sacrificial folder (ZZ_TEST_DELETE_ME pattern), never a real song.
 | CP2 | Clips panel | `+` lists the library; a name click takes a clip off / puts it on; a full pad refuses a 17th |
 | CP3 | Bring a file in | a wav through Add files becomes an .m4a clip on the pad; a non-sound file answers 415 |
 | SAVE1 | SAVE carries the mix | the PUT body has `mix` with `v, stems, kit, output, mpl` |
+| DD1 | Drum Designer opens | 🎛 Designer in the MPL Player bar shows the playing drum row as lanes and steps, four wheels, the row's MPL |
+| DD2 | Pen and lanes | a click toggles a hit and the row's MPL changes at once; a drag with Loud writes `^` hits; 3+3+2 on the kick gives steps 0, 3, 6 of every 8; Undo puts the row back |
+| DD3 | Wheels by part | BEAT changes kick and snare and leaves the hats; SWING leans hits without moving them to other steps; FILL rewrites only the end; the row keeps its length |
 | DEL2b | Throwaway delete | a made-up STEMS folder + cache folders: DELETE with confirm removes Drive folder, stems cache and loop-session cache; a second DELETE is 404 |
 
 ## Updates to this spec

@@ -510,7 +510,10 @@
     el.bulb = mk('button', btnCss, '💡'); el.bulb.type = 'button';
     el.bulb.addEventListener('click', () => { ideaUse(); paint(); });
     el.wheelBtn.addEventListener('click', () => { S.wheel = !S.wheel; paint(); });
-    el.bar.append(el.keys, el.reset, el.hint, el.aiBar, el.bulb, el.wheelBtn, el.editBtn, el.save);
+    el.desBtn = mk('button', btnCss, '🎛 Designer'); el.desBtn.type = 'button';
+    el.desBtn.title = 'Drum Designer: the drum row as a grid of steps with the feel wheels beside it. Every change sounds at once.';
+    el.desBtn.addEventListener('click', () => { if (window.drumDesigner) window.drumDesigner.toggle(); });
+    el.bar.append(el.keys, el.reset, el.hint, el.aiBar, el.bulb, el.wheelBtn, el.desBtn, el.editBtn, el.save);
     el.wheel = mk('div', 'display:none;flex-direction:column;gap:6px');
     el.wrow = mk('div', 'display:flex;gap:6px');
     el.wcv = {};
@@ -711,6 +714,21 @@
     } else S.wnote = 'Not used: ' + S.err;
     if (S.id !== id) { S.err = keep.err; S.warn = keep.warn; }
   }
+  /* For the Drum Designer (drum-designer.js): the drum row in view, its text, its steps in time, and the way
+     to change it at once. */
+  window.mplDesk = {
+    song, row: wheelRow, noteName,
+    name: (m, id) => m.bank.slots[id].name,
+    src: (m, id) => curSrc(m, id),
+    prefix: (m, id) => prefixOf(curSrc(m, id)),
+    events: (m, id) => rowEvents(mplParse, curSrc(m, id), getter(m.bank), id),
+    step: (m, id) => { const p = passes(m, id), pos = posNow(), sp = passAt(p.song.concat(p.ov), pos); return sp ? (beatAt(m, pos) - sp.b0) * 4 : null; },
+    write: (id, src) => { const keep = { err: S.err, warn: S.warn }, ok = apply(id, src, { now: true }), err = ok ? '' : S.err; if (ok && S.id === id) show(id); if (S.id !== id) { S.err = keep.err; S.warn = keep.warn; } paint(); return err; },
+    undo: () => undo(),
+    feel: () => S.feel,
+    setFeel: (key, at) => { S.feel[key] = at; },
+    heard: () => heard('drums'),
+  };
   /* THE NOTE THAT IS SOUNDING (Bill 2026-11-30): "play the MPL in the MPL window and see the underline under the
      note being played. At the same time I want to be able to edit the MPL". The textarea stays an ordinary textarea
      with a see-through background; behind it lies a copy of its text, invisible but for the mark under the token
