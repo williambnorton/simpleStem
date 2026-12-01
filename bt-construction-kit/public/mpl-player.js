@@ -115,6 +115,7 @@
   if (typeof document === 'undefined') return;
 
   /* ── the panel ─────────────────────────────────────────────────────────────────────────── */
+  let docked = false;                                        // in the window drum-designer.js opens (see dock)
   const S = { open: false, edit: false, keys: false, strip: 'drums', follow: false, id: null, undo: [], dirty: new Map(),
               pendSrc: new Map(),      // row → { src, at }: text that takes over at song time `at`
               pendState: new Map(),    // row → { off, at }: drops out / comes back at song time `at`
@@ -485,7 +486,7 @@
     el.box.id = 'mpl-player-panel';
     el.head = mk('div', 'padding:7px 10px;font-weight:600;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis');
     el.head.title = 'MPL Player: start and stop the pieces of this song\'s MPL, and change them, while it plays. Click to fold or unfold.';
-    el.head.addEventListener('click', () => { S.open = !S.open; try { localStorage.setItem('performer.mplPlayer.open', S.open ? '1' : '0'); } catch (e) {} paint(true); });
+    el.head.addEventListener('click', () => { if (docked) return; S.open = !S.open; try { localStorage.setItem('performer.mplPlayer.open', S.open ? '1' : '0'); } catch (e) {} paint(true); });
     el.body = mk('div', 'padding:0 10px 10px;overflow:auto;border-top:1px solid #2c2540;display:flex;flex-direction:column;gap:7px');
     // the bar: Keys, Reset, Edit, Save
     el.bar = mk('div', 'display:flex;gap:6px;align-items:center;padding-top:8px');
@@ -511,7 +512,7 @@
     el.bulb.addEventListener('click', () => { ideaUse(); paint(); });
     el.wheelBtn.addEventListener('click', () => { S.wheel = !S.wheel; paint(); });
     el.desBtn = mk('button', btnCss, '🎛 Designer'); el.desBtn.type = 'button';
-    el.desBtn.title = 'Drum Designer: the drum row as a grid of steps with the feel wheels beside it. Every change sounds at once.';
+    el.desBtn.title = 'Opens a window of its own with this MPL Player on the left and the Drum Designer on the right: the drum machine\'s settings and the drum row as a grid of steps. Every change sounds at once.';
     el.desBtn.addEventListener('click', () => { if (window.drumDesigner) window.drumDesigner.toggle(); });
     el.bar.append(el.keys, el.reset, el.hint, el.aiBar, el.bulb, el.wheelBtn, el.desBtn, el.editBtn, el.save);
     el.wheel = mk('div', 'display:none;flex-direction:column;gap:6px');
@@ -728,7 +729,22 @@
     feel: () => S.feel,
     setFeel: (key, at) => { S.feel[key] = at; },
     heard: () => heard('drums'),
+    dock,
   };
+  /* THE WINDOW (Bill 2026-12-01): "I want the MPL Player and the drum designer to be in separate larger pane".
+     drum-designer.js opens a window and asks for this panel: docked, it fills its side of that window and is
+     always unfolded; undocked, it is the folding panel at the bottom of the page again. Returns the panel. */
+  function dock(on) {
+    if (!el) build();
+    docked = !!on;
+    const b = el.box.style;
+    if (docked) { b.position = 'static'; b.flex = '1 1 0'; b.minWidth = '0'; b.width = 'auto'; b.height = '100%'; b.maxHeight = 'none'; b.boxSizing = 'border-box'; el.rows.style.maxHeight = '38vh'; el.head.style.cursor = 'default'; }
+    else { b.position = 'fixed'; b.flex = ''; b.minWidth = ''; b.width = 'min(790px,calc(100vw - 24px))'; b.height = ''; b.maxHeight = '78vh'; b.boxSizing = ''; el.rows.style.maxHeight = '206px'; el.head.style.cursor = 'pointer'; document.body.appendChild(el.box); }
+    S.feelDrawn = '';
+    paint(true);
+    if (S.id != null) drawGrid();
+    return el.box;
+  }
   /* THE NOTE THAT IS SOUNDING (Bill 2026-11-30): "play the MPL in the MPL window and see the underline under the
      note being played. At the same time I want to be able to edit the MPL". The textarea stays an ordinary textarea
      with a see-through background; behind it lies a copy of its text, invisible but for the mark under the token
@@ -778,7 +794,7 @@
       const hit = mk('span', 'text-decoration:underline;text-decoration-color:#00e676;text-decoration-thickness:2px;text-underline-offset:2px;background:rgba(0,230,118,.28);border-radius:2px', v.slice(g.s, g.e));
       back.append(v.slice(0, g.s), hit, v.slice(g.e) + '\n');
       // a long row: keep the note in sight, unless the cursor is in the text
-      if (document.activeElement !== ta && (hit.offsetTop < ta.scrollTop || hit.offsetTop + hit.offsetHeight > ta.scrollTop + ta.clientHeight)) ta.scrollTop = Math.max(0, hit.offsetTop - ta.clientHeight / 3);
+      if (ta.ownerDocument.activeElement !== ta && (hit.offsetTop < ta.scrollTop || hit.offsetTop + hit.offsetHeight > ta.scrollTop + ta.clientHeight)) ta.scrollTop = Math.max(0, hit.offsetTop - ta.clientHeight / 3);
       back.scrollTop = ta.scrollTop;
     }
     return { wrap, mark };
@@ -1083,7 +1099,7 @@
   setInterval(() => {
     try {
       const m = song(); if (!m) return;
-      if (el && S.open && S.edit) el.under.mark(m, S.id);
+      if (el && (S.open || docked) && S.edit) el.under.mark(m, S.id);
       for (const st of STRIPS) { const c = SC[st]; if (c && c.box.style.display !== 'none') c.under.mark(m, c.id); }
     } catch (e) { console.warn('[mpl-player] mark', e); }
   }, 50);
@@ -1115,11 +1131,11 @@
       force = true;
     }
     el.box.style.display = 'flex';
-    el.body.style.display = S.open ? 'flex' : 'none';
+    el.body.style.display = S.open || docked ? 'flex' : 'none';
     const idx = index(m), loops = mplLive.ov.filter(o => o.b1 === Infinity).length, outs = mplLive.off.size;
-    el.head.textContent = (S.open ? '▾ ' : '▸ ') + 'MPL Player · ' + (m.name || 'song') + (S.keys ? '  ⌨ keys on' : '') + (loops ? '  ↻ ' + loops + ' looping' : '') + (outs ? '  ✕ ' + outs + ' out' : '') + (mplLive.mute.size ? '  M ' + mplLive.mute.size : '') + (mplLive.solo.size ? '  S ' + mplLive.solo.size : '')
+    el.head.textContent = (docked ? '' : S.open ? '▾ ' : '▸ ') + 'MPL Player · ' + (m.name || 'song') + (S.keys ? '  ⌨ keys on' : '') + (loops ? '  ↻ ' + loops + ' looping' : '') + (outs ? '  ✕ ' + outs + ' out' : '') + (mplLive.mute.size ? '  M ' + mplLive.mute.size : '') + (mplLive.solo.size ? '  S ' + mplLive.solo.size : '')
       + (S.dirty.size ? '  ● ' + S.dirty.size + ' unsaved' : '');
-    if (!S.open) return;
+    if (!S.open && !docked) return;
     el.keys.textContent = S.keys ? '⌨ Keys on' : '⌨ Keys';
     el.keys.style.background = S.keys ? '#c084fc' : '#221a33'; el.keys.style.color = S.keys ? '#15131c' : '#e6defa';
     el.reset.style.opacity = (loops || outs || S.pendState.size || S.pendDir.size || mplLive.mute.size || mplLive.solo.size || mplLive.rev.size || mplLive.vol.size) ? '1' : '.45';
