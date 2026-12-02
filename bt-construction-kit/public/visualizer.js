@@ -1040,6 +1040,7 @@ function seekAllAudioTo(seconds) {
   } catch (e) {}
   const els = window.audioElements;
   if (!els) return;
+  try { if (typeof looperMoveTo === 'function') looperMoveTo(seconds); } catch (e) {}   // the LOOPER follows the move (app.js)
   for (const k of Object.keys(els)) {
     const ae = els[k];
     if (ae && ae.src) {

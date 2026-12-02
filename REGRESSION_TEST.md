@@ -263,6 +263,7 @@ Test with a sacrificial folder (ZZ_TEST_DELETE_ME pattern), never a real song.
 | LC8 | Unsaved lane edits survive Stop | add a divider or toggle count-in, Stop, Play: the edit is still there and SAVE is still lit |
 | LL1 | LoopList fetch-ahead | every LoopList song is `ready` in `stemCache` soon after page load |
 | LL2 | LoopList switching time | click to sound on back-to-back LoopList buttons: median under 300 ms (2026-11-30: 150 ms) |
+| LP1 | Playhead moves while the LOOPER runs | LOOPER on a section, playing: a timeline move to 70% of the section stays there and plays on (new buffer sources, same range); a move into another section makes that section the loop within a second and the playhead plays on from the spot; an 8-step drag to before the loop lands in that section; `kbNudgePlayhead(4)` inside the loop moves 4 s on; `seekAllAudioTo` to a third section moves the loop there; a move to 1.2 s before the loop's end still wraps to its top; LOOPER armed while stopped: a move to another section changes the armed range and Play loops there; LOOPER off leaves no buffer sources |
 | KIT1 | Piece solo is a solo | S on a piece silences the six stems and the other pieces; clear-solos clears it |
 | KIT2 | Piece mute | M on a piece leaves the drum stem at its level |
 | KIT3 | Drums M / S with KIT on | M silences the stem and leaves the pieces; S keeps stem and pieces |

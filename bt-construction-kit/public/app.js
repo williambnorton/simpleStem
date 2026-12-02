@@ -9657,7 +9657,7 @@ function startSyncLoop() {
     // so the timeline UI follows the loop. The audio is sample-accurate
     // via the AudioBufferSourceNode; this rewind only affects the
     // displayed playhead + automation event dispatch.
-    if (sectionLooperActive && sectionLooperRange) {
+    if (sectionLooperActive && sectionLooperRange && looperMoveT == null) {   // not while you are moving the playhead (looperMoveTo)
       const { startT, endT } = sectionLooperRange;
       if (masterTime >= endT - 0.05) {
         for (const chan of activeTracks) {
@@ -11053,6 +11053,7 @@ function seekAudio(e) {
   const _vw = getViewWindow(activeElements[0].duration);
   const targetTime = _vw.s + (pct / 100) * _vw.span;
 
+  looperMoveTo(targetTime);
   activeElements.forEach(ae => {
     ae.currentTime = targetTime;
   });
@@ -11119,6 +11120,7 @@ function endSongNow() {
 function performSectionSkip(targetSec) {
   const active = Object.values(audioElements).filter(ae => audioHasSrc(ae));
   if (!active.length) return;
+  looperMoveTo(targetSec);
   active.forEach(ae => { try { ae.currentTime = targetSec; } catch (e) {} });
   automationLastTime = targetSec;
   automationEvents.forEach(e => { e.fired = e.t < targetSec; });
@@ -14359,7 +14361,8 @@ async function setupSeamlessLoop(startT, endT) {
     // to animate the playhead. The BufferSource feeds stripGain in
     // parallel; mediaMute=0 means the MediaElement audio adds nothing.
     if (nodes.mediaMute) nodes.mediaMute.gain.value = 0;
-    src.connect(nodes.preFader || nodes.stripGain);
+    src._to = nodes.preFader || nodes.stripGain;          // where it plays: loopRephase starts its successor there
+    src.connect(src._to);
     const offset = Math.max(0, Math.min(loopLen / sr, rawOffset));
     src.start(0, offset);
     sources[chan] = src;
@@ -14394,8 +14397,10 @@ async function setupSeamlessLoop(startT, endT) {
   if (loopSyncTimer) clearInterval(loopSyncTimer);
   loopSyncTimer = setInterval(() => {
     if (myGen !== loopGeneration || !audioCtx || sectionLen <= 0) return;
+    if (looperMoveT != null) return;                         // you are moving the playhead: do not pull it back (looperFollowSeek)
     const elapsed = (audioCtx.currentTime - loopStartedAtCtxT) * loopPlaybackRate;
     const cyclesDone = Math.floor(elapsed / sectionLen);
+    if (cyclesDone < cyclesCounted) cyclesCounted = cyclesDone;   // the loop was started again from another spot (loopRephase)
     if (cyclesDone > cyclesCounted) { noteLoopCycles(cyclesDone - cyclesCounted); cyclesCounted = cyclesDone; }
     const posT = startT + (((loopInitialOffset + elapsed) % sectionLen) + sectionLen) % sectionLen;
     for (const ae of Object.values(audioElements)) {
@@ -14408,6 +14413,57 @@ async function setupSeamlessLoop(startT, endT) {
 
   console.log(`[loop] engaged gen=${myGen}: ${Object.keys(sources).length} stems, ` +
               `region ${startT.toFixed(2)}s → ${endT.toFixed(2)}s, rate ${mediaRate.toFixed(3)}`);
+}
+
+// MOVING THE PLAYHEAD WHILE THE LOOPER RUNS (Bill 2026-12-02): "In looper mode I want to be able to move the live playing
+// playhead and it keeps popping back to the original position". The loop sounds from buffers on their own clock: the timer
+// above pinned the silent media elements back to that clock four times a second, and the sync loop sent a playhead that
+// was past the loop's end back to its top, so a move of yours was undone. Now everything that moves the playhead for you
+// (the timeline, a click on the waveform, the arrow keys, the section keys, a section skip, a voice command) says so first,
+// with looperMoveTo(). While a move is pending neither of the two pulls the playhead back, and then the loop follows:
+// inside the looped span the buffers start again from that spot; outside it the LOOPER takes the section you moved to,
+// as it would when switched on there. With the transport stopped the armed loop moves to that section too.
+let looperMoveT = null, looperMoveTimer = null;      // where you are moving the playhead to, until the loop has followed
+function looperMoveTo(T) {
+  if (!sectionLooperActive || !sectionLooperRange || !(T >= 0)) return;
+  looperMoveT = T;
+  clearTimeout(looperMoveTimer);
+  looperMoveTimer = setTimeout(looperFollowSeek, 120);       // a drag along the timeline is one move
+}
+function looperFollowSeek() {
+  const T = looperMoveT, r = sectionLooperRange;
+  looperMoveT = null;
+  if (T == null || !sectionLooperActive || !r) return;
+  if (T >= r.startT && T < r.endT) {
+    const P = currentPlayheadSec();                          // the stems have played on a little since the move
+    if (audioCtx && Object.keys(loopBufferSources || {}).length) loopRephase((P >= r.startT && P < r.endT ? P : T) - r.startT);
+    return;
+  }
+  const raw = looperRawRange(T);
+  if (!raw) return;
+  const nr = downbeatLockRange(raw);
+  nr.origStartT = raw.startT; nr.origEndT = raw.endT;
+  sectionLooperRange = nr;
+  setLooperLabel(nr);
+  if (isPlaying) setupSeamlessLoop(nr.startT, nr.endT).catch(err => console.warn('[loop] could not follow the playhead:', err));
+  renderSeamEditor();
+}
+// Start every loop buffer again from `offset` seconds into the loop, all at the same instant.
+function loopRephase(offset) {
+  const next = {};
+  for (const [chan, old] of Object.entries(loopBufferSources)) {
+    const src = audioCtx.createBufferSource();
+    src.buffer = old.buffer; src.loop = true; src.loopStart = 0; src.loopEnd = old.loopEnd;
+    try { src.playbackRate.value = old.playbackRate.value; } catch (e) {}
+    src._to = old._to; src.connect(src._to);
+    src.start(0, Math.max(0, Math.min(old.loopEnd, offset)));
+    try { old.stop(); old.disconnect(); } catch (e) {}
+    allLoopBufferSources.delete(old); allLoopBufferSources.add(src);
+    next[chan] = src;
+  }
+  loopBufferSources = next;
+  loopStartedAtCtxT = audioCtx.currentTime;
+  loopInitialOffset = offset;
 }
 
 function tearDownSeamlessLoop() {
@@ -15196,6 +15252,7 @@ function kbNudgePlayhead(deltaSec) {
     if (!els.length) return;
     const base = els[0];
     const t = Math.max(0, Math.min((base.duration || 0) - 0.1, (base.currentTime || 0) + deltaSec));
+    looperMoveTo(t);
     for (const a of els) { try { a.currentTime = t; } catch (e) {} }
   } catch (e) {}
 }
@@ -15214,6 +15271,7 @@ function kbJumpSection(dir) {
     if (dir > 0) target = sorted.find(t => t > now + 0.25);
     else         target = [...sorted].reverse().find(t => t < now - 0.25);
     if (target == null) { showToast(dir > 0 ? 'No next section' : 'No previous section'); return; }
+    looperMoveTo(target);
     for (const a of els) { try { a.currentTime = target; } catch (e) {} }
   } catch (e) {}
 }

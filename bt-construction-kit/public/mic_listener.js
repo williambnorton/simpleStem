@@ -438,6 +438,7 @@
   // Seek every audio element to a time, defensively.
   function seekTo(t) {
     if (!window.audioElements) return;
+    try { if (typeof looperMoveTo === 'function') looperMoveTo(t); } catch (e) {}       // the LOOPER follows the move (app.js)
     Object.values(window.audioElements).forEach(a => { try { a.currentTime = t; } catch (e) {} });
   }
 

@@ -218,8 +218,12 @@ The LOOPER card sits next to the transport:
 - **LOOPER** — *"Loop the current section (defined by section markers);
   click again to play through."* While engaged, the button shows the
   section's name and time range, playback wraps seamlessly at the section
-  boundary, and the playhead follows the loop. Move to a different section
-  (or drag the divider) and the loop follows.
+  boundary, and the playhead follows the loop. **You can move the playhead
+  while it loops** (the timeline, a click on the waveform, the arrow keys,
+  the section keys, a section skip, a voice command): inside the looped span
+  the loop goes on from that spot; in another section the loop moves to that
+  section. The same holds for an armed loop with the transport stopped.
+  Drag a divider of the looped section and the loop follows it.
   The loop's edges lock to the bar line when the divider is within three
   quarters of a beat of it. While the LOOPER is on (or armed), a heavy green
   frame on the timeline surrounds what is looping.
