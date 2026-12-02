@@ -14370,6 +14370,16 @@ let loopGeneration = 0;
 // stopped + disconnected. tearDown walks this set as the source of truth
 // so orphan sources from cancelled-mid-decode setups can't keep playing.
 const allLoopBufferSources = new Set();
+const LOOP_LEAD = 0.05;      // s: loop buffers are started this far ahead on the audio clock, all at one instant
+let loopRunning = null;      // { startT, endT } of the loop that is sounding
+// Stop every loop buffer at `when` on the audio clock (the instant their successors start).
+function loopStopAt(when) {
+  for (const old of allLoopBufferSources) {
+    old.onended = () => { try { old.disconnect(); } catch (e) {} };
+    try { old.stop(when); } catch (e) { try { old.disconnect(); } catch (x) {} }
+  }
+  allLoopBufferSources.clear();
+}
 
 async function setupSeamlessLoop(startT, endT) {
   if (!audioCtx) return;
@@ -14412,28 +14422,16 @@ async function setupSeamlessLoop(startT, endT) {
   // already ran (or is about to). Don't create sources we can't track.
   if (myGen !== loopGeneration) return;
 
-  // ONE shared engage offset + rate for every stem, captured at the same
-  // instant. Per-channel offsets (the old code) started each buffer a few
-  // ms apart; and ignoring the media playbackRate made the loop jump back
-  // to 1.00x whenever SEMI/FINE was engaged.
   const anyAe = Object.values(audioElements).find(a => a && audioHasSrc(a));
   const mediaRate = (anyAe && anyAe.playbackRate) || 1;
-  const rawOffset = anyAe ? (anyAe.currentTime - startT) : 0;
 
   // Seam editor: keep a sample-accurate view of the drums around both edges.
   try { captureSeamView(decoded.filter(Boolean), startT, endT); renderSeamEditor(); } catch (e) {}
 
-  // Re-arm (seam nudges, Write, divider drags): stop the previous loop's
-  // sources right as the new ones start, so the loop never doubles up.
-  for (const old of allLoopBufferSources) {
-    try { old.stop(); } catch (e) {}
-    try { old.disconnect(); } catch (e) {}
-  }
-  allLoopBufferSources.clear();
-
   // The pieces loop only as a full set of six.
   const kitLoops = decoded.filter(x => x && x.chan.startsWith('kit:')).length === 6;
   const sources = {};
+  const built = [];
   for (const item of decoded.filter(Boolean)) {
     const { chan, ae, nodes, fullBuffer, startSample, loopLen, sr } = item;
     if (chan.startsWith('kit:') && !kitLoops) continue;
@@ -14458,15 +14456,33 @@ async function setupSeamlessLoop(startT, endT) {
     src.loopStart = 0;
     src.loopEnd = loopLen / sr;
     try { src.playbackRate.value = mediaRate; } catch (e) {}
+    built.push({ chan, nodes, src, len: loopLen / sr });
+  }
+
+  // ONE START TIME FOR EVERY BUFFER (Bill 2026-12-02: "the snare is slightly delayed from the drum snare hit causing a
+  // slight echo maybe 25ms"). Each buffer used to start "now" as soon as it had been cut, and cutting the next one took
+  // a few ms, so every stem and piece started a little after the one before it: the snare piece, eighth in line, played
+  // 21 ms behind the drum stem, second in line (measured on Runnin' Down a Dream), and longer loops spread further.
+  // Now all of them are cut first and then started at one set time on the audio clock, LOOP_LEAD ahead, and the stems
+  // and pieces playing from their files go silent at that same time.
+  const t0 = audioCtx.currentTime + LOOP_LEAD;
+  // Where in the loop they start: where the song is — or, when this very loop is already sounding (the drum pieces
+  // joining it, a re-arm), where the loop is, so it plays on without a jump.
+  let rawOffset = anyAe ? (anyAe.currentTime - startT) + LOOP_LEAD * mediaRate : 0;
+  if (allLoopBufferSources.size && loopRunning && loopRunning.startT === startT && loopRunning.endT === endT && endT > startT) {
+    rawOffset = (loopInitialOffset + (t0 - loopStartedAtCtxT) * loopPlaybackRate) % (endT - startT);
+  }
+  // Re-arm (seam nudges, Write, divider drags): the previous loop's sources stop at the instant the new ones start.
+  loopStopAt(t0);
+  for (const { chan, nodes, src, len } of built) {
     // Silence the MediaElement path via mediaMute (NOT a disconnect)
     // so Chrome keeps advancing currentTime — which the sync loop reads
     // to animate the playhead. The BufferSource feeds stripGain in
     // parallel; mediaMute=0 means the MediaElement audio adds nothing.
-    if (nodes.mediaMute) nodes.mediaMute.gain.value = 0;
+    if (nodes.mediaMute) { try { nodes.mediaMute.gain.setValueAtTime(0, t0); } catch (e) { nodes.mediaMute.gain.value = 0; } }
     src._to = nodes.preFader || nodes.stripGain;          // where it plays: loopRephase starts its successor there
     src.connect(src._to);
-    const offset = Math.max(0, Math.min(loopLen / sr, rawOffset));
-    src.start(0, offset);
+    src.start(t0, Math.max(0, Math.min(len, rawOffset)));
     sources[chan] = src;
     allLoopBufferSources.add(src);
   }
@@ -14483,9 +14499,10 @@ async function setupSeamlessLoop(startT, endT) {
 
   loopBufferSources = sources;
   if (typeof kitLoopSet === 'function') kitLoopSet(kitLoops);
-  loopStartedAtCtxT = audioCtx.currentTime;
+  loopStartedAtCtxT = t0;
   loopPlaybackRate = mediaRate;
   loopInitialOffset = Math.max(0, Math.min(endT - startT, rawOffset));
+  loopRunning = { startT, endT };
 
   // PLAYHEAD FIX (Bill 2026-07-03): the muted MediaElements keep playing
   // LINEARLY, so after the first wrap the playhead used to walk out of the
@@ -14500,7 +14517,7 @@ async function setupSeamlessLoop(startT, endT) {
   loopSyncTimer = setInterval(() => {
     if (myGen !== loopGeneration || !audioCtx || sectionLen <= 0) return;
     if (looperMoveT != null) return;                         // you are moving the playhead: do not pull it back (looperFollowSeek)
-    const elapsed = (audioCtx.currentTime - loopStartedAtCtxT) * loopPlaybackRate;
+    const elapsed = Math.max(0, audioCtx.currentTime - loopStartedAtCtxT) * loopPlaybackRate;   // 0 until the buffers start (LOOP_LEAD)
     const cyclesDone = Math.floor(elapsed / sectionLen);
     if (cyclesDone < cyclesCounted) cyclesCounted = cyclesDone;   // the loop was started again from another spot (loopRephase)
     if (cyclesDone > cyclesCounted) { noteLoopCycles(cyclesDone - cyclesCounted); cyclesCounted = cyclesDone; }
@@ -14552,19 +14569,19 @@ function looperFollowSeek() {
 }
 // Start every loop buffer again from `offset` seconds into the loop, all at the same instant.
 function loopRephase(offset) {
-  const next = {};
-  for (const [chan, old] of Object.entries(loopBufferSources)) {
+  const next = {}, t0 = audioCtx.currentTime + LOOP_LEAD, olds = Object.entries(loopBufferSources);
+  loopStopAt(t0);
+  for (const [chan, old] of olds) {
     const src = audioCtx.createBufferSource();
     src.buffer = old.buffer; src.loop = true; src.loopStart = 0; src.loopEnd = old.loopEnd;
     try { src.playbackRate.value = old.playbackRate.value; } catch (e) {}
     src._to = old._to; src.connect(src._to);
-    src.start(0, Math.max(0, Math.min(old.loopEnd, offset)));
-    try { old.stop(); old.disconnect(); } catch (e) {}
-    allLoopBufferSources.delete(old); allLoopBufferSources.add(src);
+    src.start(t0, Math.max(0, Math.min(old.loopEnd, offset)));
+    allLoopBufferSources.add(src);
     next[chan] = src;
   }
   loopBufferSources = next;
-  loopStartedAtCtxT = audioCtx.currentTime;
+  loopStartedAtCtxT = t0;
   loopInitialOffset = offset;
 }
 
@@ -14601,6 +14618,7 @@ function tearDownSeamlessLoop() {
   for (const chan of Object.keys(audioElements)) {
     const nodes = stripNodes && stripNodes[chan];
     if (nodes && nodes.mediaMute) {
+      try { nodes.mediaMute.gain.cancelScheduledValues(0); } catch (e) {}       // a loop that was about to start
       try { nodes.mediaMute.gain.value = (typeof mplDrumsActive !== 'undefined' && mplDrumsActive) ? 0 : 1; } catch (e) {}   // MPL DRUMS keeps the stems silent
     }
   }
@@ -14626,6 +14644,7 @@ function tearDownSeamlessLoop() {
 
   loopSavedAEVolumes = {};
   loopBufferSources = {};
+  loopRunning = null;
   if (typeof kitLoopSet === 'function') kitLoopSet(false);   // the pieces go back to their elements
   loopStartedAtCtxT = 0;
   loopInitialOffset = 0;

@@ -490,6 +490,10 @@ show nothing new.
 - In the LOOPER the six pieces loop beside the whole drum stem, so their faders, M and S work
   in a loop as they do in the song, and a muted Drums strip leaves them playing. Where the app
   silences the drum stem for MPL as the drum track, the pieces are silent too.
+  Every loop buffer (six stems, six pieces) starts at one set time on the audio clock, so a piece
+  sits exactly on the drum stem. If the loop starts before the pieces are there (a LoopList button
+  on another song) or with KIT off, the pieces join the running loop when they arrive or when KIT
+  is switched on; the loop plays on from where it is.
 - If a piece cannot play (still loading, missing), the whole drum stem plays instead, so the drums
   never drop out. Pieces are cached for gigs with the rest of the song's stems.
 

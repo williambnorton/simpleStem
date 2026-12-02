@@ -163,6 +163,7 @@ function kitCheckSong(folder) {
       kitSong = folder; kitFailed = false; kitHadAll = false; kitBadSince = 0;
       KIT_PIECES.forEach((p, i) => { kitEls[p.id].src = URL.createObjectURL(blobs[i]); kitEls[p.id].load(); });
       kitPaint();
+      kitLoopJoin();
     });
   }).catch(e => { console.warn('[kit] pieces not loaded:', e && e.message); });
 }
@@ -209,9 +210,20 @@ function kitLoopItems() {
 }
 function kitLoopSet(on) {
   kitLooping = on;
-  if (!on && kitNodes) for (const p of KIT_PIECES) kitNodes.piece[p.id].gate.gain.value = 1;
+  if (!on && kitNodes) for (const p of KIT_PIECES) { const g = kitNodes.piece[p.id].gate.gain; try { g.cancelScheduledValues(0); } catch (e) {} g.value = 1; }
   kitLastG = -1;
   try { kitTick(); } catch (e) {}
+}
+// The LOOPER is looping the stems without the pieces, and now the pieces can play: they join the loop.
+// (Bill 2026-12-02: "the kick drum has a flashing signal shown behind the fader but when i solo it I get nothing".
+// A LoopList button starts its loop as soon as the song plays, before the six pieces have been fetched; the loop then
+// ran on the drum stem alone with the pieces silent for as long as it played, their level fills still moving, and a
+// solo on a piece silenced everything else.) Called when the pieces arrive and when KIT is switched on.
+function kitLoopJoin() {
+  if (kitLooping || !kit.on || !kitSong || kitFailed) return;
+  if (typeof sectionLooperActive === 'undefined' || !sectionLooperActive || !sectionLooperRange || !isPlaying) return;
+  if (!kitNodes) { try { kitTick(); } catch (e) {} }
+  setupSeamlessLoop(sectionLooperRange.startT, sectionLooperRange.endT).catch(e => console.warn('[kit] pieces could not join the loop:', e && e.message));
 }
 
 // SOLO on a piece (Bill 2026-11-30: "hitting solo on drum sub-stem does not solo, muting the other
@@ -411,7 +423,7 @@ function kitBuild() {
   panel.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const strip = b.closest('.kit-strip'), id = strip && strip.dataset.kit;
-    if (b.id === 'kit-on') { kit.on = !kit.on; }
+    if (b.id === 'kit-on') { kit.on = !kit.on; kitLoopJoin(); }
     else if (b.id === 'kit-spread') { KIT_PIECES.forEach(p => kitSwirlStop(p.id)); kit.routes = kitSpread(); KIT_PIECES.forEach(p => kitApplyRoutes(p.id)); }
     else if (b.id === 'kit-home') { for (const p of KIT_PIECES) { kitSwirlStop(p.id); kit.routes[p.id] = ['L', 'R', 'D']; kitApplyRoutes(p.id); } }
     else if (b.id === 'kit-mains') {
