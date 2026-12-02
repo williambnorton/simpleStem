@@ -590,6 +590,9 @@
     el.note = mk('div', 'font-size:12px;color:#b9b2cc;min-height:16px');
     el.body.append(el.bar, el.rows, el.wheel, el.editor, el.note);
     el.box.append(el.head, el.body);
+    const css = document.createElement('style');             // travels with the panel into DrumJam's window
+    css.textContent = '@keyframes mplDevFlash { from { box-shadow: inset 0 0 0 2px var(--dev); } to { box-shadow: inset 0 0 0 2px transparent; } }';
+    el.box.appendChild(css);
     for (const ev of ['keydown', 'keyup', 'keypress']) el.box.addEventListener(ev, (e) => { if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) e.stopPropagation(); });   // typing here is not a Performer shortcut
     el.box.addEventListener('click', (e) => { const b = e.target && e.target.closest ? e.target.closest('button') : null; if (b) b.blur(); });   // Space stays the Performer's play / pause
     place();
@@ -664,12 +667,22 @@
       const sounding = state === 'loop' || state === 'loopend' || state === 'on' || state === 'offwait';
       const muted = mplLive.mute.has(i), solo = mplLive.solo.has(i), stashed = S.stash.has(i);
       const sel = i === S.id && S.edit;
-      const sig = [state, sel, S.pendSrc.has(i), S.dirty.has(i), rev, pd ? pd.rev : '', muted, solo, stashed].join('|');
+      /* HOW FAR FROM THE STEM (Bill 2026-12-02): "Where there are deviations, flash the sequence border yellow, orange or red
+         to show the sequence where there are high degrees of deviation from the original stem". A row's grade (songpartscore:
+         the share of the stem's hits its MPL matches) is its closeness; 100 minus it is the deviation. While the row sounds,
+         its border flashes yellow over 15, orange over 25, red over 35. Only rows that were graded (the drum rows, and the
+         phrases, sections and song that hold them) can flash. */
+      const pct = s.grade && typeof s.grade.pct === 'number' ? s.grade.pct : null;
+      const flash = sounding && pct != null ? (pct < 65 ? '#ff4d4d' : pct < 75 ? '#ff9f1a' : pct < 85 ? '#f1c40f' : '') : '';
+      const sig = [state, sel, S.pendSrc.has(i), S.dirty.has(i), rev, pd ? pd.rev : '', muted, solo, stashed, flash].join('|');
       if (sig === r.last) return;
       r.last = sig;
       const L = LOOK[state];
       r.key.style.background = L[0]; r.key.style.borderColor = L[1]; r.key.style.color = L[2];
-      r.st.textContent = S.pendSrc.has(i) ? 'new text next' : pd ? (pd.rev ? '◀ next' : '▶ next') : L[3];
+      r.st.textContent = (S.pendSrc.has(i) ? 'new text next' : pd ? (pd.rev ? '◀ next' : '▶ next') : L[3]) + (sounding && pct != null ? ' · ' + pct + '%' : '');
+      r.line.style.setProperty('--dev', flash || 'transparent');
+      r.line.style.animation = flash ? 'mplDevFlash .6s ease-in-out infinite alternate' : 'none';
+      r.line.title = pct == null ? '' : 'This row matches ' + pct + '% of the hits in the stem (' + (s.grade.matched != null ? s.grade.matched + ' matched, ' + s.grade.missed + ' missed, ' + s.grade.extra + ' extra' : 'grade ' + (s.grade.letter || '')) + '). Its border flashes while it plays when it is under 85%: yellow, orange under 75%, red under 65%.';
       r.st.style.color = L[4];
       r.st.title = { loop: 'Looping on top of the song.', loopwait: 'Loops on top from the next bar.', loopend: 'Stops at the end of this cycle.', offwait: 'Drops out from its next cycle.',
                      onwait: 'Comes back at its next cycle.', off: 'Dropped out of the song.', stem: 'In the song now; the stem is playing, not the MPL.', on: 'The song is playing it.', idle: '' }[state]
@@ -1131,6 +1144,13 @@
       S.folder = m.folder; S.dirty.clear(); S.undo = []; S.pendSrc.clear(); S.pendState.clear(); S.pendDir.clear(); S.stash.clear(); S.id = null; S.note = ''; S.err = ''; S.warn = ''; S.wnote = ''; S.ideas.clear();
       force = true;
     }
+    /* ONLY WHILE AN MPL PLAYS (Bill 2026-12-02): "I do not want the MPL_Player to show the black ugliness. Make it disappear
+       and show up when any MPL is playing." Shown while a strip or a kit piece is switched to its MPL, a row loops on top,
+       rows are unsaved (so Save stays in reach), or DrumJam's window has it. It comes up unfolded, with its sequences. */
+    const live = docked || STRIPS.some(heard) || mplLive.ov.length > 0 || S.dirty.size > 0
+      || (typeof mplKitPieceMode === 'function' && typeof KIT_PIECES !== 'undefined' && KIT_PIECES.some(p => mplKitPieceMode(p.id) !== 'off'));
+    if (!live) { el.box.style.display = 'none'; S.wasLive = false; return; }
+    if (!S.wasLive) { S.wasLive = true; S.open = true; }
     el.box.style.display = 'flex';
     el.body.style.display = S.open || docked ? 'flex' : 'none';
     const idx = index(m), loops = mplLive.ov.filter(o => o.b1 === Infinity).length, outs = mplLive.off.size;

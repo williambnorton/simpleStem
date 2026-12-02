@@ -1526,14 +1526,46 @@ async function renderLoopBank() {
     b.dataset.base = l.base; b.dataset.startT = l.startT; b.dataset.endT = l.endT;      // paintLooperBorders finds the loop that is playing
     b.title = `${song}: ${sec}, looped ${l.cycles}×. Opens the song there, playing, with the LOOPER on.`;
     b.innerHTML = `<span class="loop-bank-song">${escapeHtml(song)}</span><span class="loop-bank-sec">${escapeHtml(sec)} · ${l.cycles}×</span>`;
-    b.addEventListener('click', () => {
-      ensurePlayerVisible();
-      loadSong(setlistPlayVariant(findMergedForBase(l.base)), { autoplay: true, resumeAt: loopSeekT(l) });
-      armLooperWhenPlaying(l.base, l);
-    });
+    b.addEventListener('click', () => loopListPlay(l));
     bank.appendChild(b);
   }
   paintLooperBorders();
+}
+// LOOPLIST FADES (Bill 2026-12-02): "Let's make the loop first play fade in over 1 second so to not be so abrupt from
+// silence. When another loop is played while the first is running, cross fade - fade the currently playing one out and
+// fade the new one in, if possible, without a seam of more than 1 second".
+// One gain at the end of the mixer (loopFadeNode) does both. A LoopList click while something sounds fades it out in
+// 0.35 s, then the new loop's song loads and, once its stems are running, fades in over 1 s. From silence it only fades
+// in. The two loops do not sound together: one set of stem players holds one song at a time, so the "seam" is the short
+// fade-out, the song change (0.15 to 0.5 s) and the fade-in. Whatever happens, the gain is back at 1 four seconds after
+// the click, so a song that fails to start cannot leave the Performer silent.
+let loopFadeNode = null, loopListToken = 0;
+const LOOP_FADE_OUT = 0.35, LOOP_FADE_IN = 1.0;
+function loopFadeTo(level, sec) {
+  if (!loopFadeNode || !audioCtx) return;
+  const g = loopFadeNode.gain, now = audioCtx.currentTime;
+  try { g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(level, now + Math.max(0.005, sec)); } catch (e) { g.value = level; }
+}
+function loopListPlay(l) {
+  const token = ++loopListToken;
+  try { initAudioCtx(); } catch (e) {}
+  const go = () => {
+    if (token !== loopListToken) return;                    // another LoopList button was clicked meanwhile
+    loopFadeTo(0, 0);                                        // the new loop starts from silence
+    ensurePlayerVisible();
+    loadSong(setlistPlayVariant(findMergedForBase(l.base)), { autoplay: true, resumeAt: loopSeekT(l) });
+    armLooperWhenPlaying(l.base, l);
+    const t0 = Date.now();
+    const timer = setInterval(() => {
+      if (token !== loopListToken) { clearInterval(timer); return; }
+      const running = isPlaying && currentSong && currentSong.folderName === l.base
+        && Object.values(audioElements).some(ae => ae && audioHasSrc(ae) && !ae.paused && ae.readyState >= 3 && ae.currentTime > 0);
+      const other = currentSong && currentSong.folderName !== l.base && Date.now() - t0 > 400;      // you went to another song instead
+      if (running || other || Date.now() - t0 > 4000) { clearInterval(timer); loopFadeTo(1, running ? LOOP_FADE_IN : 0.3); }
+    }, 30);
+  };
+  if (isPlaying && loopFadeNode) { loopFadeTo(0, LOOP_FADE_OUT); setTimeout(go, LOOP_FADE_OUT * 1000 + 20); }
+  else go();
 }
 // Where a LoopList button starts playing: just inside its section.
 function loopSeekT(loop) { return Math.max(loop.markT, loop.startT) + 0.02; }
@@ -6023,7 +6055,9 @@ function initAudioCtx() {
 
   // Graph: [stem sources] → splitter → masterMerger → analyser → masterGain → destination
   //  (or, with pitch shift active: masterGain → pitchShifter → destination)
-  masterMerger.connect(analyserNode);
+  loopFadeNode = audioCtx.createGain();                 // the LoopList's fade out and fade in (loopListPlay); 1 at all other times
+  masterMerger.connect(loopFadeNode);
+  loopFadeNode.connect(analyserNode);
   analyserNode.connect(masterGainNode);
   masterGainNode.connect(audioCtx.destination);
   // Wire the pitch shifter once the master path exists. setupPitchShifter

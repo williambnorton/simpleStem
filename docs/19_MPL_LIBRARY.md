@@ -501,7 +501,7 @@ Under OUTPUT ROUTING and INSTRUMENT ROUTING in the Stem Mixer Console there is a
 
 ## MPL Player panel in the Performer (2026-11-23)
 
-`bt-construction-kit/public/mpl-player.js`. A panel at the foot of the Stem Mixer Console, as wide as the console, under the strips and the drum kit, shown while the loaded song has an MPL file; click its title to fold or unfold it. (Until 2026-12-02 it floated over the bottom left of the page.) It is the MIDI console's bank in miniature for the song that is playing: one line per row of the song's MPL (the song, its sections, their phrases, the parts), each with a button that carries the row's key (0-9, A-Z for the first 36 rows).
+`bt-construction-kit/public/mpl-player.js`. A panel at the foot of the Stem Mixer Console, as wide as the console, under the strips and the drum kit, shown only while an MPL is playing: a strip or a drum kit piece is switched to its MPL, or a row loops on top (also while rows are unsaved, and in DrumJam's window). It comes up unfolded; click its title to fold or unfold it. While a row sounds, its line shows how closely it matches the stem ("playing · 73%", the row's grade from `songpartscore.py`) and its border flashes when the match is under 85%: yellow, orange under 75%, red under 65%. Only graded rows can flash: the drum rows and the phrases, sections and song that hold them. (Until 2026-12-02 it floated over the bottom left of the page.) It is the MIDI console's bank in miniature for the song that is playing: one line per row of the song's MPL (the song, its sections, their phrases, the parts), each with a button that carries the row's key (0-9, A-Z for the first 36 rows).
 
 **Starting and stopping pieces.** Press a row's button, or its key while **⌨ Keys** is lit:
 

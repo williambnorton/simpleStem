@@ -232,6 +232,12 @@ The LOOPER card sits next to the transport:
   is on, when that loop is in the list. With the LOOPER off all of them are
   gone. The LoopList shows the 20
   most-looped loops and scrolls when they do not fit.
+  **LoopList fades**: a LoopList button from silence fades its loop in
+  over 1 second. Clicked while something is sounding, the sound fades out in
+  a third of a second, the new loop's song loads, and the new loop fades in
+  over 1 second (about half a second of silence between them on the
+  Performer). The two loops do not sound together: the six stem players hold
+  one song at a time.
 - **+ / −** beside LOOPER — loop this section and the next ones with it.
   The number between them is how many sections follow the first (**+0** =
   this section alone). A running loop takes the new span at once, from the
