@@ -16,7 +16,12 @@
    Play forward loops a section four times and then the next arc takes over on the loop's edge: the song's other sections, then
    the next song inwards, to the middle of the spiral. Play backwards walks the other way, to the outside. Reverse is a switch
    for the sound: the loop's samples in the opposite order, at once from where the loop is, for every section until it is
-   switched off. */
+   switched off.
+     THE TRANSPORT (Bill 2026-12-02): "stop and loop are either side of the same switch. on either side are the play forward
+   and play backwards to auto forward 4 cycles through the drum wheel. The # of cycles is by default 4 - make this adjustable".
+   One row of four joined buttons, one of them lit: ◀◀ Play backwards | ■ Stop | ▶ Loop | ▶▶ Play forward. Loop stays on the
+   section; the two outer ones walk the spiral. Beside it − N× + sets how many times a section plays before the walk moves on
+   (1 to 32, 4 until changed; a change counts for the section that is playing too). */
 (function () {
   const host = document.getElementById('drumjam-tab'), tab = document.querySelector('.tab-btn[data-tab="drumjam"]');
   if (!host || !tab) return;
@@ -27,17 +32,25 @@
   const btn = (txt, tip, fn, css) => { const b = mk('button', BTN + (css || ''), txt); b.type = 'button'; b.title = tip; b.addEventListener('click', () => { b.blur(); fn(); }); return b; };
   const box = mk('div', 'display:flex;flex-direction:column;gap:10px;padding:12px 14px;background:#15131c;color:#e6e6e6;border:1px solid #4b3b6b;border-radius:10px;font:13px/1.35 system-ui,sans-serif');
   box.id = 'drum-spiral'; host.insertBefore(box, document.getElementById('drum-library'));
-  const S = { all: null, songs: [], favs: [], mpb: false, text: '', sel: null, on: null, busy: false, note: '', gen: 0, drawn: '', auto: 0, rev: false, timer: 0, turn: 0, tail: null };    // sel: { f, k }; on: { f, k, buf, src, T0 }; auto: 1 forward, -1 backwards
-  const PASSES = 4, AHEAD = 0.25;                            // times a section plays before the next; s before the loop's edge that the next one is set up
+  const S = { all: null, songs: [], favs: [], mpb: false, text: '', sel: null, on: null, busy: false, note: '', gen: 0, drawn: '', auto: 0, rev: false, passes: 4, timer: 0, turn: 0, tail: null };    // sel: { f, k }; on: { f, k, buf, src, T0 }; auto: 1 forward, -1 backwards
+  const AHEAD = 0.25;                                        // s before the loop's edge that the next section is set up
   const head = mk('div', 'display:flex;flex-wrap:wrap;align-items:center;gap:8px'), body = mk('div', 'display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start');
   const mpbBtn = btn('MPB songs only', 'Only the songs on the band\'s songlist: fewer and bigger arcs.', () => { S.mpb = !S.mpb; paint(); });
   const find = mk('input', 'flex:0 1 220px;padding:5px 8px;border-radius:6px;border:1px solid #4b3b6b;background:#0f0d15;color:#e6defa;font:13px system-ui,sans-serif'); find.type = 'search'; find.placeholder = 'Find a song or artist';
   find.addEventListener('input', () => { S.text = find.value.trim().toLowerCase(); paint(); });
   const note = mk('div', 'font-size:12px;color:#b9b2cc;flex:1 1 300px');
-  const fwdBtn = btn('▶▶ Play forward', 'Play every section ' + PASSES + ' times and move on: the song\'s other sections, then the next songs inwards along the spiral. Starts at the chosen section, or at the outside. Press again to stop.', () => auto(1));
-  const backBtn = btn('◀◀ Play backwards', 'The same walk the other way: the section before, then the songs before it, outwards along the spiral. Starts at the chosen section, or in the middle. Press again to stop.', () => auto(-1));
+  const SEG = ';border-radius:0;margin-left:-1px';
+  const backBtn = btn('◀◀ Play backwards', 'Walk the spiral outwards: the section plays its number of times, then the section before, then the songs before it. Starts at the chosen section, or in the middle.', () => auto(-1), ';border-radius:6px 0 0 6px');
+  const stopBtn = btn('■ Stop', 'Stop the drums.', () => { S.auto = 0; stop(); paint(); }, SEG);
+  const loopBtn = btn('▶ Loop', 'Loop the chosen section and stay on it. With nothing chosen: the outermost one.', () => hold(), SEG);
+  const fwdBtn = btn('▶▶ Play forward', 'Walk the spiral inwards: the section plays its number of times, then the song\'s other sections, then the next songs. Starts at the chosen section, or at the outside.', () => auto(1), SEG + ';border-radius:0 6px 6px 0');
+  const transport = mk('div', 'display:inline-flex'); transport.append(backBtn, stopBtn, loopBtn, fwdBtn);
+  const passLbl = mk('span', 'min-width:30px;text-align:center;font:700 13px system-ui,sans-serif;color:#e6defa');
+  const passSet = (n) => { S.passes = Math.max(1, Math.min(32, n)); arm(); paint(); };
+  const passBox = mk('div', 'display:inline-flex;align-items:center;gap:4px'); passBox.title = 'How many times a section plays before Play forward or Play backwards moves on. 4 until you change it.';
+  passBox.append(btn('−', 'One time fewer.', () => passSet(S.passes - 1), ';padding:5px 9px'), passLbl, btn('+', 'One time more.', () => passSet(S.passes + 1), ';padding:5px 9px'));
   const revBtn = btn('⟲ Reverse', 'Play the drum loop backwards, like a record turning the other way. A switch: it stays on for every section until you press it again.', () => flip());
-  head.append(mk('div', 'font:700 15px system-ui,sans-serif;letter-spacing:.06em;color:#e6defa;margin-right:8px', 'DRUM SPIRAL'), fwdBtn, backBtn, revBtn, mpbBtn, find, note);
+  head.append(mk('div', 'font:700 15px system-ui,sans-serif;letter-spacing:.06em;color:#e6defa;margin-right:8px', 'DRUM SPIRAL'), transport, passBox, revBtn, mpbBtn, find, note);
   const svg = document.createElementNS(NS, 'svg'); svg.style.cssText = 'flex:1 1 560px;max-width:920px;min-width:320px;height:auto;aspect-ratio:1;touch-action:manipulation';
   const side = mk('div', 'flex:1 1 320px;min-width:280px;display:flex;flex-direction:column;gap:12px'), det = mk('div', 'display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid #2c2540;border-radius:8px;background:#1a1626;min-height:150px'), favBox = mk('div', 'display:flex;flex-direction:column;gap:6px');
   side.append(det, favBox); body.append(svg, side); box.append(head, body);
@@ -98,7 +111,7 @@
     S.busy = false; paint();
   }
 
-  /* ── Play forward / Play backwards: after PASSES times round, the next arc takes over on the loop's edge ── */
+  /* ── Play forward / Play backwards: after S.passes times round, the next arc takes over on the loop's edge ── */
   function step(f, k, dir) {                                 // the next arc that way, among the songs the search box shows
     let i = arcs.findIndex(a => a.f === f && a.k === k);
     if (i < 0) return null;
@@ -110,7 +123,7 @@
     const turn = ++S.turn, o = S.on; if (!o || !S.auto) return;
     const nx = step(o.f, o.k, S.auto);
     if (nx) loops(songOf(nx.f)).catch(() => {});             // its loops are cut while this one plays
-    S.timer = setTimeout(() => hand(o, nx, turn), Math.max(0, (o.T0 + PASSES * o.buf.duration - AHEAD - audioCtx.currentTime) * 1000));
+    S.timer = setTimeout(() => hand(o, nx, turn), Math.max(0, (o.T0 + S.passes * o.buf.duration - AHEAD - audioCtx.currentTime) * 1000));
   }
   async function hand(o, nx, turn) {
     let bufs = null;
@@ -120,7 +133,7 @@
       if (turn !== S.turn) return;                           // stopped, turned round or sent the other way meanwhile
     }
     const D = o.buf.duration, t = audioCtx.currentTime + 0.03;
-    const when = Math.max(o.T0 + PASSES * D, o.T0 + Math.ceil((t - o.T0) / D) * D);       // the end of the last pass; of the pass that is playing when the next loop came late
+    const when = Math.max(o.T0 + S.passes * D, o.T0 + Math.ceil((t - o.T0) / D) * D);       // the end of the last pass; of the pass that is playing when the next loop came late
     try { o.src.stop(when); } catch (e) {}
     if (!nx) {                                               // the end of the spiral
       S.timer = setTimeout(() => { if (S.on !== o) return; stop(); S.auto = 0; paint(); }, (when - audioCtx.currentTime) * 1000 + 30);
@@ -132,7 +145,7 @@
     arm(); paint();
   }
   function auto(dir) {
-    if (S.auto === dir) { S.auto = 0; stop(); paint(); return; }
+    if (S.auto === dir && (S.on || S.busy)) return;         // already walking that way
     S.auto = dir; S.note = '';
     const o = S.on;
     if (o) {                                                 // a section is looping: the pass it is in counts as its first
@@ -143,6 +156,13 @@
     const shown = arcs.filter(a => match(songOf(a.f)));
     const a = (S.sel && arcs.find(x => x.f === S.sel.f && x.k === S.sel.k)) || (dir > 0 ? shown[0] : shown[shown.length - 1]);
     if (a) play(a.f, a.k); else { S.auto = 0; paint(); }
+  }
+  function hold() {                                          // ▶ Loop: stay on a section
+    S.auto = 0; S.note = '';
+    if (S.on) { arm(); paint(); return; }                   // it is looping: the walk ends here
+    const shown = arcs.filter(x => match(songOf(x.f)));
+    const a = (S.sel && arcs.find(x => x.f === S.sel.f && x.k === S.sel.k)) || shown[0];
+    if (a) play(a.f, a.k); else paint();
   }
   // Reverse: the loop turns round where it is, as a record would. A pass that was p seconds in plays those p seconds back.
   function flip() {
@@ -201,7 +221,9 @@
     return g;
   }
   function paint() {
-    lit(mpbBtn, S.mpb); lit(fwdBtn, S.auto === 1, '#2ecc71'); lit(backBtn, S.auto === -1, '#2ecc71'); lit(revBtn, S.rev);
+    const sounding = !!(S.on || S.busy);
+    lit(mpbBtn, S.mpb); lit(fwdBtn, sounding && S.auto === 1, '#2ecc71'); lit(backBtn, sounding && S.auto === -1, '#2ecc71'); lit(loopBtn, sounding && !S.auto, '#2ecc71'); lit(stopBtn, !sounding, '#ff8a80'); lit(revBtn, S.rev);
+    loopBtn.textContent = S.busy && !S.auto ? 'Loading…' : '▶ Loop'; passLbl.textContent = S.passes + '×';
     if (!S.all) { note.textContent = S.note || 'Open the DrumJam tab to load the spiral.'; return; }
     S.songs = S.all.filter(s => !S.mpb || s.mpb);
     draw();
@@ -213,22 +235,21 @@
       a.el.setAttribute('opacity', hit.has(a.f) ? 1 : 0.15);
     }
     if (S.sel) arcs.filter(a => a.f === S.sel.f).forEach(a => svg.appendChild(a.el));            // the chosen song's border on top
-    note.textContent = S.note || (S.auto ? 'Playing ' + (S.auto > 0 ? 'forward' : 'backwards') + ': each section ' + PASSES + ' times, then the ' + (S.auto > 0 ? 'next' : 'one before') + ' along the spiral, song after song.' + (S.rev ? ' Reverse is on.' : '') : '') || (S.songs.length + ' songs, ' + arcs.length + ' drum sections, slowest at the outside. Click an arc: its four bars of the song\'s drum stem loop. Click it again to stop.');
+    note.textContent = S.note || (S.auto ? 'Playing ' + (S.auto > 0 ? 'forward' : 'backwards') + ': each section ' + (S.passes === 1 ? 'once' : S.passes + ' times') + ', then the ' + (S.auto > 0 ? 'next' : 'one before') + ' along the spiral, song after song.' + (S.rev ? ' Reverse is on.' : '') : '') || (S.songs.length + ' songs, ' + arcs.length + ' drum sections, slowest at the outside. Click an arc: its four bars of the song\'s drum stem loop. Click it again to stop.');
     // details
     det.textContent = '';
     const s = S.sel && songOf(S.sel.f), x = s && s.sec[S.sel.k];
     if (!x) det.appendChild(mk('div', 'color:#b9b2cc', 'Nothing chosen yet. Each arc is one section of one song\'s drums.'));
     else {
-      const on = S.on && S.on.f === s.f && S.on.k === S.sel.k, star = isFav(s.f, x.kind);
+      const star = isFav(s.f, x.kind);
       det.append(mk('div', 'font:700 16px system-ui,sans-serif;color:#fff', s.title), mk('div', 'color:#b9b2cc;margin-top:-6px', s.artist || ''));
       const secs = mk('div', 'display:flex;flex-wrap:wrap;gap:6px');
       s.sec.forEach((y, k) => { const b = btn(y.kind, 'Loop the ' + y.kind + ' drums of this song.', () => play(s.f, k)); lit(b, k === S.sel.k, 'hsl(' + hue(s.bpm) + ',95%,66%)'); secs.appendChild(b); });
       det.append(secs, mk('div', '', x.kind + ' · ' + s.bpm + ' bpm · ' + x.n + ' bars from ' + clock(x.t) + ' (' + (x.t1 - x.t).toFixed(1) + ' s) · ' + x.even + ' of the ' + x.n + ' bars are the typical bar · ' + x.kind + ' is ' + x.bars + ' of the song\'s ' + s.of + ' bars'), grid(x));
       const acts = mk('div', 'display:flex;flex-wrap:wrap;gap:6px;align-items:center');
-      const go = btn(S.busy ? 'Loading…' : on ? '■ Stop' : '▶ Loop', 'Loop these bars of the drum stem, or stop.', () => play(s.f, S.sel.k)); lit(go, on, '#2ecc71');
       const arrow = btn(star ? '★ In favorites' : '→ ★ Favorite', star ? 'Take this section out of the favorites.' : 'Move this drum section into the favorites.', () => fav(s.f, x.kind, !star)); lit(arrow, star, '#ffd76a');
       const jam = btn('→ DrumJam', 'Put this kick and snare into DrumJam\'s chosen sequence at ' + s.bpm + ' bpm and play it on DrumJam\'s sound. Its MPL shows in DrumJam.', () => { stop(); window.drumJam.usePattern({ name: s.title + ' ' + x.kind, K: x.K, S: x.S }, s.bpm); paint(); });
-      acts.append(go, arrow, jam); det.appendChild(acts);
+      acts.append(arrow, jam); det.appendChild(acts);
     }
     // favorites
     favBox.textContent = '';
@@ -255,5 +276,5 @@
   }
   tab.addEventListener('click', load);
   paint();
-  window.drumSpiral = { state: () => ({ songs: S.songs.length, arcs: arcs.length, sel: S.sel, on: S.on && { f: S.on.f, k: S.on.k, T0: S.on.T0, D: S.on.buf.duration }, favs: S.favs, busy: S.busy, note: S.note, auto: S.auto, rev: S.rev }), play, stop, auto, flip };
+  window.drumSpiral = { state: () => ({ songs: S.songs.length, arcs: arcs.length, sel: S.sel, on: S.on && { f: S.on.f, k: S.on.k, T0: S.on.T0, D: S.on.buf.duration }, favs: S.favs, busy: S.busy, note: S.note, auto: S.auto, rev: S.rev, passes: S.passes }), play, stop, auto, flip };
 })();
