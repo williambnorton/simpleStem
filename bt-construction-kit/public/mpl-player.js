@@ -592,7 +592,7 @@
     el.box.append(el.head, el.body);
     for (const ev of ['keydown', 'keyup', 'keypress']) el.box.addEventListener(ev, (e) => { if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) e.stopPropagation(); });   // typing here is not a Performer shortcut
     el.box.addEventListener('click', (e) => { const b = e.target && e.target.closest ? e.target.closest('button') : null; if (b) b.blur(); });   // Space stays the Performer's play / pause
-    document.body.appendChild(el.box);
+    place();
   }
   /* one line per row of the song: key, name, the console's row buttons, what it is doing */
   const rbCss = 'flex:0 0 22px;height:20px;padding:0;border-radius:4px;border:1px solid #3a3350;background:#1d1930;color:#cfc6e6;cursor:pointer;font:11px system-ui,sans-serif;line-height:18px';
@@ -725,12 +725,22 @@
   /* THE WINDOW (Bill 2026-12-01): "I want the MPL Player and the drum designer to be in separate larger pane".
      drum-jam.js opens a window and asks for this panel: docked, it fills its side of that window and is
      always unfolded; undocked, it is the folding panel at the bottom of the page again. Returns the panel. */
+  /* WHERE THE PANEL LIVES (Bill 2026-12-02: "move MPL_Player into the stem mixer console"): at the foot of the Stem Mixer
+     Console, as wide as the console, under the strips and the drum kit. It used to float over the bottom left of the page.
+     It still folds to its title line with a click on it, and DrumJam's window still borrows it (dock). Without a mixer
+     console on the page it floats as before. */
+  function place() {
+    const b = el.box.style, home = document.getElementById('mixer-container');
+    b.flex = ''; b.minWidth = ''; b.height = ''; el.head.style.cursor = 'pointer';
+    if (home) { b.position = 'static'; b.width = '100%'; b.maxHeight = 'none'; b.boxSizing = 'border-box'; b.marginTop = '12px'; b.boxShadow = 'none'; el.rows.style.maxHeight = '260px'; home.appendChild(el.box); }
+    else { b.position = 'fixed'; b.width = 'min(790px,calc(100vw - 24px))'; b.maxHeight = '78vh'; b.boxSizing = ''; b.marginTop = ''; el.rows.style.maxHeight = '206px'; document.body.appendChild(el.box); }
+  }
   function dock(on) {
     if (!el) build();
     docked = !!on;
     const b = el.box.style;
-    if (docked) { b.position = 'static'; b.flex = '1 1 0'; b.minWidth = '0'; b.width = 'auto'; b.height = '100%'; b.maxHeight = 'none'; b.boxSizing = 'border-box'; el.rows.style.maxHeight = '38vh'; el.head.style.cursor = 'default'; }
-    else { b.position = 'fixed'; b.flex = ''; b.minWidth = ''; b.width = 'min(790px,calc(100vw - 24px))'; b.height = ''; b.maxHeight = '78vh'; b.boxSizing = ''; el.rows.style.maxHeight = '206px'; el.head.style.cursor = 'pointer'; document.body.appendChild(el.box); }
+    if (docked) { b.position = 'static'; b.flex = '1 1 0'; b.minWidth = '0'; b.width = 'auto'; b.height = '100%'; b.maxHeight = 'none'; b.boxSizing = 'border-box'; b.marginTop = '0'; el.rows.style.maxHeight = '38vh'; el.head.style.cursor = 'default'; }
+    else place();
     S.feelDrawn = '';
     paint(true);
     if (S.id != null) drawGrid();

@@ -270,6 +270,7 @@ Test with a sacrificial folder (ZZ_TEST_DELETE_ME pattern), never a real song.
 | KIT3 | Drums M / S with KIT on | M silences the stem and leaves the pieces; S keeps stem and pieces |
 | KIT4 | Swirl with KIT | pieces move round the ring with the stems; routes back afterwards; the saved routing matrix does not change while it turns |
 | MPL1 | Underline | with a strip playing its MPL, the editor underlines the sounding note and stays editable |
+| MPL5 | MPL Player in the mixer console | with a song that has an MPL, `#mpl-player-panel` is the last child of `#mixer-container`, position static, inside the console and nearly as wide; a click on its title unfolds and folds it; nothing with that id hangs on `document.body`; `mplDesk.dock(true)` then `dock(false)` puts it back in the console |
 | MPL2 | Feel wheels | four wheels; a pick changes the row at once; Undo puts it back |
 | MPL3 | AI and lightbulb | the request carries the row's length; no answer leaves the row alone and says so |
 | CP1 | Clip pad | 16 clips, 5 levels; a clip plays and stops |
