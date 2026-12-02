@@ -12787,6 +12787,18 @@ function setupEventListeners() {
     });
     updateClearAllSolosBtn();
   }
+  // Every level at once (Bill 2026-12-02): "add a 50% button that puts all levels at 50%, a 75% button". Each of the six
+  // faders moves as it does for the 50 / 75 beside it: heard, kept, and one event on the timeline.
+  document.querySelectorAll('.all-levels-btn').forEach(b => b.addEventListener('click', () => {
+    CHANNELS.forEach(chan => {
+      const fader = document.getElementById(`fader-${chan}`);
+      if (!fader) return;
+      fader.value = +b.dataset.pct / 100;
+      fader.dispatchEvent(new Event('input', { bubbles: true }));
+      fader.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    b.blur();
+  }));
   // Master MUTE clear (Bill 2026-12-01): "an unsolo button and unmute button to turn off all the mutes and solo
   // buttons ... in the stem mixer header area so it is clear it applies to the stem mixer console".
   const clearMutesBtn = document.getElementById('btn-clear-all-mutes');
@@ -13646,8 +13658,9 @@ function looperDashStart() {
 // tick, which runs while the LOOPER is on and once more when it has gone off, whichever way it went off.
 function paintLooperBorders() {
   const r = sectionLooperRange, on = !!(sectionLooperActive && r), base = currentSong && currentSong.folderName;
-  const card = document.querySelector('.looper-card');
+  const card = document.querySelector('.looper-card'), seam = document.getElementById('loop-seam-panel');
   if (card) card.classList.toggle('looper-on', on);
+  if (seam) seam.classList.toggle('looper-on', on);        // "The Looper Seam should be highlighted in looper"
   const near = (b, s, e) => Math.abs(+b.dataset.startT - s) < 0.6 && Math.abs(+b.dataset.endT - e) < 0.6;
   document.querySelectorAll('.loop-bank-btn').forEach(b => {
     b.classList.toggle('loop-playing', on && b.dataset.base === base && (near(b, r.startT, r.endT) || near(b, r.origStartT, r.origEndT)));

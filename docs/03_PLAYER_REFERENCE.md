@@ -228,8 +228,9 @@ The LOOPER card sits next to the transport:
   quarters of a beat of it. While the LOOPER is on (or armed), a heavy green
   frame on the timeline surrounds what is looping, and the same green frame
   (5 px, with its glow) is round the LOOPER button, round the LOOPER pane,
-  and round the LoopList button of the loop that is on, when that loop is in
-  the list. With the LOOPER off all four are gone. The LoopList shows the 20
+  round the LOOP SEAM panel, and round the LoopList button of the loop that
+  is on, when that loop is in the list. With the LOOPER off all of them are
+  gone. The LoopList shows the 20
   most-looped loops and scrolls when they do not fit.
 - **+ / −** beside LOOPER — loop this section and the next ones with it.
   The number between them is how many sections follow the first (**+0** =
@@ -290,6 +291,10 @@ controls.
   every mute at once."* Both cover the six strips and the drum kit pieces.
   UNMUTE works as a click on each lit **M**, so the unmutes go on the
   timeline as they would by hand.
+- **50%** and **75%** — put all six faders at that level at once, as a
+  click on each strip's 50 or 75 would: heard, kept, and one event per
+  strip on the timeline. The drum kit pieces and the MPL faders are left
+  alone.
 - **XR18 state badge** — live connection state from Web Audio's channel
   count: green **XR18 ACTIVE · 18 ch out** when the board is the default
   output; amber when the XR18 is connected but not the default output;

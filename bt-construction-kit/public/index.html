@@ -677,6 +677,9 @@
                    muted; a click clears every solo, or every mute, of the six strips and the kit pieces. -->
               <button id="btn-clear-all-solos" class="btn-mixer-master clear-solos-btn idle" type="button" title="Click to drop every solo at once">UNSOLO</button>
               <button id="btn-clear-all-mutes" class="btn-mixer-master clear-solos-btn clear-mutes-btn idle" type="button" title="Click to drop every mute at once">UNMUTE</button>
+              <!-- Every level at once (Bill 2026-12-02: "add a 50% button that puts all levels at 50%, a 75% button"). -->
+              <button class="btn-mixer-master all-levels-btn" data-pct="50" type="button" title="Put all six faders at 50%, as a click on each strip's 50 would">50%</button>
+              <button class="btn-mixer-master all-levels-btn" data-pct="75" type="button" title="Put all six faders at 75%, as a click on each strip's 75 would">75%</button>
               <!-- XR18 connection state indicator + recovery buttons.
                    Updates live based on Web Audio's outputChannelCount:
                    18 ch = green / connected; <=2 = yellow / disconnected.

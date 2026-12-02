@@ -7432,7 +7432,7 @@ body.gig-mode .variant-chip:not(.chip-cached):not(.chip-drumloop) { display: non
   box-shadow: 0 0 14px rgba(46, 204, 113, 0.75), inset 0 0 12px rgba(46, 204, 113, 0.4);
 }
 /* LOOPER on: the same frame round the LOOPER pane and round the LoopList button of the loop that is on (paintLooperBorders) */
-.looper-card.looper-on, .loop-bank-btn.loop-playing {
+.looper-card.looper-on, .loop-seam-panel.looper-on, .loop-bank-btn.loop-playing {
   outline: 5px solid #2ecc71; outline-offset: -5px;
   box-shadow: 0 0 14px rgba(46, 204, 113, 0.75), inset 0 0 12px rgba(46, 204, 113, 0.4);
 }
@@ -8277,6 +8277,15 @@ body.gig-mode .variant-chip:not(.chip-cached):not(.chip-drumloop) { display: non
   transform: translateY(1px);
 }
 .clear-solos-btn.idle { opacity: 0.35; box-shadow: none; }       /* nothing to clear */
+/* 50% and 75%: every fader at once */
+.all-levels-btn {
+  font-family: 'Space Grotesk', sans-serif; font-size: 11px; font-weight: 800; letter-spacing: 0.8px;
+  padding: 5px 12px; margin-right: 8px; border-radius: 6px; cursor: pointer;
+  background: rgba(52, 152, 219, 0.18); color: #1f6fa8; border: 1.5px solid rgba(52, 152, 219, 0.55);
+  transition: var(--transition-smooth);
+}
+.all-levels-btn:hover { background: rgba(52, 152, 219, 0.3); }
+.all-levels-btn:active { transform: translateY(1px); }
 .clear-mutes-btn { background: rgba(231, 76, 60, 0.2); color: #ff8a7a; border-color: rgba(231, 76, 60, 0.55); box-shadow: 0 0 10px rgba(231, 76, 60, 0.3); }
 .clear-mutes-btn:hover { background: rgba(231, 76, 60, 0.3); box-shadow: 0 0 14px rgba(231, 76, 60, 0.45); }
 /* a strip's name while it is being renamed (song-mix.js) */
