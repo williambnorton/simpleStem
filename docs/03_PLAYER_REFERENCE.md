@@ -226,7 +226,11 @@ The LOOPER card sits next to the transport:
   Drag a divider of the looped section and the loop follows it.
   The loop's edges lock to the bar line when the divider is within three
   quarters of a beat of it. While the LOOPER is on (or armed), a heavy green
-  frame on the timeline surrounds what is looping.
+  frame on the timeline surrounds what is looping, and the same green frame
+  (5 px, with its glow) is round the LOOPER button, round the LOOPER pane,
+  and round the LoopList button of the loop that is on, when that loop is in
+  the list. With the LOOPER off all four are gone. The LoopList shows the 20
+  most-looped loops and scrolls when they do not fit.
 - **+ / −** beside LOOPER — loop this section and the next ones with it.
   The number between them is how many sections follow the first (**+0** =
   this section alone). A running loop takes the new span at once, from the

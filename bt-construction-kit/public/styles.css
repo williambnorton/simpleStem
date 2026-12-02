@@ -1778,6 +1778,7 @@ select {
   display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
   padding: 2px 0 6px;
   background: #ffffff;
+  max-height: 45vh; overflow-y: auto;      /* up to 20 loops: it scrolls rather than cover the setlist */
 }
 .loop-bank-empty { grid-column: 1 / -1; font-size: 11px; color: var(--text-dim); padding: 2px 4px; }
 .loop-bank-btn {
@@ -7424,10 +7425,18 @@ body.gig-mode .variant-chip:not(.chip-cached):not(.chip-drumloop) { display: non
 .looper-btn:hover { background: rgba(46, 204, 113, 0.16); border-color: rgba(46, 204, 113, 0.55); }
 .looper-btn.active {
   background: rgba(46, 204, 113, 0.28);
-  border-color: rgba(46, 204, 113, 0.9);
+  border-color: #2ecc71;
   color: #fff;
-  box-shadow: 0 0 14px rgba(46, 204, 113, 0.55);
+  /* pressed: the frame of the looped area on the timeline (.looper-frame), same green, same 5 px, same glow */
+  outline: 3px solid #2ecc71; outline-offset: 0;
+  box-shadow: 0 0 14px rgba(46, 204, 113, 0.75), inset 0 0 12px rgba(46, 204, 113, 0.4);
 }
+/* LOOPER on: the same frame round the LOOPER pane and round the LoopList button of the loop that is on (paintLooperBorders) */
+.looper-card.looper-on, .loop-bank-btn.loop-playing {
+  outline: 5px solid #2ecc71; outline-offset: -5px;
+  box-shadow: 0 0 14px rgba(46, 204, 113, 0.75), inset 0 0 12px rgba(46, 204, 113, 0.4);
+}
+.loop-bank-btn.loop-playing { padding: 7px 9px; }
 .looper-btn-label {
   font-size: 18px; font-weight: 800;
   letter-spacing: 0.08em;

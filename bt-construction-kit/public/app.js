@@ -1513,7 +1513,7 @@ async function renderLoopBank() {
     const r = await fetch('/api/looplist');
     if (r.ok) loops = (await r.json()).loops || [];
   } catch (e) {}
-  loops = loops.filter(l => findMergedForBase(l.base)).slice(0, 10);
+  loops = loops.filter(l => findMergedForBase(l.base)).slice(0, 20);      // Bill 2026-12-02: "I want 20 loops"
   prefetchSetlistStems(loops.map(l => l.base));      // a LoopList button then starts from memory
   bank.innerHTML = '<div class="switcher-separator"><span>LoopList</span></div>' +
     (loops.length ? '' : '<div class="loop-bank-empty">No loops counted yet. Switch the LOOPER on while a song plays.</div>');
@@ -1523,6 +1523,7 @@ async function renderLoopBank() {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'loop-bank-btn';
+    b.dataset.base = l.base; b.dataset.startT = l.startT; b.dataset.endT = l.endT;      // paintLooperBorders finds the loop that is playing
     b.title = `${song}: ${sec}, looped ${l.cycles}×. Opens the song there, playing, with the LOOPER on.`;
     b.innerHTML = `<span class="loop-bank-song">${escapeHtml(song)}</span><span class="loop-bank-sec">${escapeHtml(sec)} · ${l.cycles}×</span>`;
     b.addEventListener('click', () => {
@@ -1532,6 +1533,7 @@ async function renderLoopBank() {
     });
     bank.appendChild(b);
   }
+  paintLooperBorders();
 }
 // Where a LoopList button starts playing: just inside its section.
 function loopSeekT(loop) { return Math.max(loop.markT, loop.startT) + 0.02; }
@@ -13637,8 +13639,23 @@ function looperDashStart() {
   looperDash = { cycle: 1, total: 0, lastPos: null, lastAt: performance.now(), timer: setInterval(looperDashTick, 200) };
   looperDashTick();
 }
+// THE GREEN BORDERS (Bill 2026-12-02): "I need looper to show it is pressed with a big green border that matches the color
+// and size of the looped area ... If a loop is playing, color the loop in green border also, color the looper pane in green
+// border. When looper is off, all of these borders go away." The LOOPER button's own border comes with its `active` class
+// (styles.css); here the LOOPER pane and the LoopList button of the loop that is on get theirs. Called by the dashboard's
+// tick, which runs while the LOOPER is on and once more when it has gone off, whichever way it went off.
+function paintLooperBorders() {
+  const r = sectionLooperRange, on = !!(sectionLooperActive && r), base = currentSong && currentSong.folderName;
+  const card = document.querySelector('.looper-card');
+  if (card) card.classList.toggle('looper-on', on);
+  const near = (b, s, e) => Math.abs(+b.dataset.startT - s) < 0.6 && Math.abs(+b.dataset.endT - e) < 0.6;
+  document.querySelectorAll('.loop-bank-btn').forEach(b => {
+    b.classList.toggle('loop-playing', on && b.dataset.base === base && (near(b, r.startT, r.endT) || near(b, r.origStartT, r.origEndT)));
+  });
+}
 function looperDashTick() {
   const d = looperDash, r = sectionLooperRange, el = document.getElementById('looper-dash');
+  paintLooperBorders();
   if (!d || !el) return;
   if (!sectionLooperActive || !r) { clearInterval(d.timer); looperDash = null; el.style.display = 'none'; return; }
   const now = performance.now(), len = r.endT - r.startT;
