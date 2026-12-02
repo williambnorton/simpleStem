@@ -108,6 +108,7 @@
     if (!E.on) return;
     E.on = false; clearInterval(timer); timer = null;
     fetch('/api/midi/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tag: E.tag, flush: true }) }).catch(() => {});
+    if (typeof macKitCancel === 'function') macKitCancel(E.tag);
     E.marks = []; E.beat = -1;
     paint();
   }
@@ -142,6 +143,7 @@
     for (const [n, dy] of notes) {
       const vel = LOUD(dy) * J.vol;
       if (vel <= 0) continue;
+      if (J.out !== 'built' && macOn()) { const r = macKitMidi({ type: 'note_on', channel: CH, note: n, velocity: Math.max(1, Math.min(127, Math.round(vel * 125))), at: Date.now() + wait, tag: E.tag }); E.err = (r && r.error) || ''; continue; }
       if (J.out === 'built') { try { voice(n, vel, audioCtx.currentTime + wait / 1000); } catch (e) { E.err = 'The built-in sounds need the audio engine: ' + ((e && e.message) || e); } continue; }
       const at = Date.now() + wait, body = { port: 'IAC', channel: CH, note: n, tag: E.tag };
       fetch('/api/midi/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ type: 'note_on', velocity: Math.max(1, Math.min(127, Math.round(vel * 125))), at }, body)) })
@@ -186,9 +188,12 @@
   /* Logic takes the notes without a word even when it has no project open (Bill 2026-12-01: "I play the drum jam
      and hear nothing"). So while the drums go to Logic, ask the Logic bridge every few seconds when Logic was last
      heard from, and say so when it has been quiet. It is a hint: an idle project can be quiet too. */
+  /* THE SOUND (Bill 2026-12-02): DrumJam follows MPL SOUND in the routing row — Logic, or the Mac Music kit's spoken drums
+     (mac-kit.js) — unless its own Built-in drum machine is chosen here. Its Logic and Mac kit buttons set MPL SOUND. */
+  const macOn = () => typeof macKitOn === 'function' && macKitOn();
   let logicAt = 0, logicHint = '';
   function logicCheck() {
-    if (!E.on || J.out !== 'logic') { if (logicHint) { logicHint = ''; paint(); } return; }
+    if (!E.on || J.out === 'built' || macOn()) { if (logicHint) { logicHint = ''; paint(); } return; }
     if (logicAt && performance.now() - logicAt < 5000) return;
     logicAt = performance.now();
     fetch('/api/logic/health').then(r => r.json()).then((h) => {
@@ -262,8 +267,11 @@
     el.dots = mk('div', 'display:flex;gap:5px;align-items:center');
     el.dot = [0, 1, 2, 3].map(() => { const d = mk('span', 'width:13px;height:13px;border-radius:50%;background:#2c2540;border:1px solid #4b3b6b'); el.dots.appendChild(d); return d; });
     el.outs = mk('div', 'display:flex');
-    el.out = [['logic', 'Logic', 'Notes on MIDI channel 10 to Logic, as the MPL drums go. Logic needs a project open with a drum kit on that channel.'], ['built', 'Built-in', 'Plain drum-machine sounds made in the browser. They go where the Drums strip is routed (L, R and its amp). Logic is not needed.']]
-      .map(([v, name, tip], k) => { const b = btn(name, tip, () => { J.out = v; logicAt = 0; logicHint = ''; changed(v === 'built' ? 'Built-in sounds.' : 'Sound from Logic.'); }, ';border-radius:' + (k ? '0 6px 6px 0;border-left-width:0' : '6px 0 0 6px')); el.outs.appendChild(b); return { v, b }; });
+    el.out = [['logic', 'Logic', 'Notes on MIDI channel 10 to Logic, as the MPL drums go. Logic needs a project open with a drum kit on that channel. Sets MPL SOUND in the routing row to Logic.'],
+      ['mac', 'Mac kit', 'The Mac Music kit: the drums as spoken syllables (boom, kah, tick) from the Mac\'s speech voice. They go where the Drums strip is routed. Sets MPL SOUND in the routing row to Mac Music kit.'],
+      ['built', 'Built-in', 'DrumJam\'s own plain drum-machine sounds, whatever MPL SOUND says. They go where the Drums strip is routed (L, R and its amp). Logic is not needed.']]
+      .map(([v, name, tip], k) => { const b = btn(name, tip, () => { J.out = v === 'built' ? 'built' : 'follow'; if (v !== 'built' && typeof mplSoundSet === 'function') mplSoundSet(v); logicAt = 0; logicHint = ''; changed(v === 'built' ? 'Built-in sounds.' : v === 'mac' ? 'Sound from the Mac Music kit.' : 'Sound from Logic.'); },
+        ';border-radius:' + (k === 0 ? '6px 0 0 6px' : k === 2 ? '0 6px 6px 0;border-left-width:0' : '0;border-left-width:0')); el.outs.appendChild(b); return { v, b }; });
     el.vol = slider('Volume', 'How loud the drums are: the level of the built-in sounds, the velocity of the notes to Logic.', () => J.vol, (v) => { J.vol = v; }, (v) => Math.round(v * 100) + ' %');
     el.vol.row.style.flex = '1 1 240px';
     el.head = mk('div', ROW + ';gap:12px');
@@ -338,7 +346,7 @@
     const q = cur(), t = TREE[q.g].beats[q.b];
     el.go.textContent = E.on ? '■  Stop' : '▶  Start';
     el.go.style.background = E.on ? '#4a1620' : '#12301f'; el.go.style.borderColor = E.on ? '#ff6b81' : '#2ecc71'; el.go.style.color = E.on ? '#ffc2cc' : '#9ff0bf';
-    el.out.forEach(x => lit(x.b, J.out === x.v));
+    el.out.forEach(x => lit(x.b, x.v === (J.out === 'built' ? 'built' : macOn() ? 'mac' : 'logic')));
     el.vol.paint();
     if (el.bpm.ownerDocument.activeElement !== el.bpm) el.bpm.value = String(J.bpm);
     el.bpmVal.textContent = J.bpm + ' bpm';
@@ -438,5 +446,5 @@
     if (want) { msg = 'The browser did not open a window, so DrumJam is over the page. Allow pop-ups for this page to get the window.'; paint(); }
   }
   window.addEventListener('pagehide', () => { stop(); try { if (win && !win.closed) win.close(); } catch (e) {} });
-  window.drumJam = { toggle, usePattern, stop, bus: () => { initAudioCtx(); return out(); }, isOpen: () => open, inWindow: () => !!(win && !win.closed), playing: () => E.on, state: () => JSON.parse(JSON.stringify({ J, seq: E.seq, bar: E.bar, step: E.step, sent: E.sent, err: E.err })) };
+  window.drumJam = { toggle, usePattern, stop, hit: (n, vel, t) => { try { voice(n, vel, t); } catch (e) {} }, bus: () => { initAudioCtx(); return out(); }, isOpen: () => open, inWindow: () => !!(win && !win.closed), playing: () => E.on, state: () => JSON.parse(JSON.stringify({ J, seq: E.seq, bar: E.bar, step: E.step, sent: E.sent, err: E.err })) };
 })();

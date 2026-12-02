@@ -420,6 +420,7 @@ function mplIdxIn(ev, t) {                                  // the first note of
 }
 
 function mplDrumsPost(body) {
+  if (body && body.port === 'IAC' && typeof macKitOn === 'function' && macKitOn()) return Promise.resolve(macKitMidi(body));   // MPL SOUND: Mac Music kit (mac-kit.js)
   return fetch('/api/midi/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     .then(r => r.json()).catch(e => ({ error: e.message }));
 }
@@ -428,6 +429,7 @@ const mplDrumsTagOf = (id) => mplDrumsF.tag + '.' + id + '.' + (mplDrumsF.gen[id
 function mplDrumsCancelOne(id) {
   if (!mplDrumsF.live.has(id)) return;
   fetch('/api/midi/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tag: mplDrumsTagOf(id), flush: true }) }).catch(() => {});
+  if (typeof macKitCancel === 'function') macKitCancel(mplDrumsTagOf(id));
   mplDrumsF.live.delete(id);
   mplDrumsF.gen[id] = (mplDrumsF.gen[id] || 0) + 1;
 }

@@ -748,6 +748,11 @@ Use this button only when the Mac-side audio daemon is wedged (rare). The full r
               <span class="routing-fx-label">INPUT ROUTING</span>
               <label class="routing-radio" title="MPL: every strip whose MPL this song has plays it in place of its stem, as MIDI to Logic Pro — the same as pressing the MPL button on each strip. A strip with no MPL part keeps its stem. Neither MPL nor STEM is lit while the strips are mixed."><input type="radio" name="input-routing" value="mpl"><span>MPL</span></label>
               <label class="routing-radio" title="STEM: every strip plays its stem; all the strips' MPL buttons go off."><input type="radio" name="input-routing" value="stem" checked><span>STEM</span></label>
+              <!-- MPL SOUND (Bill 2026-12-02): who plays the MPL notes, for the strips, the MPL Player and DrumJam (mac-kit.js). -->
+              <span class="routing-fx-break"></span>
+              <span class="routing-fx-label">MPL SOUND</span>
+              <label class="routing-radio" title="Mac Music kit: the Mac plays the MPL itself. Drums are spoken syllables (boom, kah, tick) from the Mac's speech voice; vocals, bass, guitar, piano and other are plain synth tones. Each part goes where its strip's speaker buttons send it. Logic is not needed."><input type="radio" name="mpl-sound" value="mac"><span>Mac Music kit</span></label>
+              <label class="routing-radio" title="Logic DLSMusicDevice@MIDI11-16: the MPL goes as MIDI through the IAC bus to Logic Pro: drums on channel 10, the parts on the DLSMusicDevice tracks of channels 11 to 16. Logic needs that project open."><input type="radio" name="mpl-sound" value="logic" checked><span>Logic DLSMusicDevice@MIDI11-16</span></label>
             </div>
 
             <div class="faders-container">
@@ -1354,13 +1359,14 @@ Use this button only when the Mac-side audio daemon is wedged (rare). The full r
   <script src="visualizer.js"></script>
   <script src="app.js"></script>
   <script src="mpl-core.js?v=20261123b"></script>
-  <script src="mpl-drums.js?v=20261130a"></script>
+  <script src="mac-kit.js?v=20261202a"></script>
+  <script src="mpl-drums.js?v=20261202a"></script>
   <script src="kit-drums.js?v=20261201a"></script>
   <script src="song-mix.js?v=20261202a"></script>
   <script src="clip-pad.js?v=20261130d"></script>
   <script src="drum-feel.js?v=20261201b"></script>
   <script src="mpl-player.js?v=20261202b"></script>
-  <script src="drum-jam.js?v=20261201d"></script>
+  <script src="drum-jam.js?v=20261202a"></script>
   <script src="drum-library.js?v=20261201a"></script>
   <script src="drum-spiral.js?v=20261201a"></script>
   <script src="mic_listener.js"></script>

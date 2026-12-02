@@ -7250,6 +7250,22 @@ async function gradesPersist() {
 setInterval(() => { if (gradesDriveBehind && !gradesSaving) gradesPersist(); }, 60 * 1000);
 gradesLoad();
 
+// SPOKEN SYLLABLES for the Mac Music kit (Bill 2026-12-02, public/mac-kit.js): one word in the Mac's speech voice, as a WAV.
+// `say` is run without a shell, on letters only; each word is made once and kept in the temp folder.
+const SAY_DIR = path.join(os.tmpdir(), 'mark5-say');
+app.get('/api/say', async (req, res) => {
+  const text = String(req.query.text || '').trim(), voice = String(req.query.voice || '').trim();
+  if (!/^[A-Za-z ]{1,40}$/.test(text) || (voice && !/^[A-Za-z ]{1,40}$/.test(voice))) return res.status(400).json({ error: 'text (and voice): letters and spaces, up to 40' });
+  const file = path.join(SAY_DIR, (voice || 'default').replace(/ /g, '_') + '-' + text.replace(/ /g, '_') + '.wav');
+  try {
+    await fsp.mkdir(SAY_DIR, { recursive: true });
+    const have = await fsp.stat(file).then(st => st.size > 1000, () => false);
+    if (!have) await new Promise((ok, no) => require('child_process').execFile('say', [...(voice ? ['-v', voice] : []), '-o', file, '--data-format=LEI16@44100', text], { timeout: 15000 }, (err) => (err ? no(err) : ok())));
+    res.set('Cache-Control', 'max-age=86400');
+    res.type('audio/wav').send(await fsp.readFile(file));
+  } catch (e) { res.status(503).json({ error: 'the Mac could not say it: ' + e.message }); }
+});
+
 // DRUM PATTERN LIBRARY (Bill 2026-12-01): "a library of drum patterns from all of the songs - I would like to audition
 // the sections, give you thumbs up, thumbs down". DRUM_PATTERNS.json at the simpleStem root is written by
 // drumjam_coverage/library.js; the thumbs live beside it, in DRUM_PATTERN_VOTES.json: { votes: { <pattern id>: 1 | -1 } }.
