@@ -288,7 +288,7 @@
               <!-- DrumJam (Bill 2026-12-01): a drum track from a feel and a tempo, with its own
                    Start and Stop; no song has to be playing (drum-jam.js). -->
               <div class="meta-stat-pill hover-glow" id="active-meta-drumjam" onclick="window.drumJam && window.drumJam.toggle()"
-                   title="DRUMJAM: click a feel and a beat, set the tempo, and the drums play on their own clock. Up to three sequences with fills between. Opens in its own window beside the MPL Player.">
+                   title="DRUMJAM: click a feel and a beat, set the tempo, and the drums play on their own clock. Up to three sequences with fills between. Opens the DrumJam tab.">
                 <i data-lucide="drum" class="text-green"></i>
                 <div>
                   <span class="stat-val">Jam</span>
@@ -916,6 +916,9 @@ Use this button only when the Mac-side audio daemon is wedged (rare). The full r
         <button class="tab-btn" data-tab="cliplibrary" role="tab" aria-selected="false">
           <i data-lucide="scissors"></i> Clip Library
         </button>
+        <button class="tab-btn" data-tab="drumjam" role="tab" aria-selected="false">
+          <i data-lucide="drum"></i> DrumJam
+        </button>
         <div id="library-tools" class="library-tools">
           <div class="selection-controls admin-controls" role="group" aria-label="Admin">
             <span class="selection-controls-label">Admin</span>
@@ -1230,6 +1233,15 @@ Use this button only when the Mac-side audio daemon is wedged (rare). The full r
           </section>
         </section><!-- /tab-pane:cliplibrary -->
 
+        <!-- ─── DrumJam tab (Bill 2026-12-01) ───────────────────────
+             DrumJam itself (drum-jam.js) on top; under it SONG GROOVES
+             (drum-library.js): the drum patterns of the song library, to
+             audition as the song's own drum stem or on DrumJam's sounds,
+             with thumbs up and down. -->
+        <section class="tab-pane" data-tab-pane="drumjam">
+          <div id="drumjam-tab" style="display:flex;flex-direction:column;gap:14px;padding:6px 0 30px"></div>
+        </section><!-- /tab-pane:drumjam -->
+
       </div><!-- /tab-container -->
 
     </main>
@@ -1344,8 +1356,9 @@ Use this button only when the Mac-side audio daemon is wedged (rare). The full r
   <script src="song-mix.js?v=20261201a"></script>
   <script src="clip-pad.js?v=20261130d"></script>
   <script src="drum-feel.js?v=20261201b"></script>
-  <script src="mpl-player.js?v=20261201c"></script>
-  <script src="drum-jam.js?v=20261201c"></script>
+  <script src="mpl-player.js?v=20261201d"></script>
+  <script src="drum-jam.js?v=20261201d"></script>
+  <script src="drum-library.js?v=20261201a"></script>
   <script src="mic_listener.js"></script>
   
   <script>

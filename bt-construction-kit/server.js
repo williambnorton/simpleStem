@@ -7250,6 +7250,41 @@ async function gradesPersist() {
 setInterval(() => { if (gradesDriveBehind && !gradesSaving) gradesPersist(); }, 60 * 1000);
 gradesLoad();
 
+// DRUM PATTERN LIBRARY (Bill 2026-12-01): "a library of drum patterns from all of the songs - I would like to audition
+// the sections, give you thumbs up, thumbs down". DRUM_PATTERNS.json at the simpleStem root is written by
+// drumjam_coverage/library.js; the thumbs live beside it, in DRUM_PATTERN_VOTES.json: { votes: { <pattern id>: 1 | -1 } }.
+const DRUM_PATTERNS_PATH = path.join(SIMPLE_STEM_ROOT, 'DRUM_PATTERNS.json');
+const DRUM_VOTES_PATH = path.join(SIMPLE_STEM_ROOT, 'DRUM_PATTERN_VOTES.json');
+let drumVotes = null, drumVotesWrite = Promise.resolve();
+async function drumVotesLoad() {
+  if (drumVotes) return drumVotes;
+  try { const j = JSON.parse(await driveRace(fsp.readFile(DRUM_VOTES_PATH, 'utf8'), 5000)); drumVotes = (j && typeof j.votes === 'object' && j.votes) || {}; }
+  catch (e) { if (e.code === 'ENOENT') drumVotes = {}; else throw e; }       // Drive not answering: not the same as no votes
+  return drumVotes;
+}
+app.get('/api/drum-patterns', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const lib = JSON.parse(await driveRace(fsp.readFile(DRUM_PATTERNS_PATH, 'utf8'), 8000));
+    res.json({ ok: true, made_at: lib.made_at, patterns: lib.patterns || [], votes: await drumVotesLoad() });
+  } catch (e) {
+    res.status(e.code === 'ENOENT' ? 404 : 503).json({ error: e.code === 'ENOENT' ? 'DRUM_PATTERNS.json is not there yet: run extract.js and library.js in drumjam_coverage/' : 'the drum patterns could not be read: ' + e.message });
+  }
+});
+// One thumb. Body: { id: <pattern id>, vote: 1 | -1 | 0 } (0 takes the thumb away).
+app.put('/api/drum-patterns/vote', async (req, res) => {
+  const b = req.body || {}, id = typeof b.id === 'string' && b.id.length < 400 && /^[0-9,|]+$/.test(b.id) ? b.id : null, v = b.vote === 1 || b.vote === -1 ? b.vote : 0;
+  if (!id) return res.status(400).json({ error: 'id (a pattern id) is needed' });
+  try {
+    const votes = await drumVotesLoad();
+    if (v) votes[id] = v; else delete votes[id];
+    const txt = JSON.stringify({ updated_at: new Date().toISOString(), votes }, null, 1) + '\n';
+    drumVotesWrite = drumVotesWrite.catch(() => {}).then(async () => { await driveRace(fsp.writeFile(DRUM_VOTES_PATH + '.tmp', txt), 8000); await driveRace(fsp.rename(DRUM_VOTES_PATH + '.tmp', DRUM_VOTES_PATH), 8000); });
+    await drumVotesWrite;
+    res.json({ ok: true, votes });
+  } catch (e) { res.status(503).json({ error: 'the thumb was not stored: ' + e.message }); }
+});
+
 app.get('/api/grades', (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.json({ ok: true, songs: grades.songs, updated_at: grades.updated_at });

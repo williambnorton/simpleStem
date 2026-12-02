@@ -68,8 +68,28 @@
   const pat = new Map();
   function bars(q, fillLen) {
     const k = JSON.stringify([q, fillLen, J.fill.kind]);
-    if (!pat.has(k)) { if (pat.size > 60) pat.clear(); pat.set(k, feelSteps(feelOf(q, fillLen), 32)); }
+    if (!pat.has(k)) { if (pat.size > 60) pat.clear(); pat.set(k, q.custom ? customSteps(q, fillLen) : feelSteps(feelOf(q, fillLen), 32)); }
     return pat.get(k);
+  }
+  /* A sequence can hold a pattern of the SONG GROOVES library (drum-library.js) instead of a beat of the hierarchy:
+     q.custom = { name, K, S }, kick and snare in ticks of a bar (24 to the beat). The cymbal and the fill stay the sequence's own. */
+  const nameOf = (q) => q.custom ? q.custom.name : TREE[q.g].beats[q.b].name;
+  function customSteps(q, fillLen) {
+    const F = feelOf(q, fillLen); F.beat = { i: 6, r: 0 }; F.swing = { i: 0, r: 0 };
+    const st = feelSteps(F, 32), from = 32 - feelFillLen(F, 32);
+    st.forEach((x, i) => { if (i < from) { x.notes.delete(36); x.notes.delete(38); } });
+    const put = (ticks, note) => ticks.forEach(t => { const s = Math.round(t / 6); for (const bar of [0, 1]) { const i = bar * 16 + s % 16; if (i < from) { st[i].notes.set(note, 0); st[i].ticks = Math.round(t - s * 6); } } });
+    put(q.custom.K, 36); put(q.custom.S, 38);
+    return st;
+  }
+  /* drum-library.js: a pattern of the song library into the chosen sequence, at the song's tempo, and the drums play */
+  function usePattern(p, bpm) {
+    if (!el) build();
+    const q = cur();
+    q.custom = { name: String(p.name || 'Song groove').slice(0, 40), K: p.K.slice(0, 32).map(Number), S: p.S.slice(0, 32).map(Number) };
+    if (bpm) J.bpm = Math.max(40, Math.min(240, Math.round(bpm)));
+    changed('Sequence ' + (J.sel + 1) + ': ' + q.custom.name + ', from the song grooves. The cymbal and fill buttons still apply; a click on a beat goes back to the hierarchy.');
+    if (!E.on) start();
   }
 
   /* ── the clock ──────────────────────────────────────────────────────────────────────────── */
@@ -187,6 +207,7 @@
   function setBpm(v, note) { J.bpm = Math.max(40, Math.min(240, Math.round(v))); changed(note == null ? '' : note); }
   function pickBeat(g, b) {
     const t = TREE[g].beats[b], q = cur();
+    delete q.custom;
     Object.assign(q, { g, b, swing: t.swing[1], cymI: t.cym[0], cymR: t.cym[1] });
     changed('Sequence ' + (J.sel + 1) + ': ' + TREE[g].feel + ' › ' + t.name + ' (' + t.says + ').');
     if (!E.on) start();
@@ -248,7 +269,8 @@
     el.head = mk('div', ROW + ';gap:12px');
     el.head.append(mk('div', 'font:700 15px system-ui,sans-serif;letter-spacing:.06em;color:#e6defa', 'DRUMJAM'), el.go, el.dots, mk('span', 'font:700 11px system-ui,sans-serif;letter-spacing:.08em;color:#b9b2cc', 'SOUND'), el.outs, el.vol.row);
     el.close = btn('Close', 'Close DrumJam. The drums stop.', () => toggle(false));
-    el.head.appendChild(el.close);
+    el.winBtn = btn('⧉ Window', 'Put DrumJam in a window of its own, with the MPL Player beside it. Closing the window brings it back to this tab.', () => { if (!launch()) { msg = 'The browser did not open a window: allow pop-ups for this page.'; paint(); } });
+    el.head.append(el.winBtn, el.close);
     // tempo
     el.bpm = mk('input', 'flex:1 1 220px;min-width:140px;accent-color:#c084fc'); el.bpm.type = 'range'; el.bpm.min = '40'; el.bpm.max = '240'; el.bpm.step = '1'; el.bpm.id = 'drumjam-tempo';
     el.bpm.title = 'Tempo in beats a minute. It changes while the drums play.';
@@ -305,7 +327,7 @@
     el.seqBtn.forEach((b, k) => {
       const q = J.seqs[k]; if (!q) { b.textContent = '+ Sequence ' + (k + 1); return; }
       const playing = E.on && E.shown === k, queued = E.on && ((E.cur.then === k && E.seq !== k) || (E.next && E.next.then === k && E.seq !== k));
-      b.textContent = (k + 1) + '  ' + TREE[q.g].beats[q.b].name + (playing ? '  ●' : queued ? '  …' : '');
+      b.textContent = (k + 1) + '  ' + nameOf(q) + (playing ? '  ●' : queued ? '  …' : '');
       b.style.background = playing ? '#12301f' : J.sel === k ? '#3a2a5c' : '#221a33';
       b.style.borderColor = playing ? '#2ecc71' : J.sel === k ? '#c084fc' : '#4b3b6b';
       b.style.color = playing ? '#9ff0bf' : '#e6defa';
@@ -325,15 +347,17 @@
     el.fillBtn.forEach(x => lit(x.b, J.fill.kind === x.kind));
     el.lenBtn.forEach(x => { lit(x.b, J.fill.len === x.len); x.b.style.opacity = J.fill.kind < 0 ? '.45' : '1'; });
     el.fillNow.style.opacity = E.on && J.fill.kind >= 0 ? '1' : '.45';
-    el.editHead.textContent = 'Sequence ' + (J.sel + 1) + ':  ' + TREE[q.g].feel + ' › ' + t.name + '  ·  click a beat to change it';
-    el.leaf.forEach(x => lit(x.x, x.g === q.g && x.b === q.b));
+    el.editHead.textContent = 'Sequence ' + (J.sel + 1) + ':  ' + (q.custom ? 'Song groove › ' + q.custom.name : TREE[q.g].feel + ' › ' + t.name) + '  ·  click a beat to change it';
+    el.leaf.forEach(x => lit(x.x, !q.custom && x.g === q.g && x.b === q.b));
     el.busy.paint(); el.swing.paint();
+    el.busy.row.style.opacity = el.swing.row.style.opacity = q.custom ? '.35' : '1';      // a song groove is played as it is
     el.cym.forEach(x => lit(x.b, q.cymI === x.i));
     el.rate.forEach(x => lit(x.b, q.cymR === x.r));
     const name = window.mplDesk && window.mplDesk.noteName;
-    el.mpl.textContent = name ? feelSrc(feelOf(q, 0), 16, 'm10,', name) : '';
+    el.mpl.textContent = !name ? '' : q.custom ? feelStepsSrc(bars(q, 0).slice(0, 16), 16, 'm10,', name) : feelSrc(feelOf(q, 0), 16, 'm10,', name);
     el.mpl.style.display = name ? 'block' : 'none';
-    el.close.style.display = win ? 'none' : '';
+    el.close.style.display = win || host() ? 'none' : '';
+    el.winBtn.style.display = win ? 'none' : '';
     el.msg.textContent = E.err || logicHint || msg || (E.on ? 'Playing sequence ' + (E.shown + 1) + ' at ' + J.bpm + ' bpm.' : 'Click a beat and the drums start. Start and Stop are at the top; Space still plays and pauses the song.');
     el.msg.style.color = E.err ? '#ffb4a8' : logicHint ? '#ffd9ae' : '#e6defa';
   }
@@ -383,15 +407,30 @@
     try { w.focus(); } catch (e) {}
     return true;
   }
+  /* THE TAB (Bill 2026-12-01: "I want the drum jam more easily accessible and a larger surface"): DrumJam sits in the
+     DrumJam tab beside Song Library and Clip Library; the pill and the MPL Player's button go there. It goes on playing
+     when another tab is shown. "⧉ Window" still puts it in a window with the MPL Player. */
+  const host = () => document.getElementById('drumjam-tab');
+  function mount() {
+    const h = host(); if (!h || (win && !win.closed)) return;
+    if (!el) build();
+    el.box.style.cssText = 'position:static;display:flex;' + BOX;
+    h.insertBefore(el.box, h.firstChild);
+    if (!open) show(true); else paint();
+  }
+  { const tab = document.querySelector('.tab-btn[data-tab="drumjam"]'); if (tab) tab.addEventListener('click', mount); }
   function shut() {                                          // the window is gone, or going: the MPL Player goes back to the page
     const w = win;
     win = null;
-    if (el) { el.left = null; el.box.style.cssText = FLOAT + 'display:none;' + BOX; document.body.appendChild(el.box); show(false); }
+    if (el && host()) { el.left = null; stop(); mount(); }                                    // back into the DrumJam tab
+    else if (el) { el.left = null; el.box.style.cssText = FLOAT + 'display:none;' + BOX; document.body.appendChild(el.box); show(false); }
     if (window.mplDesk && window.mplDesk.dock) window.mplDesk.dock(false);
     try { if (w && !w.closed) w.close(); } catch (e) {}
   }
   function toggle(on) {
     if (win && !win.closed) { if (on === false) shut(); else { try { win.focus(); } catch (e) {} } return; }
+    const tab = document.querySelector('.tab-btn[data-tab="drumjam"]');
+    if (tab && host()) { if (on !== false) { tab.click(); host().scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }     // DrumJam lives in its tab
     const want = on == null ? !open : !!on;
     if (!el) build();
     if (want && launch()) return;
@@ -399,5 +438,5 @@
     if (want) { msg = 'The browser did not open a window, so DrumJam is over the page. Allow pop-ups for this page to get the window.'; paint(); }
   }
   window.addEventListener('pagehide', () => { stop(); try { if (win && !win.closed) win.close(); } catch (e) {} });
-  window.drumJam = { toggle, isOpen: () => open, inWindow: () => !!(win && !win.closed), playing: () => E.on, state: () => JSON.parse(JSON.stringify({ J, seq: E.seq, bar: E.bar, step: E.step, sent: E.sent, err: E.err })) };
+  window.drumJam = { toggle, usePattern, stop, bus: () => { initAudioCtx(); return out(); }, isOpen: () => open, inWindow: () => !!(win && !win.closed), playing: () => E.on, state: () => JSON.parse(JSON.stringify({ J, seq: E.seq, bar: E.bar, step: E.step, sent: E.sent, err: E.err })) };
 })();

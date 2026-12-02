@@ -231,7 +231,12 @@
     if (passAt(passes(m, id).song, posIn(m))) {                                 // the song is playing it
       const strip = stripOf(slot);
       if (strip && !heard(strip)) { try { if (strip === 'drums') mplDrumsStripOn(false); else mplPartOn(strip, false); } catch (e) {} return; }   // the stem was playing: the MPL takes over
-      if (!strip && !STRIPS.some(heard)) { toast('No strip is playing its MPL yet — press a part here, or an MPL button on a fader.'); return; }
+      if (!strip && !STRIPS.some(heard)) {                                       // every strip is still on its stem: the strips the song has MPL parts for go to MPL, and it plays (Bill 2026-12-01: no message)
+        const need = STRIPS.filter(x => Object.values(m.bank.slots).some(s2 => stripOf(s2) === x));
+        need.forEach(x => { try { if (x === 'drums') mplDrumsStripOn(false); else mplPartOn(x, false); } catch (e) {} });
+        if (!need.length) toast('This song has no MPL parts to play.');
+        return;
+      }
       flip(true); return;
     }
     // not in the song now: loop it on top from the next bar

@@ -16,6 +16,11 @@ drummers on the recordings play. Run from this folder, on the Performer:
 - `score.js` reads DrumJam's beats from the real code (`drum-feel.js`, the TREE of `drum-jam.js`), with the Busy slider in steps
   of 5% and the Swing slider at 0, 25, 50, 75, 100%, and compares. `coverage.json` has one record per song.
 - `explore.js` lists the bars that would add most, one fixed bar at a time.
+- `library.js <Drive>/ClaudeDrive/simpleStem/DRUM_PATTERNS.json` writes the SONG GROOVES of the DrumJam tab from `bars.json`:
+  each song's groove, with the time in the song where its drum stem plays it. Run `extract.js` first.
+- `kit/` (git-ignored) keeps every kit-stem MPL that was read once: Drive leaves some of these files in the cloud and then
+  refuses the read from here. A file that cannot be read at all can be fetched once through the Performer
+  (`/api/song/<song>/mpl/kick`), which makes Drive download it.
 - `dm.js` writes out one recording of each drum-machine pattern number with `drumscribe.py` (kept in `dm.json`; delete it to
   transcribe again) and compares its typical bar with DrumJam's patterns. A loop may start on any sixteenth. Pattern 110 is the
   metronome and is not counted.
