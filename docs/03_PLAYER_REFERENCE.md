@@ -103,6 +103,13 @@ the playhead."*
 The row directly under the visualizer. Left side — adding things at the
 playhead:
 
+- **+ Count-in** (next to + Clip) — puts a count-in in front of the spot the
+  playhead is on, taken to the nearest beat of the song's grid. The four
+  beats before the spot click, and the song, played from the top, starts at
+  the first of those clicks instead of at 0:00 (the music of that bar plays
+  under the count). One per song: press elsewhere to move it, press on it to
+  take it away. It shows on the timeline as **4▶** and is kept by **SAVE**.
+  With it, the older count-in before 0:00 does not play.
 - **+ Clip** — *"Drop a Play Clip action at the playhead. Pick a clip and
   choose whether the clip STARTS at the playhead or ENDS at the playhead."*
   Opens a small picker: clip dropdown (from the Clip Library), anchor mode,

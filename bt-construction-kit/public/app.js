@@ -7099,6 +7099,36 @@ function clickStateAt(t) {
   return on;
 }
 
+// COUNT-IN IN FRONT OF A SPOT (Bill 2026-12-02): "under the visualizer, add a button next to +CLIP that adds a count in in
+// front of this spot and make the song start at the count in." + COUNT-IN drops one 'count-start' action on the grid beat
+// nearest the playhead (a song has one; a second press elsewhere moves it, a press on it takes it away). Its four beats
+// before the spot click, and a song played from the top starts at the first of them instead of at 0:00: the music of
+// that bar plays under the count. It is part of the timeline, so SAVE keeps it.
+function countStartEvent() { return (Array.isArray(automationEvents) && automationEvents.find(e => e.type === 'count-start')) || null; }
+function gridBeatNear(t) {
+  const g = getClickGrid();
+  if (g && Array.isArray(g.beats) && g.beats.length) { const k = gridLowerBound(g.beats, t), a = g.beats[Math.max(0, k - 1)], b = g.beats[Math.min(g.beats.length - 1, k)]; return Math.abs(a - t) <= Math.abs(b - t) ? a : b; }
+  return Math.max(0, g.phase + Math.round((t - g.phase) / g.period) * g.period);
+}
+function countStartFrom(e) {                                 // where its count-in begins: the fourth grid beat before the spot
+  const g = getClickGrid();
+  if (g && Array.isArray(g.beats) && g.beats.length) { const k = gridLowerBound(g.beats, e.t - 0.05); if (k >= 4) return g.beats[k - 4]; }
+  return Math.max(0, e.t - 4 * g.period);
+}
+function addCountStartAtPlayhead() {
+  if (!automationCurrentBase || !Array.isArray(automationEvents)) { showToast('Load a song first'); return; }
+  const spot = Math.round(gridBeatNear(currentPlayheadSec()) * 1000) / 1000, had = countStartEvent(), g = getClickGrid();
+  for (let i = automationEvents.length - 1; i >= 0; i--) if (automationEvents[i].type === 'count-start') automationEvents.splice(i, 1);
+  const off = had && Math.abs(had.t - spot) < g.period * 0.6;                  // pressed on the one that is there: take it away
+  if (!off) { automationEvents.push({ t: spot, type: 'count-start', label: '', fired: true }); automationEvents.sort((a, b) => a.t - b.t); }
+  markAutomationDirty();
+  try { renderAutomationLane(); } catch (e) {}
+  clickLastScheduledBeat = -1;
+  const cs = countStartEvent();
+  showToast(off ? 'Count-in removed: the song starts at 0:00 again. SAVE keeps it.'
+    : `Count-in in front of ${formatTime(spot)}: played from the top, the song now starts at ${formatTime(countStartFrom(cs))} with four clicks. SAVE keeps it.`);
+}
+
 // Is a grid beat at song-time t audible? Either the click track is ON at t
 // (per the click events), or COUNT-IN is armed and t falls in the 4-beat
 // lead-in window before a mid-song click-on point (the song-start lead-in
@@ -7106,6 +7136,8 @@ function clickStateAt(t) {
 // timeline).
 function clickBeatAudible(t, period) {
   if (clickStateAt(t)) return true;
+  const cs = countStartEvent();                              // the count-in in front of a spot (+ COUNT-IN): its four beats click
+  if (cs && t >= countStartFrom(cs) - 0.02 && t < cs.t - 0.02) return true;
   if (automationCountIn && Array.isArray(automationEvents)) {
     for (const e of automationEvents) {
       if (e.type === 'click-on' && e.t > 0.1 &&
@@ -7563,7 +7595,7 @@ function startClickScheduler() {
     if (!st.playing || !audioCtx) return;
     if (st.pos < clickLastSongTime - 0.1) clickLastScheduledBeat = -1;
     clickLastSongTime = st.pos;
-    if (!Array.isArray(automationEvents) || !automationEvents.some(e => e.type === 'click-on')) {
+    if (!Array.isArray(automationEvents) || !automationEvents.some(e => e.type === 'click-on' || e.type === 'count-start')) {
       clickLastScheduledBeat = -1;
       return;
     }
@@ -9845,6 +9877,9 @@ async function togglePlayPause() {
 
   const masterAe0 = activeElements[0];
   const isFreshStart = masterAe0.currentTime < 1.5;
+  // + COUNT-IN: from the top, the song starts where its count-in begins (countStartFrom), not at 0:00.
+  const countStart = isFreshStart && !isPlaying ? countStartEvent() : null;
+  if (countStart && countStartFrom(countStart) > 1.5) performSectionSkip(Math.max(0, countStartFrom(countStart) - 0.06));
 
   // Count-in TRUE PRE-ROLL — aligned to the song's first detected onset.
   //
@@ -9870,7 +9905,7 @@ async function togglePlayPause() {
   // Section-aware: fires if either the legacy song-level automationCountIn
   // is set OR the first section has clickIn=true.
   const firstSectionClickIn = !!(automationSections && automationSections[0] && (automationSections[0].countIn || automationSections[0].clickIn));
-  if ((automationCountIn || firstSectionClickIn) && isFreshStart && audioCtx) {
+  if ((automationCountIn || firstSectionClickIn) && isFreshStart && audioCtx && !countStart) {
     countInInProgress = true;
     els.btnPlay.innerHTML = `<i data-lucide="hash"></i>`;
     els.btnPlay.disabled = true;
@@ -13235,6 +13270,7 @@ function eventMarkerLabel(e) {
   }
   if (e.type === 'skip-section') return '⏩';
   if (e.type === 'click-on')  return '⏱+';
+  if (e.type === 'count-start') return '4▶';
   if (e.type === 'click-off') return '⏱−';
   if (e.type === 'lyric-line') return e.mode === 'append' ? 'L+' : 'L';
   if (e.type === 'amp-program')    return 'A' + (AMP_PROGRAM_GLYPH[e.program] || '?');
@@ -13263,6 +13299,7 @@ function eventClass(e) {
   }
   if (e.type === 'skip-section') return 'evt-skip';
   if (e.type === 'click-on')     return 'evt-unmute';
+  if (e.type === 'count-start')  return 'evt-unmute';
   if (e.type === 'click-off')    return 'evt-mute';
   if (e.type === 'lyric-line')   return 'evt-lyric';
   if (e.type === 'amp-program' || e.type === 'amp-rotate-on') return 'evt-amp';
@@ -13279,6 +13316,7 @@ function eventSummary(e) {
   if (e.type === 'fade')    return `FADE ${e.stem} ${e.from}→${e.to} over ${e.duration}s`;
   if (e.type === 'skip-section') return 'SKIP to next section';
   if (e.type === 'click-on')  return 'CLICK TRACK ON from here (audible on the Drums strip)';
+  if (e.type === 'count-start') return 'COUNT-IN: four clicks before this spot; played from the top, the song starts at the count-in';
   if (e.type === 'click-off') return 'CLICK TRACK OFF from here';
   if (e.type === 'lyric-line') return `${e.mode === 'append' ? 'APPEND' : 'REPLACE'} lyric: ${(e.text || '').slice(0, 40)}`;
   if (e.type === 'amp-program') {
@@ -15629,6 +15667,7 @@ async function fireAutomationEvent(e) {
     try { updateClickButton(); } catch (err) {}
     return;
   }
+  if (e.type === 'count-start') return;                      // the click scheduler and Play read it; nothing fires at the spot itself
   // SKIP-SECTION — jump the playhead to the next section boundary defined
   // on the yellow lane. Computed dynamically at fire time so if the user
   // edits sections later the skip still goes where intended (next one).
@@ -16209,6 +16248,8 @@ function setupMidiUI() {
     // + CLIP button: quick-drop a Play Clip action without going through
     // the full Action editor. Opens a focused modal that asks only for
     // the clip and anchor mode (start-at-playhead or end-at-playhead).
+    const countBtn = document.getElementById('midi-btn-add-countin');
+    if (countBtn) countBtn.addEventListener('click', () => { countBtn.blur(); addCountStartAtPlayhead(); });
     const clipBtn = document.getElementById('midi-btn-add-clip');
     if (clipBtn) {
       clipBtn.addEventListener('click', () => {
