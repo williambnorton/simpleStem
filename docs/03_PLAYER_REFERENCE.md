@@ -378,9 +378,16 @@ positions on stage:
   All four are one mutually exclusive latch per strip: off → +N → off, and
   selecting any one releases the others. Boost never moves the fader and
   is never recorded into automation.
+- **Default setup** — a song that has never been saved starts from it: the
+  six faders at 50%, no mute, no solo, no boost, dark/bright in the middle,
+  every stem on its own speakers with the output mode Normal, and the MPL
+  faders at 50% (at 0% when the song has no MPL). The drum kit pieces keep
+  their levels and speaker buttons; their mutes and solos go off. A saved
+  song gets its own mix instead.
 - **Strip name** — double-click the name at the top of a strip to rename it
-  for this song (for example **Other → Organ**; up to 12 characters; Enter
-  keeps it, Esc leaves it, an empty name puts the stem's name back). The
+  for this song (for example **? → Organ**: the Other strip is named **?**
+  until the song names it; up to 12 characters; Enter keeps it, Esc leaves
+  it, an empty name puts the stem's name back). The
   name is part of the song's mix: the unsaved dot lights and **SAVE** stores
   it in the song's `metadata.json` (`mix.stems.<stem>.label`). Another song
   shows its own names.

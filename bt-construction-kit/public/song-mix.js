@@ -4,7 +4,7 @@
 //   - the six stems and the six kit pieces: level, M, S, boost, tone, speaker buttons; the stems' strip names
 //   - KIT on/off and the output mode (Normal / All Amps / Split, Flip)
 //   - MPL: which strips and pieces are switched to MPL, the MPL fader levels and MPL tracks
-// A song that has never been saved leaves the strips as they are. The stems' levels and mutes
+// A song that has never been saved starts from the default setup (songMixDefault). The stems' levels and mutes
 // also live on the timeline (INIT and the fade markers), which goes on steering them while
 // the song plays; that is why they do not count towards the unsaved-changes dot here.
 //
@@ -106,12 +106,27 @@ function songMixLoopEnd() {
   mixMplSet(m.mpl);
 }
 
+// THE DEFAULT SETUP (Bill 2026-12-02): "Make the default setting, the setup used for new songs, all faders at 50%, Other
+// label is "?", Normal speaker distribution, dark/bright in the middle, MPL 0% if no MPL exists, no mute and no solo".
+// A song that has never been saved starts from it; it used to keep the strips as the song before left them. The six stem
+// faders and the MPL faders go to 50% (the MPL faders to 0% once the song turns out to have no MPL: the 700 ms watch
+// below), no boost, every stem on its own speakers, the output mode Normal and not flipped. The kit pieces keep their
+// levels and speaker buttons; their mutes and solos go off. The Other strip is named "?" until the song names it.
+let mixFresh = null;        // the song that started from the default setup and still waits to hear whether it has an MPL
+function songMixDefault() {
+  const m = songMixSnapshot();
+  for (const s of MIX_STEMS) { Object.assign(m.stems[s], { vol: 0.5, mute: false, solo: false, boost: 0, tone: 0, label: '', routes: [] }); m.mpl.vol[s] = 0.5; }
+  for (const p of KIT_PIECES) { m.kit.pieces[p.id].mute = false; m.kit.pieces[p.id].solo = false; }
+  m.output = { mode: 'normal', flipped: false };
+  return m;
+}
 // A song has loaded: `mix` is what SAVE stored for it, or null.
 function songMixApply(mix, base) {
   mixBase = base; mixBaseline = null; mixPendingMpl = null; mixWasDirty = false;
   for (const s of MIX_STEMS) delete mixLabels[s];           // the strip names are the song's: another song starts from the stems' names
   mixLabelPaint();
-  if (!mix || mix.v !== 1) return;
+  mixFresh = null;
+  if (!mix || mix.v !== 1) { mixPut(songMixDefault()); mixFresh = base; return; }      // never saved: the default setup
   mixPut(mix);
   // the MPL switches go on once the song's MPL has loaded (songMixMplTry)
   mixPendingMpl = { base, mpl: mix.mpl };
@@ -192,7 +207,17 @@ setInterval(() => {
     songMixMplTry();
     if (!automationCurrentBase || automationCurrentBase !== mixBase) return;
     // a song with nothing saved: its starting point is how the strips stand once the song change has settled
-    if (mixBaseline === null) { if (mplDrumsF.lastFolder === mixBase) mixBaseline = mixDirtyView(songMixStored()); return; }
+    if (mixBaseline === null) {
+      if (mplDrumsF.lastFolder !== mixBase || mplDrumsF.loading) return;
+      if (mixFresh === mixBase && !mplDrums && !mplDrumsF.retryAt) {          // the default setup, and the song has no MPL: its MPL faders at 0%
+        for (const s of MIX_STEMS) mplVol[s] = 0;
+        try { localStorage.setItem(MPL_VOL_KEY, JSON.stringify(mplVol)); } catch (e) {}
+        mplFaderPaint();
+      }
+      mixFresh = null;
+      mixBaseline = mixDirtyView(songMixStored());
+      return;
+    }
     const d = songMixDirty();
     if (d !== mixWasDirty) { mixWasDirty = d; markAutomationDirty(); }
   } catch (e) { console.warn('[mix]', e); }
