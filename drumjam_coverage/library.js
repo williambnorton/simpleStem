@@ -29,7 +29,10 @@ for (const r of songs) {
 /* THE DRUM SPIRAL (Bill 2026-12-01: "Each song probably has only 3 sections repeated - find those drum stems for those 3 sections
    so each song has 3 or so sections of drums to play"): for every song, the three kinds of section (Verse, Chorus, Bridge ...) that
    hold most of its bars and have drums; of each, the four bars in a row that are closest to that kind's typical kick and snare bar.
-   t and t1 are where those bars start and end in the drum stem, on the song's beat grid, so they loop. */
+   t and t1 are where those bars start and end in the drum stem, on the song's beat grid, so they loop.
+   2026-12-02: up to five kinds a song (the spiral shows as many as its "sections" control says), and the song's key (from its
+   kick MPL, kept in kit/ by extract.js) for the spiral's order by key. */
+const keyOf = (song) => { try { return String(JSON.parse(fs.readFileSync(path.join(__dirname, 'kit', song, 'kick_MPL.json'), 'utf8')).key || ''); } catch (e) { return ''; } };
 const spiral = [];
 for (const r of songs) {
   if (r.skip || r.source !== 'kit stems') continue;
@@ -46,9 +49,9 @@ for (const r of songs) {
       if (drum >= n - 1 && (!best || even * 4 / n > best.score)) best = { score: even * 4 / n, i, n }; } }
     if (!best) continue;
     sec.push({ kind: k.kind, id: K.join() + '|' + S.join(), K, S, t: r.tb[best.i], t1: r.tb[best.i + best.n], n: best.n, even: Math.round(best.score), bars: k.bars });
-    if (sec.length === 3) break;
+    if (sec.length === 5) break;
   }
-  if (sec.length) spiral.push({ f: r.song, title: r.name || r.song, artist: r.artist || '', bpm: Math.round(r.bpm || 120), mpb: !!r.mpb, of: r.seq.length, sec });
+  if (sec.length) spiral.push({ f: r.song, title: r.name || r.song, artist: r.artist || '', bpm: Math.round(r.bpm || 120), mpb: !!r.mpb, key: keyOf(r.song), of: r.seq.length, sec });
 }
 spiral.sort((a, b) => a.bpm - b.bpm || a.title.localeCompare(b.title));
 const list = [...pats.values()].map(p => {
@@ -58,5 +61,5 @@ const list = [...pats.values()].map(p => {
   return p;
 }).sort((a, b) => b.songs.length - a.songs.length || b.K.length + b.S.length - a.K.length - a.S.length);
 fs.writeFileSync(OUT, JSON.stringify({ made_at: new Date().toISOString(), songs: new Set(list.flatMap(p => p.songs.map(s => s.f))).size, patterns: list, spiral }) + '\n');
-console.log('spiral: ' + spiral.length + ' songs, ' + spiral.reduce((n, s) => n + s.sec.length, 0) + ' sections; ' + [1, 2, 3].map(k => spiral.filter(s => s.sec.length === k).length + ' with ' + k).join(', '));
+console.log('spiral: ' + spiral.length + ' songs, ' + spiral.reduce((n, s) => n + s.sec.length, 0) + ' sections; ' + [1, 2, 3, 4, 5].map(k => spiral.filter(s => s.sec.length === k).length + ' with ' + k).join(', '));
 console.log(list.length + ' patterns from ' + new Set(list.flatMap(p => p.songs.map(s => s.f))).size + ' songs; shared by 2 or more songs: ' + list.filter(p => p.songs.length > 1).length + '; top: ' + list.slice(0, 8).map(p => p.songs.length).join(', '));
