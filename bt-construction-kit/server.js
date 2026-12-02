@@ -7255,10 +7255,10 @@ gradesLoad();
 // drumjam_coverage/library.js; the thumbs live beside it, in DRUM_PATTERN_VOTES.json: { votes: { <pattern id>: 1 | -1 } }.
 const DRUM_PATTERNS_PATH = path.join(SIMPLE_STEM_ROOT, 'DRUM_PATTERNS.json');
 const DRUM_VOTES_PATH = path.join(SIMPLE_STEM_ROOT, 'DRUM_PATTERN_VOTES.json');
-let drumVotes = null, drumVotesWrite = Promise.resolve();
+let drumVotes = null, drumFavs = [], drumVotesWrite = Promise.resolve();      // drumFavs: the DRUM SPIRAL's favorites, [{ f: song folder, kind: section }]
 async function drumVotesLoad() {
   if (drumVotes) return drumVotes;
-  try { const j = JSON.parse(await driveRace(fsp.readFile(DRUM_VOTES_PATH, 'utf8'), 5000)); drumVotes = (j && typeof j.votes === 'object' && j.votes) || {}; }
+  try { const j = JSON.parse(await driveRace(fsp.readFile(DRUM_VOTES_PATH, 'utf8'), 5000)); drumFavs = (j && Array.isArray(j.favorites)) ? j.favorites.filter(x => x && typeof x.f === 'string' && typeof x.kind === 'string') : []; drumVotes = (j && typeof j.votes === 'object' && j.votes) || {}; }
   catch (e) { if (e.code === 'ENOENT') drumVotes = {}; else throw e; }       // Drive not answering: not the same as no votes
   return drumVotes;
 }
@@ -7266,10 +7266,28 @@ app.get('/api/drum-patterns', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   try {
     const lib = JSON.parse(await driveRace(fsp.readFile(DRUM_PATTERNS_PATH, 'utf8'), 8000));
-    res.json({ ok: true, made_at: lib.made_at, patterns: lib.patterns || [], votes: await drumVotesLoad() });
+    res.json({ ok: true, made_at: lib.made_at, patterns: lib.patterns || [], spiral: lib.spiral || [], votes: await drumVotesLoad(), favorites: drumFavs });
   } catch (e) {
     res.status(e.code === 'ENOENT' ? 404 : 503).json({ error: e.code === 'ENOENT' ? 'DRUM_PATTERNS.json is not there yet: run extract.js and library.js in drumjam_coverage/' : 'the drum patterns could not be read: ' + e.message });
   }
+});
+function drumVotesStore() {
+  const txt = JSON.stringify({ updated_at: new Date().toISOString(), votes: drumVotes, favorites: drumFavs }, null, 1) + '\n';
+  drumVotesWrite = drumVotesWrite.catch(() => {}).then(async () => { await driveRace(fsp.writeFile(DRUM_VOTES_PATH + '.tmp', txt), 8000); await driveRace(fsp.rename(DRUM_VOTES_PATH + '.tmp', DRUM_VOTES_PATH), 8000); });
+  return drumVotesWrite;
+}
+// A favorite of the DRUM SPIRAL: one section of one song's drums. Body: { f: <song folder>, kind: "Verse" | ..., on: true | false }.
+app.put('/api/drum-patterns/favorite', async (req, res) => {
+  const b = req.body || {}, f = typeof b.f === 'string' && b.f && b.f.length < 300 && !/[\\/]/.test(b.f) && !b.f.startsWith('.') ? b.f : null;
+  const kind = typeof b.kind === 'string' && b.kind && b.kind.length < 40 ? b.kind : null;
+  if (!f || !kind) return res.status(400).json({ error: 'f (a song folder) and kind (a section) are needed' });
+  try {
+    await drumVotesLoad();
+    drumFavs = drumFavs.filter(x => !(x.f === f && x.kind === kind));
+    if (b.on) drumFavs.push({ f, kind });
+    await drumVotesStore();
+    res.json({ ok: true, favorites: drumFavs });
+  } catch (e) { res.status(503).json({ error: 'the favorite was not stored: ' + e.message }); }
 });
 // One thumb. Body: { id: <pattern id>, vote: 1 | -1 | 0 } (0 takes the thumb away).
 app.put('/api/drum-patterns/vote', async (req, res) => {
@@ -7278,9 +7296,7 @@ app.put('/api/drum-patterns/vote', async (req, res) => {
   try {
     const votes = await drumVotesLoad();
     if (v) votes[id] = v; else delete votes[id];
-    const txt = JSON.stringify({ updated_at: new Date().toISOString(), votes }, null, 1) + '\n';
-    drumVotesWrite = drumVotesWrite.catch(() => {}).then(async () => { await driveRace(fsp.writeFile(DRUM_VOTES_PATH + '.tmp', txt), 8000); await driveRace(fsp.rename(DRUM_VOTES_PATH + '.tmp', DRUM_VOTES_PATH), 8000); });
-    await drumVotesWrite;
+    await drumVotesStore();
     res.json({ ok: true, votes });
   } catch (e) { res.status(503).json({ error: 'the thumb was not stored: ' + e.message }); }
 });

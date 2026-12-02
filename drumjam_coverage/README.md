@@ -17,7 +17,8 @@ drummers on the recordings play. Run from this folder, on the Performer:
   of 5% and the Swing slider at 0, 25, 50, 75, 100%, and compares. `coverage.json` has one record per song.
 - `explore.js` lists the bars that would add most, one fixed bar at a time.
 - `library.js <Drive>/ClaudeDrive/simpleStem/DRUM_PATTERNS.json` writes the SONG GROOVES of the DrumJam tab from `bars.json`:
-  each song's groove, with the time in the song where its drum stem plays it. Run `extract.js` first.
+  each song's groove, with the time in the song where its drum stem plays it; and the DRUM SPIRAL (`spiral`): each song's three
+  biggest kinds of section with drums, and the four bars of each to loop. Run `extract.js` first.
 - `kit/` (git-ignored) keeps every kit-stem MPL that was read once: Drive leaves some of these files in the cloud and then
   refuses the read from here. A file that cannot be read at all can be fetched once through the Performer
   (`/api/song/<song>/mpl/kick`), which makes Drive download it.

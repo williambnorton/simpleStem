@@ -59,7 +59,8 @@ for (const song of fs.readdirSync(CACHE).sort()) {
   const tidy = (a) => [...new Set(a.map(snap))].sort((x, y) => x - y);
   rec.seq = seq.map(b => [tidy(b.K), tidy(b.S), tidy(b.H)]);      // the song's bars in order: [kick ticks, snare ticks, hat ticks]
   const bt = A.beat_t || [], spb = 60 / (A.bpm || 120);
-  rec.t8 = []; for (let b = 0; b < seq.length; b += 8) rec.t8.push(+(bt[b * 4] != null ? bt[b * 4] : (A.first_bar_t || 0) + b * 4 * spb).toFixed(2));      // when every eighth bar starts, in seconds (kit stems only: drum rows are not in song order)
+  rec.tb = []; for (let b = 0; b <= seq.length; b++) rec.tb.push(+(bt[b * 4] != null ? bt[b * 4] : (bt.length ? bt[bt.length - 1] + (b * 4 - bt.length + 1) * spb : (A.first_bar_t || 0) + b * 4 * spb)).toFixed(3));      // when every bar starts, in seconds (kit stems only: drum rows are not in song order)
+  rec.sections = (j.sections || []).map(x => ({ kind: String(x.kind || ''), t0: +x.t0 || 0, bars: +x.bars || 0 }));      // the song's sections (Verse, Chorus ...), for library.js
   out.push(rec);
 }
 fs.writeFileSync(path.join(__dirname, 'bars.json'), JSON.stringify(out));
