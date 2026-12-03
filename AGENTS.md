@@ -22,6 +22,7 @@ A band backing-track system. YouTube URLs → 6-stem Logic Pro separations serve
 | How a bandmate uses the app | `USER_GUIDE.md` (may not exist yet) |
 | Keyboard shortcuts + KM integration | `SHORTCUTS.md` |
 | How to smoke-test the whole thing | `REGRESSION_TEST.md` |
+| How a request is worked through, tested silently, committed and handed to Bill | `DEVCYCLE.md` |
 | Detailed prompts for other AIs | `prompts/` |
 
 Before writing code, skim `CLAUDE.md`'s "Which machine runs what" table and the "Conventions" section — those two answer most "why is this like this?" questions.

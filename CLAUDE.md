@@ -4,6 +4,9 @@ Read this first. It explains what the project is, how it's split across two
 machines, where everything lives, and the rules for cooperating without
 stepping on the other machine.
 
+Then read `DEVCYCLE.md`: how a request is worked through, proven in the running
+page without a sound, committed, and handed to Bill.
+
 ## What this is
 
 A band backing-track system. It turns YouTube songs (and full-album/playlist
