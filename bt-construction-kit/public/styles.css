@@ -8277,13 +8277,25 @@ body.gig-mode .variant-chip:not(.chip-cached):not(.chip-drumloop) { display: non
   transform: translateY(1px);
 }
 .clear-solos-btn.idle { opacity: 0.35; box-shadow: none; }       /* nothing to clear */
-/* 50% and 75%: every fader at once */
+/* SetAllFader (Bill 2026-12-03): 25 / 50 / 75 / 100%, every fader at once. No border; a green one while every fader stands at the button's level. */
+.set-all-fader { display: inline-flex; align-items: center; gap: 4px; }
+.set-all-fader-label { font: 800 10px 'Space Grotesk', sans-serif; letter-spacing: 0.08em; opacity: 0.6; white-space: nowrap; margin-right: 2px; }
 .all-levels-btn {
   font-family: 'Space Grotesk', sans-serif; font-size: 11px; font-weight: 800; letter-spacing: 0.8px;
-  padding: 5px 12px; margin-right: 8px; border-radius: 6px; cursor: pointer;
-  background: rgba(52, 152, 219, 0.18); color: #1f6fa8; border: 1.5px solid rgba(52, 152, 219, 0.55);
+  padding: 5px 6px; border-radius: 6px; cursor: pointer;
+  background: rgba(52, 152, 219, 0.18); color: #1f6fa8; border: 2.5px solid transparent;
   transition: var(--transition-smooth);
 }
+.all-levels-btn.at-level { border-color: #2ecc71; box-shadow: 0 0 8px rgba(46, 204, 113, 0.6); }
+/* The space above the faders (Bill 2026-12-03): the header's groups wrap instead of squeezing the title into three lines, and
+   the four routing groups sit side by side for as many as fit in a row (they were one to a row). */
+.mixer-header { flex-wrap: wrap; justify-content: flex-start; gap: 8px; margin-bottom: 10px; }
+.mixer-header .section-title { white-space: nowrap; }
+.mixer-header .mixer-xr18-state { margin-left: 0; flex-wrap: wrap; gap: 6px; }
+.mixer-header #btn-collapse-mixer { margin-left: auto; padding: 6px 8px; }
+.routing-fx { column-gap: 26px; row-gap: 6px; }
+.routing-fx .routing-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.routing-fx .routing-group .routing-fx-label { min-width: 0; }
 .all-levels-btn:hover { background: rgba(52, 152, 219, 0.3); }
 .all-levels-btn:active { transform: translateY(1px); }
 .clear-mutes-btn { background: rgba(231, 76, 60, 0.2); color: #ff8a7a; border-color: rgba(231, 76, 60, 0.55); box-shadow: 0 0 10px rgba(231, 76, 60, 0.3); }

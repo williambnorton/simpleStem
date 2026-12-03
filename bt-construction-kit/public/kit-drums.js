@@ -244,6 +244,16 @@ function kitClearSolos() {                 // the mixer's "clear solos" button; 
   return had;
 }
 
+// SetAllFader (app.js; Bill 2026-12-03: "50% and 75% should apply to drum sub stems also"): the six pieces' faders as they
+// show (a piece on its MPL shows its MPL level), or null while the kit row is not on the page; and all six to one level, as
+// a click on each piece's preset would.
+function kitShown() { const p = document.getElementById('kit-panel'); return !!p && p.style.display !== 'none'; }
+function kitFaderLevels() { return kitShown() ? KIT_PIECES.map(p => (kitMplFader(p.id) ? kit.mplVol : kit.vol)[p.id]) : null; }
+function kitSetAll(v) {
+  if (!kitShown()) return;
+  for (const p of KIT_PIECES) (kitMplFader(p.id) ? kit.mplVol : kit.vol)[p.id] = v;
+  kitApplyFaders(); kitSave(); kitPaint();
+}
 function kitMuted() { return KIT_PIECES.some(p => kit.mute[p.id]); }
 function kitClearMutes() {                 // the mixer's UNMUTE button; true when a piece was muted
   const had = kitMuted();

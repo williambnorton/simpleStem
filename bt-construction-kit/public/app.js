@@ -11228,6 +11228,15 @@ function toggleLooping() {
 // Styled to match a pressed per-strip Solo button (same yellow palette
 // as .solo-btn.active) so the operator sees it as part of the solo
 // group. Clicking it drops every solo at once.
+// SetAllFader: "The buttons should be highlighted when all controls are at its level. So when 50% is pressed, all faders are
+// 50%, the button border colors green until the levels are adjusted, then the button is unbordered" (Bill 2026-12-03).
+// Looked at five times a second, so a fader moved by hand, by the timeline, by a saved mix or by another song counts too.
+// The faders are read as they show: the six strips, and the six kit pieces while the kit row is on the page.
+function setAllFaderPaint() {
+  const shown = CHANNELS.map(chan => { const f = document.getElementById(`fader-${chan}`); return f ? parseFloat(f.value) : NaN; })
+    .concat((typeof kitFaderLevels === 'function' && kitFaderLevels()) || []).map(v => Math.round(v * 100));
+  document.querySelectorAll('.all-levels-btn').forEach(b => b.classList.toggle('at-level', shown.length > 0 && shown.every(v => v === +b.dataset.pct)));
+}
 function updateClearAllSolosBtn() {
   const btn = document.getElementById('btn-clear-all-solos');
   if (!btn) return;
@@ -12856,8 +12865,10 @@ function setupEventListeners() {
     });
     updateClearAllSolosBtn();
   }
-  // Every level at once (Bill 2026-12-02): "add a 50% button that puts all levels at 50%, a 75% button". Each of the six
-  // faders moves as it does for the 50 / 75 beside it: heard, kept, and one event on the timeline.
+  // SetAllFader (Bill 2026-12-02 and 12-03): "add a 50% button that puts all levels at 50%, a 75% button", then "50% and 75%
+  // should apply to drum sub stems also. Call this subsystem "SetAllFader" ... Add a 25% and 100%". Each of the six stem faders
+  // moves as it does for the preset beside it (heard, kept, one event on the timeline; a strip on its MPL moves its MPL level),
+  // and the six drum kit pieces move with them (kitSetAll, kit-drums.js).
   document.querySelectorAll('.all-levels-btn').forEach(b => b.addEventListener('click', () => {
     CHANNELS.forEach(chan => {
       const fader = document.getElementById(`fader-${chan}`);
@@ -12866,8 +12877,11 @@ function setupEventListeners() {
       fader.dispatchEvent(new Event('input', { bubbles: true }));
       fader.dispatchEvent(new Event('change', { bubbles: true }));
     });
+    if (typeof kitSetAll === 'function') kitSetAll(+b.dataset.pct / 100);
     b.blur();
+    setAllFaderPaint();
   }));
+  setInterval(setAllFaderPaint, 200);
   // Master MUTE clear (Bill 2026-12-01): "an unsolo button and unmute button to turn off all the mutes and solo
   // buttons ... in the stem mixer header area so it is clear it applies to the stem mixer console".
   const clearMutesBtn = document.getElementById('btn-clear-all-mutes');

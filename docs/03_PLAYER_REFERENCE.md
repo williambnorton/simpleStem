@@ -304,10 +304,16 @@ controls.
   every mute at once."* Both cover the six strips and the drum kit pieces.
   UNMUTE works as a click on each lit **M**, so the unmutes go on the
   timeline as they would by hand.
-- **50%** and **75%** — put all six faders at that level at once, as a
-  click on each strip's 50 or 75 would: heard, kept, and one event per
-  strip on the timeline. The drum kit pieces and the MPL faders are left
-  alone.
+- **ALL FADERS 25% 50% 75% 100%** (SetAllFader) — put every fader of the
+  console at that level at once: the six stems (as a click on each strip's
+  preset would: heard, kept, one event per strip on the timeline) and the
+  six drum kit pieces while the DRUM KIT row is on the page. A strip or
+  piece that is on its MPL moves its MPL level, as its own fader does. A
+  button has a green border while every one of those faders stands at its
+  level, and loses it as soon as one is moved.
+- The header's groups wrap when the console is narrow, and the four routing
+  groups under it (OUTPUT, INSTRUMENT, INPUT ROUTING, MPL SOUND) sit side
+  by side for as many as fit in a row, so the faders start higher up.
 - **XR18 state badge** — live connection state from Web Audio's channel
   count: green **XR18 ACTIVE · 18 ch out** when the board is the default
   output; amber when the XR18 is connected but not the default output;
