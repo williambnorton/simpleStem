@@ -1,3 +1,5 @@
+**Start with `genericModelPrompt.md`**: it lets any AI, in any tool, carry on this project the way its author intends.
+
 # For AI coding agents joining the project
 
 **Read `CLAUDE.md` first.** It's the operating manual — machine-role split, file format policy, naming conventions, gotchas that will bite you. Everything below points into other docs; this file is the map.
@@ -22,7 +24,7 @@ A band backing-track system. YouTube URLs → 6-stem Logic Pro separations serve
 | How a bandmate uses the app | `USER_GUIDE.md` (may not exist yet) |
 | Keyboard shortcuts + KM integration | `SHORTCUTS.md` |
 | How to smoke-test the whole thing | `REGRESSION_TEST.md` |
-| How a request is worked through, tested silently, committed and handed to Bill | `DEVCYCLE.md` |
+| How a request is worked through, tested silently, committed and handed to Bill; Bill's intent in his own words | `genericModelPrompt.md` |
 | Detailed prompts for other AIs | `prompts/` |
 
 Before writing code, skim `CLAUDE.md`'s "Which machine runs what" table and the "Conventions" section — those two answer most "why is this like this?" questions.
