@@ -27,7 +27,12 @@
    as the drums, and plays where the Bass strip is routed. Drums and Bass each have a level. − N sections + shows a song's N
    biggest kinds of section (1 to 5; library.js writes up to five). A label follows the pointer over an arc: song, artist,
    section, tempo, key. Order: slow to fast, by key (round the circle of fifths, a minor key beside its relative major),
-   sparse to busy (kick and snare hits a bar), or shuffled. The colour stays the tempo. */
+   sparse to busy (kick and snare hits a bar), or shuffled. The colour stays the tempo.
+     TONE, AND A FAVORITE BY CONTROL-CLICK (Bill 2026-12-02): "I want a tone knob to add highs or trim them" and "a way to
+   highlight a favorite drum edge for later. like a control-click puts yellow border and save these favorites". The tone dial
+   is the strips' dial (the same shelf: up to 15 dB more or less above 2 kHz) on what the spiral plays, drums and bass. A
+   control-click (or a right-click) on an arc puts it among the favorites or takes it out, without starting or stopping
+   anything; a favorite arc has a yellow border, also while its song is the chosen one. */
 (function () {
   const host = document.getElementById('drumjam-tab'), tab = document.querySelector('.tab-btn[data-tab="drumjam"]');
   if (!host || !tab) return;
@@ -39,7 +44,7 @@
   const box = mk('div', 'display:flex;flex-direction:column;gap:10px;padding:12px 14px;background:#15131c;color:#e6e6e6;border:1px solid #4b3b6b;border-radius:10px;font:13px/1.35 system-ui,sans-serif');
   box.id = 'drum-spiral'; host.insertBefore(box, document.getElementById('drum-library'));
   const S = { all: null, songs: [], favs: [], mpb: false, text: '', sel: null, on: null, busy: false, note: '', gen: 0, drawn: '', auto: 0, rev: false, passes: 4, timer: 0, turn: 0, tail: [],
-    bass: false, vol: { drums: 1, bass: 1 }, secs: 3, order: 'tempo', rank: new Map() };    // sel: { f, k }; on: { f, k, buf, bbuf, src, bsrc, T0 }; auto: 1 forward, -1 backwards
+    bass: false, vol: { drums: 1, bass: 1 }, tone: 0, secs: 3, order: 'tempo', rank: new Map() };    // sel: { f, k }; on: { f, k, buf, bbuf, src, bsrc, T0 }; auto: 1 forward, -1 backwards
   const AHEAD = 0.25;                                        // s before the loop's edge that the next section is set up
   const ROW = 'display:flex;flex-wrap:wrap;align-items:center;gap:8px';
   const head = mk('div', ROW), head2 = mk('div', ROW), body = mk('div', 'display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start');
@@ -69,7 +74,9 @@
     ['busy', 'Sparse → busy', 'By how many kick and snare hits a bar the shown sections have: the barest beats at the outside.'], ['shuffle', 'Shuffle', 'A chance order. Press again for another.']];
   const orderBox = mk('div', 'display:inline-flex'), orderBtns = {};
   ORDERS.forEach(([id, txt, tip], i) => { orderBtns[id] = btn(txt, tip, () => { S.order = id; if (id === 'shuffle') { S.rank = new Map((S.all || []).map(x => [x.f, Math.random()])); S.drawn = ''; } paint(); }, i ? SEG + (i === ORDERS.length - 1 ? ';border-radius:0 6px 6px 0' : '') : ';border-radius:6px 0 0 6px'); orderBox.appendChild(orderBtns[id]); });
-  head.append(mk('div', 'font:700 15px system-ui,sans-serif;letter-spacing:.06em;color:#e6defa;margin-right:8px', 'DRUM SPIRAL'), transport, passBox, revBtn, bassBtn, level('drums', 'Drums'), level('bass', 'Bass'));
+  const toneDial = makeToneDial('Drum spiral', () => S.tone, (t) => { S.tone = t; for (const o of Object.values(outs)) o.tone.gain.setTargetAtTime(toneDb(t), audioCtx.currentTime, 0.02); });
+  toneDial.style.cssText = 'width:auto;margin:0;color:#b9b2cc';
+  head.append(mk('div', 'font:700 15px system-ui,sans-serif;letter-spacing:.06em;color:#e6defa;margin-right:8px', 'DRUM SPIRAL'), transport, passBox, revBtn, bassBtn, level('drums', 'Drums'), level('bass', 'Bass'), toneDial);
   head2.append(secBox, mk('span', 'font:12px system-ui,sans-serif;color:#b9b2cc', 'Order'), orderBox, mpbBtn, find, note);
   const tipBox = mk('div', 'position:fixed;z-index:50;display:none;pointer-events:none;max-width:320px;padding:6px 9px;border-radius:6px;border:1px solid #4b3b6b;background:#0f0d15;color:#e6defa;font:12px/1.35 system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.5)');
   const svg = document.createElementNS(NS, 'svg'); svg.style.cssText = 'flex:1 1 560px;max-width:920px;min-width:320px;height:auto;aspect-ratio:1;touch-action:manipulation';
@@ -107,13 +114,14 @@
     }
     return flipped.get(b);
   }
-  const outs = {};                                           // stem → { g: its level, bus: where it is plugged in }
+  const outs = {};                                           // stem → { tone: the tone dial's shelf, g: its level, bus: where it is plugged in }
   function out(stem) {                                       // drums: where the Drums strip is routed; bass: where the Bass strip is
     const bus = stem === 'bass' && typeof macKitBus === 'function' ? macKitBus('bass') : window.drumJam.bus();
-    const o = outs[stem] || (outs[stem] = { g: audioCtx.createGain(), bus: null });
+    let o = outs[stem];
+    if (!o) { o = outs[stem] = { g: audioCtx.createGain(), tone: audioCtx.createBiquadFilter(), bus: null }; o.tone.type = 'highshelf'; o.tone.frequency.value = TONE_HZ; o.tone.connect(o.g); }      // the loop → tone → level → bus
     if (o.bus !== bus) { try { o.g.disconnect(); } catch (e) {} o.g.connect(bus); o.bus = bus; }
-    o.g.gain.value = S.vol[stem];
-    return o.g;
+    o.g.gain.value = S.vol[stem]; o.tone.gain.value = toneDb(S.tone);
+    return o.tone;
   }
   function source(buf, when, offset, stem) {                 // a loop, forwards or backwards as Reverse stands, from `when` on the audio clock
     const src = audioCtx.createBufferSource(); src.buffer = S.rev ? backwards(buf) : buf; src.loop = true; src.connect(out(stem));
@@ -251,7 +259,7 @@
   }
   function tipAt(e, s, x) {
     tipBox.textContent = '';
-    tipBox.append(mk('div', 'font-weight:700', s.title + (s.artist ? ' — ' + s.artist : '')), mk('div', 'color:#b9b2cc', x.kind + ' · ' + s.bpm + ' bpm' + (s.key ? ' · ' + s.key : '')));
+    tipBox.append(mk('div', 'font-weight:700', (isFav(s.f, x.kind) ? '★ ' : '') + s.title + (s.artist ? ' — ' + s.artist : '')), mk('div', 'color:#b9b2cc', x.kind + ' · ' + s.bpm + ' bpm' + (s.key ? ' · ' + s.key : '')));
     tipBox.style.display = 'block';
     tipBox.style.left = Math.min(window.innerWidth - tipBox.offsetWidth - 8, e.clientX + 14) + 'px'; tipBox.style.top = Math.min(window.innerHeight - tipBox.offsetHeight - 8, e.clientY + 16) + 'px';
   }
@@ -268,7 +276,9 @@
         for (let i = 0; i <= 4; i++) { const q = a + (b - a) * i / 4; out.push(pt(q, BAND / 2)); inn.unshift(pt(q, -BAND / 2)); }
         const p = document.createElementNS(NS, 'path'); p.setAttribute('d', 'M' + out.join('L') + 'L' + inn.join('L') + 'Z'); p.style.cursor = 'pointer';
         p.addEventListener('mousemove', (e) => tipAt(e, s, x)); p.addEventListener('mouseleave', () => { tipBox.style.display = 'none'; });
-        p.addEventListener('click', () => play(s.f, k));
+        const star = (e) => { e.preventDefault(); fav(s.f, x.kind, !isFav(s.f, x.kind)); };                  // control-click, which the Mac reports as a right-click
+        p.addEventListener('contextmenu', star);
+        p.addEventListener('click', (e) => { if (e.ctrlKey || e.metaKey) star(e); else play(s.f, k); });
         svg.appendChild(p); arcs.push({ f: s.f, k, el: p, h: hue(s.bpm) });
       });
       at += shownSecs(s).length * LEN + GAP;
@@ -297,11 +307,11 @@
     for (const a of arcs) {
       const on = S.on && S.on.f === a.f && S.on.k === a.k, song = S.sel && S.sel.f === a.f, here = song && S.sel.k === a.k, star = isFav(a.f, songOf(a.f).sec[a.k].kind);
       a.el.setAttribute('fill', on ? 'hsl(' + a.h + ',95%,66%)' : 'hsl(' + a.h + ',' + (star ? 80 : 55) + '%,' + (here ? 48 : star ? 46 : 30 + a.k * 5) + '%)');
-      a.el.setAttribute('stroke', song ? '#ffffff' : star ? '#ffd76a' : 'none'); a.el.setAttribute('stroke-width', song ? (here ? 3 : 1.8) : 1.2);
+      a.el.setAttribute('stroke', star ? '#ffd76a' : song ? '#ffffff' : 'none'); a.el.setAttribute('stroke-width', here ? 3 : star ? 2.6 : 1.8); a.star = star;
       a.el.setAttribute('opacity', hit.has(a.f) ? 1 : 0.15);
     }
-    if (S.sel) arcs.filter(a => a.f === S.sel.f).forEach(a => svg.appendChild(a.el));            // the chosen song's border on top
-    note.textContent = S.note || (S.auto ? 'Playing ' + (S.auto > 0 ? 'forward' : 'backwards') + ': each section ' + (S.passes === 1 ? 'once' : S.passes + ' times') + ', then the ' + (S.auto > 0 ? 'next' : 'one before') + ' along the spiral, song after song.' + (S.rev ? ' Reverse is on.' : '') : '') || (S.songs.length + ' songs, ' + arcs.length + ' drum sections, ' + ({ tempo: 'slowest at the outside', key: 'in key order from C at the outside', busy: 'barest beats at the outside', shuffle: 'shuffled' })[S.order] + '. Click an arc: its four bars of the song\'s drum stem loop. Click it again to stop.');
+    arcs.filter(a => a.star || (S.sel && a.f === S.sel.f)).sort((a, b) => a.star - b.star).forEach(a => svg.appendChild(a.el));      // the chosen song's border on top, the favorites' yellow above it
+    note.textContent = S.note || (S.auto ? 'Playing ' + (S.auto > 0 ? 'forward' : 'backwards') + ': each section ' + (S.passes === 1 ? 'once' : S.passes + ' times') + ', then the ' + (S.auto > 0 ? 'next' : 'one before') + ' along the spiral, song after song.' + (S.rev ? ' Reverse is on.' : '') : '') || (S.songs.length + ' songs, ' + arcs.length + ' drum sections, ' + ({ tempo: 'slowest at the outside', key: 'in key order from C at the outside', busy: 'barest beats at the outside', shuffle: 'shuffled' })[S.order] + '. Click an arc: its four bars of the song\'s drum stem loop. Click it again to stop. Control-click: a favorite, yellow border.');
     // details
     det.textContent = '';
     const s = S.sel && songOf(S.sel.f), x = s && s.sec[S.sel.k];
@@ -320,7 +330,7 @@
     // favorites
     favBox.textContent = '';
     favBox.appendChild(mk('div', 'font:700 11px system-ui,sans-serif;letter-spacing:.08em;color:#b9b2cc', 'FAVORITES' + (S.favs.length ? ' · ' + S.favs.length : '')));
-    if (!S.favs.length) favBox.appendChild(mk('div', 'color:#b9b2cc;font-size:12px', 'None yet. Choose a section and press → ★.'));
+    if (!S.favs.length) favBox.appendChild(mk('div', 'color:#b9b2cc;font-size:12px', 'None yet. Control-click an arc, or choose a section and press → ★.'));
     const row = mk('div', 'display:flex;flex-wrap:wrap;gap:6px');
     S.favs.forEach(v => {
       const fs = songOf(v.f), k = fs ? fs.sec.findIndex(y => y.kind === v.kind) : -1; if (k < 0) return;
@@ -342,5 +352,5 @@
   }
   tab.addEventListener('click', load);
   paint();
-  window.drumSpiral = { state: () => ({ songs: S.songs.length, arcs: arcs.length, sel: S.sel, on: S.on && { f: S.on.f, k: S.on.k, T0: S.on.T0, D: S.on.buf.duration, bass: !!S.on.bsrc, bassD: S.on.bbuf ? S.on.bbuf.duration : null }, favs: S.favs, busy: S.busy, note: S.note, auto: S.auto, rev: S.rev, passes: S.passes, bass: S.bass, vol: S.vol, secs: S.secs, order: S.order, first: S.songs.slice(0, 6).map(s => s.title + ' ' + s.bpm + ' ' + s.key) }), play, stop, auto, flip, bassSet };
+  window.drumSpiral = { state: () => ({ songs: S.songs.length, arcs: arcs.length, sel: S.sel, on: S.on && { f: S.on.f, k: S.on.k, T0: S.on.T0, D: S.on.buf.duration, bass: !!S.on.bsrc, bassD: S.on.bbuf ? S.on.bbuf.duration : null }, favs: S.favs, busy: S.busy, note: S.note, auto: S.auto, rev: S.rev, passes: S.passes, bass: S.bass, vol: S.vol, tone: S.tone, secs: S.secs, order: S.order, first: S.songs.slice(0, 6).map(s => s.title + ' ' + s.bpm + ' ' + s.key) }), play, stop, auto, flip, bassSet };
 })();
