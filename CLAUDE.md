@@ -35,6 +35,10 @@ metadata.json + LOGIC_QUEUE/<slug>.json) → Logic Pro Stem Splitter run
 > designed from scratch when needed. The existing `M4A/` and loops were
 > moved aside on 2026-06-27; purge later with `rm -rf`.
 
+> **2026-12-03 — more than one stemmer.** Logic Pro's Stem Splitter is no longer the only source of stems. Other
+> stemmers (first: LALAL.AI) leave candidate sets in `STEMMERS/<stemmer>/<song>/`, to be compared and adopted stem by
+> stem. The contract and the state of the work are in `stemmers/README.md`.
+
 ## Architecture roles (important)
 
 The system is split by **what it does live vs what it curates offline**, not

@@ -52,6 +52,8 @@ Not up for discussion:
 - Never start Librarian services unless `ls ~/ClaudeDrive/simpleStem/STEMS | wc -l` on the mini is above 300.
 - Never type into Logic unless a text field is known to have the focus. Take over his screen only when he has said so.
 - Code for the Performer goes to `main`. He pushes; the AI does not have his credentials.
+- Keys and passwords are his. A script reads a key from a file he made (never in the repo, never in Drive), and anything
+  that spends his money or his paid minutes has a free "plan" run first and is started by him.
 - A documentation change should also update `public/README.html` and the "simpleStemArchitecture" Google Doc. The build
   sessions of 2026-11-29 to 12-03 did neither and said so in every reply. That debt is open.
 
@@ -184,6 +186,9 @@ Another tool: add your own section 6b the first time you work here, and leave th
 - Show him what you changed in this file, in your reply.
 - Add a line to the log below.
 
+In progress (2026-12-03): other stemmers beside Logic. `stemmers/README.md` has the contract and the state: the LALAL.AI
+adapter is written, its API calls are not run yet, Bill runs the pilot of 3 to 5 songs, and comparing and adopting come after.
+
 Open offers Bill has not taken up (do not start them unprompted): the "Get down" break button; more genre buttons for the
 drum spiral; release years and genres checked against a source (`drumjam_coverage/song_tags.json` was filled in from an
 AI's memory); swing measured from the drum stems; skins; a real key change for the non-drum stems (render ahead with a pitch
@@ -192,3 +197,4 @@ filter, see the Project note of 2026-12-03).
 Log:
 
 - 2026-12-03, Claude Fable 5.2 (Cowork): file started, from `DEVCYCLE.md` of the same day.
+- 2026-12-03, Claude Fable 5.2 (Cowork): added to part 2 that the AI never holds or types Bill's keys, and to the open work the stemmer pilot (`stemmers/README.md`).
