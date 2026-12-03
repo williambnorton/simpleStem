@@ -325,7 +325,9 @@
       const acts = mk('div', 'display:flex;flex-wrap:wrap;gap:6px;align-items:center');
       const arrow = btn(star ? '★ In favorites' : '→ ★ Favorite', star ? 'Take this section out of the favorites.' : 'Move this drum section into the favorites.', () => fav(s.f, x.kind, !star)); lit(arrow, star, '#ffd76a');
       const jam = btn('→ DrumJam', 'Put this kick and snare into DrumJam\'s chosen sequence at ' + s.bpm + ' bpm and play it on DrumJam\'s sound. Its MPL shows in DrumJam.', () => { stop(); window.drumJam.usePattern({ name: s.title + ' ' + x.kind, K: x.K, S: x.S }, s.bpm); paint(); });
-      acts.append(arrow, jam); det.appendChild(acts);
+      // the transport's Loop/Stop switch once more, beside the section it plays (Bill 2026-12-02: "green loop button is then red STOP when running")
+      const go = btn(goBtn.textContent, goBtn.title, () => goBtn.click(), ';font-weight:700;min-width:84px'); lit(go, true, sounding ? '#ff5252' : '#2ecc71');
+      acts.append(go, arrow, jam); det.appendChild(acts);
     }
     // favorites
     favBox.textContent = '';
