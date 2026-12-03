@@ -1,0 +1,1201 @@
+{
+ "_about": "Original release year and one genre (Blues, Rock, Hard Rock, Jazzy, or '' for none of these / not sure) for each song of the drum spiral. Filled in by Claude on 2026-12-02 from what it knows of the songs, not looked up: correct it here and run library.js again. Live versions by the original artist carry the song's year; a cover by someone else carries the cover's year; year null = not known.",
+ "songs": {
+  "25_Or_6_To_4_HD_Chicago": {
+   "year": 1970,
+   "genre": "Rock"
+  },
+  "2_tickets_to_paradise_Eddie_Money": {
+   "year": 1977,
+   "genre": "Rock"
+  },
+  "99_9_F_Suzanne_Vega": {
+   "year": 1992,
+   "genre": ""
+  },
+  "Ain_t_No_Sunshine_Official_Audio_Bill_Withers": {
+   "year": 1971,
+   "genre": ""
+  },
+  "All_I_Wanna_Do_Sheryl_Crow": {
+   "year": 1993,
+   "genre": "Rock"
+  },
+  "All_My_Love_Remaster_Led_Zeppelin": {
+   "year": 1979,
+   "genre": "Rock"
+  },
+  "All_Right_Now_Single_Version_Free": {
+   "year": 1970,
+   "genre": "Hard Rock"
+  },
+  "Allman_Brothers_Midnight_Rider_Michael_Finley_Smith": {
+   "year": 1970,
+   "genre": "Rock"
+  },
+  "Already_Gone_Eagles": {
+   "year": 1974,
+   "genre": "Rock"
+  },
+  "Althea_2013_Remaster_Grateful_Dead": {
+   "year": 1980,
+   "genre": "Rock"
+  },
+  "American_Girl_Tom_Petty": {
+   "year": 1976,
+   "genre": "Rock"
+  },
+  "American_Idiot_Green_Day": {
+   "year": 2004,
+   "genre": "Rock"
+  },
+  "Another_Brick_In_The_Wall_-_Remastered_Pink_Floyd": {
+   "year": 1979,
+   "genre": "Rock"
+  },
+  "Any_Way_You_Want_It_Official_HD_Video_-_1980_Journey": {
+   "year": 1980,
+   "genre": "Rock"
+  },
+  "Back_in_Black_ACDC": {
+   "year": 1980,
+   "genre": "Hard Rock"
+  },
+  "Back_in_the_USSR_Beatles": {
+   "year": 1968,
+   "genre": "Rock"
+  },
+  "Bad_Moon_Rising_CCR": {
+   "year": 1969,
+   "genre": "Rock"
+  },
+  "Band_on_the_Run_ft_Dave_Grohl_Glastonbury_2022_Paul_McCartney": {
+   "year": 1973,
+   "genre": "Rock"
+  },
+  "Basket_Case_Green_Day": {
+   "year": 1994,
+   "genre": "Rock"
+  },
+  "Big_Yellow_Taxi_ft_Vanessa_Carlton_Counting_Crows": {
+   "year": 2002,
+   "genre": "Rock"
+  },
+  "Billy_Idol_-_Eyes_Without_A_Face_Billy_Idol": {
+   "year": 1983,
+   "genre": "Rock"
+  },
+  "Billy_Idol_-_Rebel_Yell_Billy_Idol": {
+   "year": 1983,
+   "genre": "Rock"
+  },
+  "Billy_Idol_-_White_Wedding_Pt_1_Billy_Idol": {
+   "year": 1982,
+   "genre": "Rock"
+  },
+  "Birthday_Remastered_2009_The_Beatles": {
+   "year": 1968,
+   "genre": "Rock"
+  },
+  "Black_Dog_Remaster_Led_Zeppelin": {
+   "year": 1971,
+   "genre": "Hard Rock"
+  },
+  "Black_Velvet_Alannah_Myles": {
+   "year": 1989,
+   "genre": "Blues"
+  },
+  "Black_Water_The_Doobie_Brothers": {
+   "year": 1974,
+   "genre": "Rock"
+  },
+  "Blondie_-_One_Way_Or_Another_1978_TopPop_TopPop": {
+   "year": 1978,
+   "genre": "Rock"
+  },
+  "Blood_Makes_Noise_Suzanne_Vega": {
+   "year": 1992,
+   "genre": ""
+  },
+  "Booker_T_The_MG_s_-_Green_Onions_Official_Audio_RHINO_Stax_Records": {
+   "year": 1962,
+   "genre": "Blues"
+  },
+  "Born_on_the_Bayou_CCR": {
+   "year": 1969,
+   "genre": "Rock"
+  },
+  "Boys_of_Summer_Don_Henley": {
+   "year": 1984,
+   "genre": "Rock"
+  },
+  "Brass_In_Pocket_Official_Music_Video_Pretenders": {
+   "year": 1979,
+   "genre": "Rock"
+  },
+  "Breakdown_Tom_Petty": {
+   "year": 1976,
+   "genre": "Rock"
+  },
+  "Bring_It_on_Home_Led_Zeppelin": {
+   "year": 1969,
+   "genre": "Blues"
+  },
+  "Bruce_Springsteen_-_Dancing_In_the_Dark_Official_Video_Bruce_Springsteen": {
+   "year": 1984,
+   "genre": "Rock"
+  },
+  "CANNED_HEAT_-_ON_THE_ROAD_AGAIN_HAAKIE48": {
+   "year": 1968,
+   "genre": "Blues"
+  },
+  "CROSBY_STILLS_NASH_Woodstock_1971_vtha_sangkulh": {
+   "year": 1970,
+   "genre": "Rock"
+  },
+  "Call_Me_The_Breeze_Lynyrd_Skynyrd": {
+   "year": 1974,
+   "genre": "Rock"
+  },
+  "Call_me_Blondie": {
+   "year": 1980,
+   "genre": "Rock"
+  },
+  "Can_t_Get_Enough_2015_Remaster_Bad_Company": {
+   "year": 1974,
+   "genre": "Hard Rock"
+  },
+  "Can_t_Let_Go_Live_from_Sound_Emporium_Studios_Robert_Plant_Alison_Krauss": {
+   "year": 2021,
+   "genre": "Rock"
+  },
+  "Can_t_Stop_Red_Hot_Chili_Peppers": {
+   "year": 2002,
+   "genre": "Rock"
+  },
+  "Cant_let_go_Lucinda_Williams": {
+   "year": 1998,
+   "genre": "Rock"
+  },
+  "Careless_Whisper_Official_Video_George_Michael": {
+   "year": 1984,
+   "genre": ""
+  },
+  "Carry_on_Wayward_Son_Kansas": {
+   "year": 1976,
+   "genre": "Rock"
+  },
+  "Cars_Remastered_2009_Gary_Numan": {
+   "year": 1979,
+   "genre": ""
+  },
+  "Cheap_Sunglasses_ZZTop": {
+   "year": 1979,
+   "genre": "Blues"
+  },
+  "Closer_To_Home_I_m_Your_Captain_Remastered_Grand_Funk_Railroad": {
+   "year": 1970,
+   "genre": "Rock"
+  },
+  "Come_Together_Beatles": {
+   "year": 1969,
+   "genre": "Rock"
+  },
+  "Communication_Breakdown_Led_Zeppelin": {
+   "year": 1969,
+   "genre": "Hard Rock"
+  },
+  "D_yer_Mak_er_Remaster_Led_Zeppelin": {
+   "year": 1973,
+   "genre": "Rock"
+  },
+  "Dance_Hall_Days_Wang_Chung": {
+   "year": 1984,
+   "genre": ""
+  },
+  "Dancing_Days_Official_Audio_Led_Zeppelin": {
+   "year": 1973,
+   "genre": "Rock"
+  },
+  "Dancing_Queen_in_E_Yayhoos_ABBA": {
+   "year": 2001,
+   "genre": "Rock"
+  },
+  "Dancing_in_the_Moonlight_Original_Recording_-_King_Harvest_KingHarvestMusic": {
+   "year": 1972,
+   "genre": "Rock"
+  },
+  "Dear_Prudence_Remastered_2009_The_Beatles": {
+   "year": 1968,
+   "genre": "Rock"
+  },
+  "Dire_Straits_-_Sultans_of_Swing_Official_Audio_RHINO": {
+   "year": 1978,
+   "genre": "Rock"
+  },
+  "Do_You_Feel_Like_We_Do_Peter_Frampton": {
+   "year": 1973,
+   "genre": "Rock"
+  },
+  "Doctor_My_Eyes_Jackson_Browne": {
+   "year": 1972,
+   "genre": "Rock"
+  },
+  "Dolly_Parton_-_Jolene_Official_Audio_Dolly_Parton": {
+   "year": 1973,
+   "genre": ""
+  },
+  "Don_t_Care_Klark_Kent": {
+   "year": 1978,
+   "genre": "Rock"
+  },
+  "Don_t_Dream_It_s_Over_Crowded_House": {
+   "year": 1986,
+   "genre": "Rock"
+  },
+  "Don_t_Let_Me_Down_Remastered_2009_The_Beatles": {
+   "year": 1969,
+   "genre": "Rock"
+  },
+  "Don_t_You_Forget_About_Me_Simple_Minds": {
+   "year": 1985,
+   "genre": "Rock"
+  },
+  "Don_t_You_Want_Me_Official_Music_Video_The_Human_League": {
+   "year": 1981,
+   "genre": ""
+  },
+  "Doo_Doo_Doo_Doo_Doo_Heartbreaker_Official_Lyric_Video_The_Rolling_Stones": {
+   "year": 1973,
+   "genre": "Rock"
+  },
+  "Dreams_Fleetwood_Mac": {
+   "year": 1977,
+   "genre": "Rock"
+  },
+  "Drift_Away_Dobie_Gray": {
+   "year": 1973,
+   "genre": ""
+  },
+  "Driven_To_Tears_The_Police": {
+   "year": 1980,
+   "genre": "Rock"
+  },
+  "Eagles_-_Life_In_The_Fast_Lane_Official_Audio_Eagles": {
+   "year": 1976,
+   "genre": "Rock"
+  },
+  "Eagles_-_Tequila_Sunrise_Official_Audio_Eagles": {
+   "year": 1973,
+   "genre": "Rock"
+  },
+  "Easy_Commodores": {
+   "year": 1977,
+   "genre": ""
+  },
+  "Easy_Groove_Backing_Track_in_A_minor_Sebastien_Zunino": {
+   "year": 2018,
+   "genre": ""
+  },
+  "Edgar_Winter_The_Edgar_Winter_Group_-_Frankenstein_Audio_Edgar_Winter": {
+   "year": 1972,
+   "genre": "Hard Rock"
+  },
+  "Elvis_Costello_-_Watching_The_Detectives_Elvis_Costello": {
+   "year": 1977,
+   "genre": "Rock"
+  },
+  "Emminence_front_Who": {
+   "year": 1982,
+   "genre": "Rock"
+  },
+  "Everybody_Wants_To_Rule_The_World_Official_Archive_Video_Tears_For_Fears": {
+   "year": 1985,
+   "genre": "Rock"
+  },
+  "Feelin_Alright_Joe_Cocker": {
+   "year": 1969,
+   "genre": "Rock"
+  },
+  "Fire_on_the_Mountain_Grateful_Dead": {
+   "year": 1978,
+   "genre": "Rock"
+  },
+  "Flagpole_Sitta_Harvey_Danger": {
+   "year": 1997,
+   "genre": "Rock"
+  },
+  "Fool_in_the_Rain_Remaster_Led_Zeppelin": {
+   "year": 1979,
+   "genre": "Rock"
+  },
+  "Franklin_Tower_Grateful_Dead": {
+   "year": 1975,
+   "genre": "Rock"
+  },
+  "Freebird_Lynyrd_Skynyrd": {
+   "year": 1973,
+   "genre": "Rock"
+  },
+  "Friend_of_the_Devil_Grateful_Dead": {
+   "year": 1970,
+   "genre": "Rock"
+  },
+  "GRAND_FUNK_RAILROAD_-_We_re_An_American_Band_therockandrolltv": {
+   "year": 1973,
+   "genre": "Hard Rock"
+  },
+  "Georgia_Satellites_-_Keep_Your_Hands_To_Yourself_Official_Music_Video_HQ_Audio_RHINO": {
+   "year": 1986,
+   "genre": "Rock"
+  },
+  "Gerry_Rafferty-_Baker_Street_LIVE_1978_Reelin_In_The_Years_Archives_ReelinInTheYears66": {
+   "year": 1978,
+   "genre": "Rock"
+  },
+  "Get_Up_Stand_Up_Bob_Marley": {
+   "year": 1973,
+   "genre": ""
+  },
+  "Gimme_Shelter_Official_Lyric_Video_The_Rolling_Stones": {
+   "year": 1969,
+   "genre": "Rock"
+  },
+  "Gimme_Three_Steps_Audio_Lynyrd_Skynyrd": {
+   "year": 1973,
+   "genre": "Rock"
+  },
+  "Going_Up_The_Country_Remastered_2005_Canned_Heat": {
+   "year": 1968,
+   "genre": "Blues"
+  },
+  "Good_Times_Bad_Times_Led_Zeppelin": {
+   "year": 1969,
+   "genre": "Hard Rock"
+  },
+  "Grateful_Dead_-_Bertha_1970_Sarah_N_Dipity": {
+   "year": 1971,
+   "genre": "Rock"
+  },
+  "Green-Eyed_Lady_Sugarloaf": {
+   "year": 1970,
+   "genre": "Rock"
+  },
+  "Hard_To_Handle_The_Black_Crowes": {
+   "year": 1990,
+   "genre": "Rock"
+  },
+  "Harvest_Moon_-_Isolated_Drums_Broom_Neil_Young": {
+   "year": 1992,
+   "genre": "Rock"
+  },
+  "Harvest_Moon_Official_Music_Video_Neil_Young": {
+   "year": 1992,
+   "genre": "Rock"
+  },
+  "Have_You_Ever_Seen_The_Rain_Creedence_Clearwater_Revival": {
+   "year": 1970,
+   "genre": "Rock"
+  },
+  "Have_a_Cigar_Pink_Floyd": {
+   "year": 1975,
+   "genre": "Rock"
+  },
+  "Heartbreaker_Led_Zeppelin": {
+   "year": 1969,
+   "genre": "Hard Rock"
+  },
+  "Heartbreaker_Pat_Benatar": {
+   "year": 1979,
+   "genre": "Hard Rock"
+  },
+  "Hey_Hey_What_Can_I_Do_Remaster_Led_Zeppelin": {
+   "year": 1970,
+   "genre": "Rock"
+  },
+  "Hey_Joe_Official_Audio_The_Jimi_Hendrix_Experience": {
+   "year": 1966,
+   "genre": "Rock"
+  },
+  "Hey_Nineteen_Steely_Dan": {
+   "year": 1980,
+   "genre": "Jazzy"
+  },
+  "Higher_Ground_Stevie_Wonder": {
+   "year": 1973,
+   "genre": ""
+  },
+  "Highway_Star_Deep_Purple": {
+   "year": 1972,
+   "genre": "Hard Rock"
+  },
+  "Highway_to_Hell_Official_Video_AC_DC": {
+   "year": 1979,
+   "genre": "Hard Rock"
+  },
+  "Hit_Me_With_Your_Best_Shot_Pat_Benatar": {
+   "year": 1980,
+   "genre": "Rock"
+  },
+  "Hold_Your_Head_Up_Audio_Argent": {
+   "year": 1972,
+   "genre": "Rock"
+  },
+  "Hot_Blooded_Foreigner": {
+   "year": 1978,
+   "genre": "Hard Rock"
+  },
+  "Hotel_California_Live_1977_Official_Video_HD_Eagles": {
+   "year": 1976,
+   "genre": "Rock"
+  },
+  "IMAGINE_1971_OFFICIAL_MUSIC_VIDEO_JOHN_LENNON": {
+   "year": 1971,
+   "genre": "Rock"
+  },
+  "I_Can_See_Clearly_Now_Official_Audio_Johnny_Nash": {
+   "year": 1972,
+   "genre": ""
+  },
+  "I_Feel_Love_1977_Remastered_Donna_Summer": {
+   "year": 1977,
+   "genre": ""
+  },
+  "I_Know_You_Rider_lyrics_City_timelapse_in_4K_Grateful_Dead": {
+   "year": 1972,
+   "genre": "Rock"
+  },
+  "I_Love_Rock_N_Roll_Joan_Jett_the_Blackhearts": {
+   "year": 1981,
+   "genre": "Rock"
+  },
+  "I_Need_To_Know_Tom_Petty_And_The_Heartbreakers": {
+   "year": 1978,
+   "genre": "Rock"
+  },
+  "I_Ran_So_Far_Away_Video_A_Flock_Of_Seagulls": {
+   "year": 1982,
+   "genre": "Rock"
+  },
+  "I_Saw_Her_Standing_There_Remastered_2009_The_Beatles": {
+   "year": 1963,
+   "genre": "Rock"
+  },
+  "I_Think_We_re_Alone_Now_Cover_Video_Billie_Joe_Armstrong_of_Green_Day": {
+   "year": 2020,
+   "genre": "Rock"
+  },
+  "I_Won_t_Back_Down_Official_Music_Video_Tom_Petty_And_The_Heartbreakers": {
+   "year": 1989,
+   "genre": "Rock"
+  },
+  "I_m_a_Believer_2006_Remaster_The_Monkees": {
+   "year": 1966,
+   "genre": "Rock"
+  },
+  "I_melt_with_you_Modern_English": {
+   "year": 1982,
+   "genre": "Rock"
+  },
+  "I_ve_Got_A_Feeling_Remastered_2009_The_Beatles": {
+   "year": 1970,
+   "genre": "Rock"
+  },
+  "If_It_Makes_You_Happy_Sheryl_Crow": {
+   "year": 1996,
+   "genre": "Rock"
+  },
+  "Immigrant_Song_Remaster_Led_Zeppelin": {
+   "year": 1970,
+   "genre": "Hard Rock"
+  },
+  "In_the_Evening_Remaster_Led_Zeppelin": {
+   "year": 1979,
+   "genre": "Hard Rock"
+  },
+  "Interstate_Love_Song_Official_Music_Video_Stone_Temple_Pilots": {
+   "year": 1994,
+   "genre": "Rock"
+  },
+  "Is_She_Really_Going_Out_With_Him_Joe_Jackson": {
+   "year": 1978,
+   "genre": "Rock"
+  },
+  "It_s_A_Long_Way_To_The_Top_Official_Music_Video_Full_HD_Remaster_Resync_and_Upscale_AC_DC": {
+   "year": 1975,
+   "genre": "Hard Rock"
+  },
+  "James_Gang_Funk_49_on_the_Howard_Stern_Show_2006_The_Howard_Stern_Show": {
+   "year": 1970,
+   "genre": "Rock"
+  },
+  "Jane_Jefferson_Starship": {
+   "year": 1979,
+   "genre": "Rock"
+  },
+  "Jet_Airliner_Steve_Miller_Band": {
+   "year": 1977,
+   "genre": "Rock"
+  },
+  "Jimmy_Eat_World_-_The_Middle_4K_Official_Music_Video_Jimmy_Eat_World": {
+   "year": 2001,
+   "genre": "Rock"
+  },
+  "John_Lennon_Plastic_Ono_Band_official_music_video_HD_POWER_TO_THE_PEOPLE_Ultimate_Mix_2020": {
+   "year": 1971,
+   "genre": "Rock"
+  },
+  "John_Mayer_Phil_I_Know_You_Rider": {
+   "year": null,
+   "genre": "Rock"
+  },
+  "Johnny_Rivers_-_Secret_Agent_Man_Lyrics_14Undertaker31": {
+   "year": 1966,
+   "genre": "Rock"
+  },
+  "Josie_Steely_Dan": {
+   "year": 1977,
+   "genre": "Jazzy"
+  },
+  "Jumpin_Jack_Flash_Official_Video_4K_The_Rolling_Stones": {
+   "year": 1968,
+   "genre": "Rock"
+  },
+  "Just_What_I_Needed_The_Cars": {
+   "year": 1978,
+   "genre": "Rock"
+  },
+  "KT_Tunstall_-_Suddenly_I_See_Larger_Than_Life_Version_kttunstallofficial": {
+   "year": 2004,
+   "genre": "Rock"
+  },
+  "Kiss_Me_Official_Music_Video_Sixpence_None_The_Richer": {
+   "year": 1997,
+   "genre": ""
+  },
+  "Knockin_On_Heaven_s_Door_Official_Audio_Bob_Dylan": {
+   "year": 1973,
+   "genre": "Rock"
+  },
+  "La_Grange_Live_From_Gruene_Hall_Stages_ZZ_Top": {
+   "year": 1973,
+   "genre": "Blues"
+  },
+  "La_La_Intro_Outro_Rough_Mix_Led_Zeppelin": {
+   "year": 1969,
+   "genre": "Rock"
+  },
+  "Lawyers_Guns_and_Money_Warren_Zevon": {
+   "year": 1978,
+   "genre": "Rock"
+  },
+  "Lazy_Deep_Purple": {
+   "year": 1972,
+   "genre": "Hard Rock"
+  },
+  "Learn_To_Fly_Official_HD_Video_Foo_Fighters": {
+   "year": 1999,
+   "genre": "Rock"
+  },
+  "Leather_And_Lace_Official_Audio_Stevie_Nicks_Don_Henley": {
+   "year": 1981,
+   "genre": "Rock"
+  },
+  "Lido_Shuffle_2023_Remaster_Boz_Scaggs": {
+   "year": 1976,
+   "genre": "Rock"
+  },
+  "Life_During_Wartime_2003_Remaster_Talking_Heads": {
+   "year": 1979,
+   "genre": "Rock"
+  },
+  "Like_a_Hurricane_2003_Remaster_Neil_Young": {
+   "year": 1977,
+   "genre": "Rock"
+  },
+  "Like_a_Rolling_Stone_Official_Audio_Bob_Dylan": {
+   "year": 1965,
+   "genre": "Rock"
+  },
+  "Little_Wing_Official_Audio_The_Jimi_Hendrix_Experience": {
+   "year": 1967,
+   "genre": "Rock"
+  },
+  "Living_Loving_Maid_She_s_Just_a_Woman_Led_Zeppelin": {
+   "year": 1969,
+   "genre": "Hard Rock"
+  },
+  "Lola_Official_Music_Video_The_Kinks": {
+   "year": 1970,
+   "genre": "Rock"
+  },
+  "Long_Hard_Ride_The_Marshall_Tucker_Band": {
+   "year": 1976,
+   "genre": "Rock"
+  },
+  "Longview_Official_Music_Video_4K_Upgrade_Green_Day": {
+   "year": 1994,
+   "genre": "Rock"
+  },
+  "Loser_Official_Music_Video_Beck": {
+   "year": 1993,
+   "genre": "Rock"
+  },
+  "Lullaby_The_Cure": {
+   "year": 1989,
+   "genre": "Rock"
+  },
+  "METERS_Cissy_Strut_funkgetier": {
+   "year": 1969,
+   "genre": ""
+  },
+  "Mad_World_Official_Music_Video_Tears_For_Fears": {
+   "year": 1982,
+   "genre": ""
+  },
+  "Magic_Man_Heart": {
+   "year": 1975,
+   "genre": "Rock"
+  },
+  "Mary_Jane_s_Last_Dance_Official_Music_Video_Tom_Petty_And_The_Heartbreakers": {
+   "year": 1993,
+   "genre": "Rock"
+  },
+  "Message_Of_Love_Official_Music_Video_Pretenders": {
+   "year": 1981,
+   "genre": "Rock"
+  },
+  "Middle_of_the_Road_Pretenders": {
+   "year": 1983,
+   "genre": "Rock"
+  },
+  "Midnight_Rambler_Live_-_OFFICIAL_The_Rolling_Stones": {
+   "year": 1969,
+   "genre": "Blues"
+  },
+  "Midnight_Rider_The_Allman_Brothers_Band": {
+   "year": 1970,
+   "genre": "Rock"
+  },
+  "Miss_You_-_OFFICIAL_PROMO_The_Rolling_Stones": {
+   "year": 1978,
+   "genre": "Rock"
+  },
+  "Misty_Mountain_Hop_Led_Zeppelin": {
+   "year": 1971,
+   "genre": "Hard Rock"
+  },
+  "Moby_Dick_Led_Zeppelin": {
+   "year": 1969,
+   "genre": "Hard Rock"
+  },
+  "Money_The_Flying_Lizards": {
+   "year": 1979,
+   "genre": ""
+  },
+  "My_Generation_The_Who": {
+   "year": 1965,
+   "genre": "Rock"
+  },
+  "Mystery_Acheivement_Pretenders": {
+   "year": 1980,
+   "genre": "Rock"
+  },
+  "NEEDTOBREATHE_-_GREAT_NIGHT_feat_Shovels_Rope_Official_Audio_NEEDTOBREATHE": {
+   "year": 2016,
+   "genre": "Rock"
+  },
+  "NIN_Cars_with_Gary_Numan_London_7_15_09_HD_Nine_Inch_Nails": {
+   "year": 2009,
+   "genre": "Rock"
+  },
+  "New_Soul_Official_Video_Yael_Naim": {
+   "year": 2007,
+   "genre": ""
+  },
+  "No_Rain_Blind_Melon": {
+   "year": 1992,
+   "genre": "Rock"
+  },
+  "Not_Fragile_Bachman-Turner_Overdrive": {
+   "year": 1974,
+   "genre": "Hard Rock"
+  },
+  "Ohio_Neil_Young": {
+   "year": 1970,
+   "genre": "Rock"
+  },
+  "One_Bourbon_One_Scotch_One_Beer_George_Thorogood_The_Destroyers": {
+   "year": 1977,
+   "genre": "Blues"
+  },
+  "Over_the_Hills_and_Far_Away_Remaster_Led_Zeppelin": {
+   "year": 1973,
+   "genre": "Rock"
+  },
+  "Oye_Como_Va_Official_Audio_Santana": {
+   "year": 1970,
+   "genre": "Rock"
+  },
+  "Papa_Was_A_Rollin_Stone_The_Temptations": {
+   "year": 1972,
+   "genre": ""
+  },
+  "Paperback_Writer_Remastered_2015_The_Beatles": {
+   "year": 1966,
+   "genre": "Rock"
+  },
+  "Pearl_Jam_with_Sting_Driven_To_Tears": {
+   "year": null,
+   "genre": "Rock"
+  },
+  "Personal_Jesus_Official_Video_Depeche_Mode": {
+   "year": 1989,
+   "genre": "Rock"
+  },
+  "Pete_Seeger_-_This_Land_Is_Your_Land_Unreleased_Official_Audio_Smithsonian_Folkways": {
+   "year": null,
+   "genre": ""
+  },
+  "Pictures_of_Matchstick_Men_Status_Quo": {
+   "year": 1968,
+   "genre": "Rock"
+  },
+  "Pink_Floyd_Another_Brick_In_The_Wall_Parts_I-II-III_These_Dark_Sets": {
+   "year": 1979,
+   "genre": "Rock"
+  },
+  "Power_To_The_People_Remastered_John_Lennon": {
+   "year": 1971,
+   "genre": "Rock"
+  },
+  "Pretzel_Logic_Steely_Dan": {
+   "year": 1974,
+   "genre": "Jazzy"
+  },
+  "Psycho_Killer_Talking_Heads": {
+   "year": 1977,
+   "genre": "Rock"
+  },
+  "Pump_It_Up_Elvis_Costello_The_Attractions": {
+   "year": 1978,
+   "genre": "Rock"
+  },
+  "Queen_-_Crazy_Little_Thing_Called_Love_Official_Video_Remastered_Queen_Official": {
+   "year": 1979,
+   "genre": "Rock"
+  },
+  "Queen_Bohemian_Rhapsody_Official_Video_Remastered_Queen_Official": {
+   "year": 1975,
+   "genre": "Rock"
+  },
+  "Radar_Love_Golden_Earring": {
+   "year": 1973,
+   "genre": "Hard Rock"
+  },
+  "Ramble_On_Led_Zeppelin": {
+   "year": 1969,
+   "genre": "Rock"
+  },
+  "Ramblin_Man_Lyric_Video_The_Allman_Brothers_Band": {
+   "year": 1973,
+   "genre": "Rock"
+  },
+  "Ray_Parker_Jr_-_Ghostbusters_Lyrics_Vibe_Music": {
+   "year": 1984,
+   "genre": ""
+  },
+  "Rebel_Rebel_2016_Remaster_David_Bowie": {
+   "year": 1974,
+   "genre": "Rock"
+  },
+  "Reelin_In_The_Years_Steely_Dan": {
+   "year": 1972,
+   "genre": "Jazzy"
+  },
+  "Relax_Frankie_Goes_To_Hollywood": {
+   "year": 1983,
+   "genre": ""
+  },
+  "Revolution_The_Beatles": {
+   "year": 1968,
+   "genre": "Rock"
+  },
+  "Rikki_Don_t_Lose_That_Number_Steely_Dan": {
+   "year": 1974,
+   "genre": "Jazzy"
+  },
+  "Ringo_Starr_It_Don_t_Come_Easy_Starr_1971_davidhertzberg1": {
+   "year": 1971,
+   "genre": "Rock"
+  },
+  "Roadhouse_Blues_The_Doors": {
+   "year": 1970,
+   "genre": "Blues"
+  },
+  "Rock_and_Roll_Led_Zeppelin": {
+   "year": 1971,
+   "genre": "Hard Rock"
+  },
+  "Rockin_in_the_Free_World_Neil_Young": {
+   "year": 1989,
+   "genre": "Rock"
+  },
+  "Roundabout_2024_Remaster_Yes": {
+   "year": 1971,
+   "genre": "Rock"
+  },
+  "Roxy_Music_Love_is_the_Drug_Live_at_Wembley_18_October_1975_Nacho_Video": {
+   "year": 1975,
+   "genre": "Rock"
+  },
+  "Run_Like_Hell_Pink_Floyd": {
+   "year": 1979,
+   "genre": "Rock"
+  },
+  "Runnin_Down_A_Dream_Official_Music_Video_Tom_Petty_And_The_Heartbreakers": {
+   "year": 1989,
+   "genre": "Rock"
+  },
+  "SNL_Blues_Brothers_Soul_Man": {
+   "year": 1978,
+   "genre": ""
+  },
+  "Save_It_For_Later_Official_Video_HD_English_Beat": {
+   "year": 1982,
+   "genre": "Rock"
+  },
+  "Secret_Agent_Man_Lyrics_Johnny_Rivers": {
+   "year": 1966,
+   "genre": "Rock"
+  },
+  "Seventeen_Stevie_Nicks": {
+   "year": 1981,
+   "genre": "Rock"
+  },
+  "Shake_It_Off_Taylor_Swift": {
+   "year": 2014,
+   "genre": ""
+  },
+  "Slave_Rolling_Stones": {
+   "year": 1981,
+   "genre": "Rock"
+  },
+  "Smoke_on_the_Water_Deep_Purple": {
+   "year": 1972,
+   "genre": "Hard Rock"
+  },
+  "Smooth_Operator_-_Official_-_1984_Sade": {
+   "year": 1984,
+   "genre": "Jazzy"
+  },
+  "Spooky_Atlanta_Rhythm_Section": {
+   "year": 1979,
+   "genre": "Jazzy"
+  },
+  "Stairway_To_Heaven_Official_Audio_Led_Zeppelin": {
+   "year": 1971,
+   "genre": "Rock"
+  },
+  "Stay_with_Me_Rod_Stewart": {
+   "year": 1971,
+   "genre": "Rock"
+  },
+  "Steely_Dan_Pretzel_Logic_martmane73": {
+   "year": 1974,
+   "genre": "Jazzy"
+  },
+  "Stevie_Nicks_-_Edge_of_Seventeen_Official_Music_Video_Stevie_Nicks": {
+   "year": 1981,
+   "genre": "Rock"
+  },
+  "Still_The_Same_Remastered_2011_Bob_Seger_The_Silver_Bullet_Band": {
+   "year": 1978,
+   "genre": "Rock"
+  },
+  "Stop_Draggin_My_Heart_Around_with_Tom_Petty_and_The_Heartbreakers_2016_Remaster_Stevie_Nicks_Tom_Petty_and_The_Heartbreakers": {
+   "year": 1981,
+   "genre": "Rock"
+  },
+  "Stormy_Monday_At_Fillmore_East_1971_The_Allman_Brothers_Band": {
+   "year": 1971,
+   "genre": "Blues"
+  },
+  "Stray_Cat_Strut_Official_Music_Video_Stray_Cats": {
+   "year": 1981,
+   "genre": "Jazzy"
+  },
+  "Sugarloaf_The_Midnight_Special_Don_t_Call_Us_We_ll_Call_You": {
+   "year": 1974,
+   "genre": "Rock"
+  },
+  "Sunday_Papers_Joe_Jackson": {
+   "year": 1979,
+   "genre": "Rock"
+  },
+  "Superstition_Stevie_Wonder": {
+   "year": 1972,
+   "genre": ""
+  },
+  "Surrender_Official_Audio_Cheap_Trick": {
+   "year": 1978,
+   "genre": "Rock"
+  },
+  "SuzieQ_CCR": {
+   "year": 1968,
+   "genre": "Rock"
+  },
+  "Sweet_Emotion_Aerosmith": {
+   "year": 1975,
+   "genre": "Hard Rock"
+  },
+  "Sweet_Home_Alabama_-_7_2_1977_-_Oakland_Coliseum_Stadium_Lynyrd_Skynyrd": {
+   "year": 1974,
+   "genre": "Rock"
+  },
+  "Sweet_Home_Alabama_Lynyrd_Skynyrd": {
+   "year": 1974,
+   "genre": "Rock"
+  },
+  "Swingtown_Steve_Miller_Band": {
+   "year": 1977,
+   "genre": "Rock"
+  },
+  "Sympathy_For_The_Devil_Official_Video_4K_The_Rolling_Stones": {
+   "year": 1968,
+   "genre": "Rock"
+  },
+  "TLC_-_Waterfalls_Official_HD_Video_TLC": {
+   "year": 1994,
+   "genre": ""
+  },
+  "T_N_T_Official_Audio_AC_DC": {
+   "year": 1975,
+   "genre": "Hard Rock"
+  },
+  "Tainted_Love_Official_Music_Video_Soft_Cell": {
+   "year": 1981,
+   "genre": ""
+  },
+  "Take_It_Easy_Live_on_MTV_1994_Official_Video_HD_Eagles": {
+   "year": 1972,
+   "genre": "Rock"
+  },
+  "Take_The_Money_And_Run_Steve_Miller_Band": {
+   "year": 1976,
+   "genre": "Rock"
+  },
+  "Take_a_walk_on_the_wild_side_Lou_Reed": {
+   "year": 1972,
+   "genre": "Rock"
+  },
+  "Tangerine_Remaster_Led_Zeppelin": {
+   "year": 1970,
+   "genre": "Rock"
+  },
+  "Tangled_up_in_Blue_Official_Audio_Bob_Dylan": {
+   "year": 1975,
+   "genre": "Rock"
+  },
+  "Taxman_Live_In_Tokyo_1991_George_Harrison": {
+   "year": 1966,
+   "genre": "Rock"
+  },
+  "Thank_You_Led_Zeppelin": {
+   "year": 1969,
+   "genre": "Rock"
+  },
+  "The_Beatles_-_A_Day_In_The_Life_Official_Video_The_Beatles": {
+   "year": 1967,
+   "genre": "Rock"
+  },
+  "The_Beatles_-_Here_Comes_The_Sun_Official_Music_Video_2019_Mix_The_Beatles": {
+   "year": 1969,
+   "genre": "Rock"
+  },
+  "The_Black_Crowes_Hard_To_Handle_1990_HQ_Larry_Hinze": {
+   "year": 1990,
+   "genre": "Rock"
+  },
+  "The_Boys_Are_Back_In_Town_Thin_Lizzy": {
+   "year": 1976,
+   "genre": "Hard Rock"
+  },
+  "The_Break_Up_Song_The_Greg_Kihn_Band": {
+   "year": 1981,
+   "genre": "Rock"
+  },
+  "The_Devil_Went_Down_to_Georgia_The_Charlie_Daniels_Band": {
+   "year": 1979,
+   "genre": "Rock"
+  },
+  "The_Distance_Official_HD_Video_CAKE": {
+   "year": 1996,
+   "genre": "Rock"
+  },
+  "The_Fish_Schindleria_Praematurus_2008_Remaster_Yes": {
+   "year": 1971,
+   "genre": "Rock"
+  },
+  "The_Hokey_Pokey_Ray_Anthony": {
+   "year": 1953,
+   "genre": ""
+  },
+  "The_Lemon_Song_Led_Zeppelin": {
+   "year": 1969,
+   "genre": "Blues"
+  },
+  "The_Ocean_Official_Audio_Led_Zeppelin": {
+   "year": 1973,
+   "genre": "Hard Rock"
+  },
+  "The_Rover_Remaster_Official_Audio_Led_Zeppelin": {
+   "year": 1975,
+   "genre": "Hard Rock"
+  },
+  "The_Truth_Official_Music_Video_Megan_Woods": {
+   "year": 2023,
+   "genre": ""
+  },
+  "The_Weight_Remastered_2000_The_Band": {
+   "year": 1968,
+   "genre": "Rock"
+  },
+  "These_Boots_Are_Made_For_Walkin_Official_Video_Nancy_Sinatra": {
+   "year": 1966,
+   "genre": ""
+  },
+  "This_Little_Light_Of_Mine_Live_Audio_Sam_Cooke": {
+   "year": 1964,
+   "genre": ""
+  },
+  "Three_Little_Birds_Official_Music_Video_Bob_Marley_The_Wailers": {
+   "year": 1977,
+   "genre": ""
+  },
+  "Tim_Pierce_Rhett_Shull_Dreams_Fleetwood_Mac_Rhett_Shull": {
+   "year": 2023,
+   "genre": "Rock"
+  },
+  "Torn_Official_Video_Natalie_Imbruglia": {
+   "year": 1997,
+   "genre": "Rock"
+  },
+  "U2_-_I_Will_Follow_U2": {
+   "year": 1980,
+   "genre": "Rock"
+  },
+  "U2_-_Two_Hearts_Beat_As_One_Official_Music_Video_U2": {
+   "year": 1983,
+   "genre": "Rock"
+  },
+  "Up_On_Cripple_Creek_Remastered_2000_The_Band": {
+   "year": 1969,
+   "genre": "Rock"
+  },
+  "Us_and_Them_Pink_Floyd": {
+   "year": 1973,
+   "genre": "Rock"
+  },
+  "Valerie_-_Amy_Winehouse_Lyrics_Pillow": {
+   "year": 2007,
+   "genre": ""
+  },
+  "Valerie_Official_Video_Mark_Ronson_ft_Amy_Winehouse": {
+   "year": 2007,
+   "genre": ""
+  },
+  "Voices_Carry_Til_Tuesday": {
+   "year": 1985,
+   "genre": "Rock"
+  },
+  "Walk_Like_A_Man_You_Can_Call_Me_Your_Man_Remastered_2002_Grand_Funk_Railroad": {
+   "year": 1973,
+   "genre": "Hard Rock"
+  },
+  "Walking_On_Sunshine_Official_Music_Video_Katrina_The_Waves": {
+   "year": 1985,
+   "genre": "Rock"
+  },
+  "Warren_Zevon_-_Werewolves_of_London_Official_Audio_RHINO": {
+   "year": 1978,
+   "genre": "Rock"
+  },
+  "Watching_the_Detectives_Elvis_Costello": {
+   "year": 1977,
+   "genre": "Rock"
+  },
+  "We_re_An_American_Band_Remastered_2002_Grand_Funk_Railroad": {
+   "year": 1973,
+   "genre": "Hard Rock"
+  },
+  "What_I_Like_About_You_The_Romantics": {
+   "year": 1980,
+   "genre": "Rock"
+  },
+  "What_Is_Life_George_Harrison": {
+   "year": 1970,
+   "genre": "Rock"
+  },
+  "What_Is_and_What_Should_Never_Be_Led_Zeppelin": {
+   "year": 1969,
+   "genre": "Rock"
+  },
+  "Wheel_in_the_Sky_Official_HD_Video_-_1978_Journey": {
+   "year": 1978,
+   "genre": "Rock"
+  },
+  "While_My_Guitar_Gently_Weeps_2018_Mix_The_Beatles": {
+   "year": 1968,
+   "genre": "Rock"
+  },
+  "Whip_It_Devo": {
+   "year": 1980,
+   "genre": "Rock"
+  },
+  "Wild_Night_Van_Morrison": {
+   "year": 1971,
+   "genre": "Rock"
+  },
+  "Wild_World_Cat_Stevens": {
+   "year": 1970,
+   "genre": "Rock"
+  },
+  "Won_t_Get_Fooled_Again_Shepperton_Studios_1978_The_Who": {
+   "year": 1971,
+   "genre": "Rock"
+  },
+  "Workin_For_A_Livin_Huey_Lewis_The_News": {
+   "year": 1982,
+   "genre": "Rock"
+  },
+  "You_Belong_With_Me_Taylor_Swift": {
+   "year": 2008,
+   "genre": ""
+  },
+  "You_Shook_Me_All_Night_Long_Official_4K_Video_AC_DC": {
+   "year": 1980,
+   "genre": "Hard Rock"
+  },
+  "You_Wreck_Me_Official_Music_Video_Tom_Petty": {
+   "year": 1994,
+   "genre": "Rock"
+  },
+  "You_re_No_Good_Linda_Ronstadt": {
+   "year": 1974,
+   "genre": "Rock"
+  },
+  "david_bowie_-_Heroes_lyrics_Wind_Music": {
+   "year": 1977,
+   "genre": "Rock"
+  },
+  "david_bowie_-_heroes_album_version_OWADC": {
+   "year": 1977,
+   "genre": "Rock"
+  },
+  "money_pink_floyd": {
+   "year": 1973,
+   "genre": "Rock"
+  }
+ }
+}

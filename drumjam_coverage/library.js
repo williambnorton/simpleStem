@@ -32,6 +32,9 @@ for (const r of songs) {
    t and t1 are where those bars start and end in the drum stem, on the song's beat grid, so they loop.
    2026-12-02: up to five kinds a song (the spiral shows as many as its "sections" control says), and the song's key (from its
    kick MPL, kept in kit/ by extract.js) for the spiral's order by key. */
+/* 2026-12-02: the song's release year and genre for the spiral's filter buttons and its Newest / Oldest orders, from
+   song_tags.json beside this file (filled in by Claude from what it knows of the songs; correct it there). */
+const TAGS = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'song_tags.json'), 'utf8')).songs || {}; } catch (e) { return {}; } })();
 const keyOf = (song) => { try { return String(JSON.parse(fs.readFileSync(path.join(__dirname, 'kit', song, 'kick_MPL.json'), 'utf8')).key || ''); } catch (e) { return ''; } };
 const spiral = [];
 for (const r of songs) {
@@ -51,7 +54,7 @@ for (const r of songs) {
     sec.push({ kind: k.kind, id: K.join() + '|' + S.join(), K, S, t: r.tb[best.i], t1: r.tb[best.i + best.n], n: best.n, even: Math.round(best.score), bars: k.bars });
     if (sec.length === 5) break;
   }
-  if (sec.length) spiral.push({ f: r.song, title: r.name || r.song, artist: r.artist || '', bpm: Math.round(r.bpm || 120), mpb: !!r.mpb, key: keyOf(r.song), of: r.seq.length, sec });
+  if (sec.length) spiral.push({ f: r.song, title: r.name || r.song, artist: r.artist || '', bpm: Math.round(r.bpm || 120), mpb: !!r.mpb, key: keyOf(r.song), year: (TAGS[r.song] || {}).year || null, genre: (TAGS[r.song] || {}).genre || '', of: r.seq.length, sec });
 }
 spiral.sort((a, b) => a.bpm - b.bpm || a.title.localeCompare(b.title));
 const list = [...pats.values()].map(p => {

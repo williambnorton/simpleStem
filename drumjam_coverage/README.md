@@ -16,6 +16,9 @@ drummers on the recordings play. Run from this folder, on the Performer:
 - `score.js` reads DrumJam's beats from the real code (`drum-feel.js`, the TREE of `drum-jam.js`), with the Busy slider in steps
   of 5% and the Swing slider at 0, 25, 50, 75, 100%, and compares. `coverage.json` has one record per song.
 - `explore.js` lists the bars that would add most, one fixed bar at a time.
+- `song_tags.json`: each spiral song's original release year and genre (Blues, Rock, Hard Rock, Jazzy, or empty), filled in by Claude on
+  2026-12-02 from what it knows of the songs, not looked up. `library.js` copies them into `spiral` for the filter buttons and the
+  Newest / Oldest orders. Correct a song there and run `library.js` again.
 - `library.js <Drive>/ClaudeDrive/simpleStem/DRUM_PATTERNS.json` writes the SONG GROOVES of the DrumJam tab from `bars.json`:
   each song's groove, with the time in the song where its drum stem plays it; and the DRUM SPIRAL (`spiral`): each song's key and up to five (three until 2026-12-02; the first three are unchanged) of its
   biggest kinds of section with drums, and the four bars of each to loop. Run `extract.js` first.

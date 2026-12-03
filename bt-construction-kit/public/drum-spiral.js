@@ -32,7 +32,17 @@
    highlight a favorite drum edge for later. like a control-click puts yellow border and save these favorites". The tone dial
    is the strips' dial (the same shelf: up to 15 dB more or less above 2 kHz) on what the spiral plays, drums and bass. A
    control-click (or a right-click) on an arc puts it among the favorites or takes it out, without starting or stopping
-   anything; a favorite arc has a yellow border, also while its song is the chosen one. */
+   anything; a favorite arc has a yellow border, also while its song is the chosen one.
+     FILTERS, MORE ORDERS, THE WALK'S DIRECTION, OVER TO THE SONG (Bill 2026-12-02): "filter buttons to reduce the # of song
+   sections. Blues, Rock, Hard Rock, Jazzy, 60's,70's,80s, 90's 00's 10's 20's Unknown genre", "an 'ordering' by default (the way
+   it is now), and add sortByPlayCount, sortByNewest, sortByOldest", "playForward to play each section in turn from inside to
+   outside the spiral" (and Play backwards from the outside to the inside), and "an easy way to click over to the song in loop
+   mode over the currently playing section". The genre and the release year of a song come with the spiral (library.js takes
+   them from drumjam_coverage/song_tags.json, which Claude filled in from what it knows of the songs). Genre buttons add up
+   (Blues or Rock), decade buttons add up, and a song has to pass both rows; All clears them. Play count is the player's count
+   of the song (songLibrary). Newest and Oldest go by the release year. "→ Song, LOOPER on" stops the spiral and hands the
+   section to the player as a LoopList button would: the song loads, plays from those bars and the LOOPER takes the section of
+   the song they are in. */
 (function () {
   const host = document.getElementById('drumjam-tab'), tab = document.querySelector('.tab-btn[data-tab="drumjam"]');
   if (!host || !tab) return;
@@ -44,18 +54,18 @@
   const box = mk('div', 'display:flex;flex-direction:column;gap:10px;padding:12px 14px;background:#15131c;color:#e6e6e6;border:1px solid #4b3b6b;border-radius:10px;font:13px/1.35 system-ui,sans-serif');
   box.id = 'drum-spiral'; host.insertBefore(box, document.getElementById('drum-library'));
   const S = { all: null, songs: [], favs: [], mpb: false, text: '', sel: null, on: null, busy: false, note: '', gen: 0, drawn: '', auto: 0, rev: false, passes: 4, timer: 0, turn: 0, tail: [],
-    bass: false, vol: { drums: 1, bass: 1 }, tone: 0, secs: 3, order: 'tempo', rank: new Map() };    // sel: { f, k }; on: { f, k, buf, bbuf, src, bsrc, T0 }; auto: 1 forward, -1 backwards
+    bass: false, vol: { drums: 1, bass: 1 }, tone: 0, secs: 3, order: 'tempo', rank: new Map(), genres: new Set(), decades: new Set() };    // sel: { f, k }; on: { f, k, buf, bbuf, src, bsrc, T0 }; auto: 1 forward, -1 backwards
   const AHEAD = 0.25;                                        // s before the loop's edge that the next section is set up
   const ROW = 'display:flex;flex-wrap:wrap;align-items:center;gap:8px';
-  const head = mk('div', ROW), head2 = mk('div', ROW), body = mk('div', 'display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start');
+  const head = mk('div', ROW), head2 = mk('div', ROW), head3 = mk('div', ROW), body = mk('div', 'display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start');
   const mpbBtn = btn('MPB songs only', 'Only the songs on the band\'s songlist: fewer and bigger arcs.', () => { S.mpb = !S.mpb; paint(); });
   const find = mk('input', 'flex:0 1 220px;padding:5px 8px;border-radius:6px;border:1px solid #4b3b6b;background:#0f0d15;color:#e6defa;font:13px system-ui,sans-serif'); find.type = 'search'; find.placeholder = 'Find a song or artist';
   find.addEventListener('input', () => { S.text = find.value.trim().toLowerCase(); paint(); });
   const note = mk('div', 'font-size:12px;color:#b9b2cc;flex:1 1 300px');
   const SEG = ';border-radius:0;margin-left:-1px';
-  const backBtn = btn('◀◀ Play backwards', 'Walk the spiral outwards: the section plays its number of times, then the section before, then the songs before it. Starts at the chosen section, or in the middle. Press it again to stay on the section.', () => auto(-1), ';border-radius:6px 0 0 6px');
+  const backBtn = btn('◀◀ Play backwards', 'Walk the spiral from the outside to the inside: the section plays its number of times, then the next one inwards, song after song, to the middle. Starts at the chosen section, or at the outside. Press it again to stay on the section.', () => auto(-1), ';border-radius:6px 0 0 6px');
   const goBtn = btn('▶ Loop', 'Green: loop the chosen section (with nothing chosen, the outermost one). Red: stop.', () => { if (S.on || S.busy) { S.auto = 0; stop(); paint(); } else hold(); }, SEG + ';font-weight:700;min-width:84px');
-  const fwdBtn = btn('▶▶ Play forward', 'Walk the spiral inwards: the section plays its number of times, then the song\'s other sections, then the next songs. Starts at the chosen section, or at the outside. Press it again to stay on the section.', () => auto(1), SEG + ';border-radius:0 6px 6px 0');
+  const fwdBtn = btn('▶▶ Play forward', 'Walk the spiral from the inside to the outside: the section plays its number of times, then the next one outwards, song after song, to the outer end. Starts at the chosen section, or in the middle. Press it again to stay on the section.', () => auto(1), SEG + ';border-radius:0 6px 6px 0');
   const transport = mk('div', 'display:inline-flex'); transport.append(backBtn, goBtn, fwdBtn);
   const stepper = (tip, down, up) => { const w = mk('div', 'display:inline-flex;align-items:center;gap:4px'), l = mk('span', 'min-width:30px;text-align:center;font:700 13px system-ui,sans-serif;color:#e6defa'); w.title = tip; w.append(btn('−', tip, down, ';padding:5px 9px'), l, btn('+', tip, up, ';padding:5px 9px')); w.lbl = l; return w; };
   const passSet = (n) => { S.passes = Math.max(1, Math.min(32, n)); arm(); paint(); };
@@ -70,18 +80,30 @@
     r.addEventListener('input', () => { S.vol[stem] = r.value / 100; v.textContent = r.value + '%'; if (outs[stem]) outs[stem].g.gain.setTargetAtTime(S.vol[stem], audioCtx.currentTime, 0.01); });
     v.textContent = '100%'; w.append(name, r, v); return w;
   };
-  const ORDERS = [['tempo', 'Slow → fast', 'By tempo: the slowest song at the outside.'], ['key', 'Key', 'By key, round the circle of fifths from C; a minor key sits beside its relative major (A minor by C major), so neighbours share their notes.'],
-    ['busy', 'Sparse → busy', 'By how many kick and snare hits a bar the shown sections have: the barest beats at the outside.'], ['shuffle', 'Shuffle', 'A chance order. Press again for another.']];
+  const ORDERS = [['tempo', 'Default', 'The order the spiral starts in: by tempo, the slowest song at the outside.'], ['key', 'Key', 'By key, round the circle of fifths from C; a minor key sits beside its relative major (A minor by C major), so neighbours share their notes.'],
+    ['busy', 'Sparse → busy', 'By how many kick and snare hits a bar the shown sections have: the barest beats at the outside.'], ['shuffle', 'Shuffle', 'A chance order. Press again for another.'],
+    ['plays', 'Play count', 'By how often the song has been played in the player: the most played at the outside, the never played in the middle.'], ['newest', 'Newest', 'By the song\'s release year: the newest at the outside. Songs without a year go to the middle.'], ['oldest', 'Oldest', 'By the song\'s release year: the oldest at the outside. Songs without a year go to the middle.']];
   const orderBox = mk('div', 'display:inline-flex'), orderBtns = {};
   ORDERS.forEach(([id, txt, tip], i) => { orderBtns[id] = btn(txt, tip, () => { S.order = id; if (id === 'shuffle') { S.rank = new Map((S.all || []).map(x => [x.f, Math.random()])); S.drawn = ''; } paint(); }, i ? SEG + (i === ORDERS.length - 1 ? ';border-radius:0 6px 6px 0' : '') : ';border-radius:6px 0 0 6px'); orderBox.appendChild(orderBtns[id]); });
   const toneDial = makeToneDial('Drum spiral', () => S.tone, (t) => { S.tone = t; for (const o of Object.values(outs)) o.tone.gain.setTargetAtTime(toneDb(t), audioCtx.currentTime, 0.02); });
   toneDial.style.cssText = 'width:auto;margin:0;color:#b9b2cc';
   head.append(mk('div', 'font:700 15px system-ui,sans-serif;letter-spacing:.06em;color:#e6defa;margin-right:8px', 'DRUM SPIRAL'), transport, passBox, revBtn, bassBtn, level('drums', 'Drums'), level('bass', 'Bass'), toneDial);
-  head2.append(secBox, mk('span', 'font:12px system-ui,sans-serif;color:#b9b2cc', 'Order'), orderBox, mpbBtn, find, note);
+  head2.append(secBox, mk('span', 'font:12px system-ui,sans-serif;color:#b9b2cc', 'Order'), orderBox, mpbBtn, find);
+  // filters: genre buttons add up, decade buttons add up, a song has to pass both
+  const GENRES = ['Blues', 'Rock', 'Hard Rock', 'Jazzy', 'Unknown genre'], DECADES = [1960, 1970, 1980, 1990, 2000, 2010, 2020];
+  const genreOf = (s) => s.genre || 'Unknown genre', decadeOf = (s) => s.year ? Math.floor(s.year / 10) * 10 : null;
+  const shows = (s) => (!S.genres.size || S.genres.has(genreOf(s))) && (!S.decades.size || S.decades.has(decadeOf(s)));
+  const joined = (i, n) => i ? SEG + (i === n - 1 ? ';border-radius:0 6px 6px 0' : '') : ';border-radius:6px 0 0 6px';
+  const flick = (set, v) => { if (set.has(v)) set.delete(v); else set.add(v); paint(); };
+  const allBtn = btn('All', 'Every genre and every decade.', () => { S.genres.clear(); S.decades.clear(); paint(); });
+  const genreBox = mk('div', 'display:inline-flex'), decadeBox = mk('div', 'display:inline-flex'), genreBtns = {}, decadeBtns = {};
+  GENRES.forEach((g, i) => { genreBtns[g] = btn(g, '', () => flick(S.genres, g), joined(i, GENRES.length)); genreBox.appendChild(genreBtns[g]); });
+  DECADES.forEach((d, i) => { decadeBtns[d] = btn(String(d).slice(2) + "'s", '', () => flick(S.decades, d), joined(i, DECADES.length)); decadeBox.appendChild(decadeBtns[d]); });
+  head3.append(mk('span', 'font:12px system-ui,sans-serif;color:#b9b2cc', 'Show'), allBtn, genreBox, decadeBox, note);
   const tipBox = mk('div', 'position:fixed;z-index:50;display:none;pointer-events:none;max-width:320px;padding:6px 9px;border-radius:6px;border:1px solid #4b3b6b;background:#0f0d15;color:#e6defa;font:12px/1.35 system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.5)');
   const svg = document.createElementNS(NS, 'svg'); svg.style.cssText = 'flex:1 1 560px;max-width:920px;min-width:320px;height:auto;aspect-ratio:1;touch-action:manipulation';
   const side = mk('div', 'flex:1 1 320px;min-width:280px;display:flex;flex-direction:column;gap:12px'), det = mk('div', 'display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid #2c2540;border-radius:8px;background:#1a1626;min-height:150px'), favBox = mk('div', 'display:flex;flex-direction:column;gap:6px');
-  side.append(det, favBox); body.append(svg, side); box.append(head, head2, body, tipBox);
+  side.append(det, favBox); body.append(svg, side); box.append(head, head2, head3, body, tipBox);
   const key = (f, k) => f + '\n' + k, songOf = (f) => (S.all || []).find(s => s.f === f), isFav = (f, kind) => S.favs.some(x => x.f === f && x.kind === kind);
   const hue = (bpm) => Math.round(225 - 225 * Math.max(0, Math.min(1, (bpm - 60) / 130)));
   const clock = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
@@ -175,7 +197,8 @@
   function step(f, k, dir) {                                 // the next arc that way, among the songs the search box shows
     let i = arcs.findIndex(a => a.f === f && a.k === k);
     if (i < 0) return null;
-    for (i += dir; i >= 0 && i < arcs.length; i += dir) { const s = songOf(arcs[i].f); if (s && match(s)) return arcs[i]; }
+    for (i -= dir; i >= 0 && i < arcs.length; i -= dir) {      // forward is from the inside to the outside: towards the start of the order
+ const s = songOf(arcs[i].f); if (s && match(s)) return arcs[i]; }
     return null;
   }
   function arm() {
@@ -215,7 +238,7 @@
       arm(); paint(); return;
     }
     const shown = arcs.filter(a => match(songOf(a.f)));
-    const a = (S.sel && arcs.find(x => x.f === S.sel.f && x.k === S.sel.k)) || (dir > 0 ? shown[0] : shown[shown.length - 1]);
+    const a = (S.sel && arcs.find(x => x.f === S.sel.f && x.k === S.sel.k)) || (dir > 0 ? shown[shown.length - 1] : shown[0]);
     if (a) play(a.f, a.k); else { S.auto = 0; paint(); }
   }
   function hold() {                                          // ▶ Loop: the chosen section, or the outermost one
@@ -254,12 +277,14 @@
   const keyRank = (s) => { const m = /^([A-G]#?)\s*(major|minor)/i.exec(s.key || ''); if (!m) return 99; const minor = /minor/i.test(m[2]); return ((PCS.indexOf(m[1].toUpperCase()) + (minor ? 3 : 0)) * 7 % 12) * 2 + (minor ? 1 : 0); };
   const busy = (s) => { const x = shownSecs(s); return x.reduce((n, y) => n + y.K.length + y.S.length, 0) / x.length; };
   function ordered(list) {
-    const by = S.order === 'key' ? keyRank : S.order === 'busy' ? busy : S.order === 'shuffle' ? (s) => S.rank.get(s.f) || 0 : null;
+    const played = new Map();
+    if (S.order === 'plays') { try { for (const x of songLibrary) if (x.folderName) played.set(x.folderName, Math.max(played.get(x.folderName) || 0, +x.play_count || 0)); } catch (e) {} }
+    const by = { key: keyRank, busy, shuffle: (s) => S.rank.get(s.f) || 0, plays: (s) => -(played.get(s.f) || 0), newest: (s) => s.year ? -s.year : 1, oldest: (s) => s.year || 9999 }[S.order] || null;
     return by ? list.slice().sort((a, b) => by(a) - by(b) || a.bpm - b.bpm || a.title.localeCompare(b.title)) : list;      // the library comes slow to fast
   }
   function tipAt(e, s, x) {
     tipBox.textContent = '';
-    tipBox.append(mk('div', 'font-weight:700', (isFav(s.f, x.kind) ? '★ ' : '') + s.title + (s.artist ? ' — ' + s.artist : '')), mk('div', 'color:#b9b2cc', x.kind + ' · ' + s.bpm + ' bpm' + (s.key ? ' · ' + s.key : '')));
+    tipBox.append(mk('div', 'font-weight:700', (isFav(s.f, x.kind) ? '★ ' : '') + s.title + (s.artist ? ' — ' + s.artist : '')), mk('div', 'color:#b9b2cc', x.kind + ' · ' + s.bpm + ' bpm' + (s.key ? ' · ' + s.key : '') + (s.year ? ' · ' + s.year : '') + (s.genre ? ' · ' + s.genre : '')));
     tipBox.style.display = 'block';
     tipBox.style.left = Math.min(window.innerWidth - tipBox.offsetWidth - 8, e.clientX + 14) + 'px'; tipBox.style.top = Math.min(window.innerHeight - tipBox.offsetHeight - 8, e.clientY + 16) + 'px';
   }
@@ -300,8 +325,12 @@
     lit(goBtn, true, sounding ? '#ff5252' : '#2ecc71'); goBtn.textContent = S.busy ? 'Loading…' : sounding ? '■ Stop' : '▶ Loop';
     passBox.lbl.textContent = S.passes + '×'; secBox.lbl.textContent = S.secs + (S.secs === 1 ? ' section' : ' sections'); secBox.lbl.style.minWidth = '70px';
     for (const [id] of ORDERS) lit(orderBtns[id], S.order === id);
+    lit(allBtn, !S.genres.size && !S.decades.size);
+    const pool = (S.all || []).filter(s => !S.mpb || s.mpb);
+    for (const g of GENRES) { lit(genreBtns[g], S.genres.has(g)); genreBtns[g].title = pool.filter(s => genreOf(s) === g).length + ' songs' + (g === 'Unknown genre' ? ': none of the four, or not known.' : '.') + ' Lit buttons add up.'; }
+    for (const d of DECADES) { lit(decadeBtns[d], S.decades.has(d)); decadeBtns[d].title = pool.filter(s => decadeOf(s) === d).length + ' songs released in the ' + d + 's. Lit buttons add up.'; }
     if (!S.all) { note.textContent = S.note || 'Open the DrumJam tab to load the spiral.'; return; }
-    S.songs = ordered(S.all.filter(s => !S.mpb || s.mpb));
+    S.songs = ordered(S.all.filter(s => (!S.mpb || s.mpb) && shows(s)));
     draw();
     const hit = new Set(S.songs.filter(match).map(s => s.f));
     for (const a of arcs) {
@@ -311,7 +340,7 @@
       a.el.setAttribute('opacity', hit.has(a.f) ? 1 : 0.15);
     }
     arcs.filter(a => a.star || (S.sel && a.f === S.sel.f)).sort((a, b) => a.star - b.star).forEach(a => svg.appendChild(a.el));      // the chosen song's border on top, the favorites' yellow above it
-    note.textContent = S.note || (S.auto ? 'Playing ' + (S.auto > 0 ? 'forward' : 'backwards') + ': each section ' + (S.passes === 1 ? 'once' : S.passes + ' times') + ', then the ' + (S.auto > 0 ? 'next' : 'one before') + ' along the spiral, song after song.' + (S.rev ? ' Reverse is on.' : '') : '') || (S.songs.length + ' songs, ' + arcs.length + ' drum sections, ' + ({ tempo: 'slowest at the outside', key: 'in key order from C at the outside', busy: 'barest beats at the outside', shuffle: 'shuffled' })[S.order] + '. Click an arc: its four bars of the song\'s drum stem loop. Click it again to stop. Control-click: a favorite, yellow border.');
+    note.textContent = S.note || (S.auto ? 'Playing ' + (S.auto > 0 ? 'forward' : 'backwards') + ': each section ' + (S.passes === 1 ? 'once' : S.passes + ' times') + ', then the next one ' + (S.auto > 0 ? 'outwards' : 'inwards') + ', song after song.' + (S.rev ? ' Reverse is on.' : '') : '') || (S.songs.length + ' songs, ' + arcs.length + ' drum sections, ' + ({ tempo: 'slowest at the outside', key: 'in key order from C at the outside', busy: 'barest beats at the outside', shuffle: 'shuffled', plays: 'most played at the outside', newest: 'newest songs at the outside', oldest: 'oldest songs at the outside' })[S.order] + '. Click an arc: its four bars of the song\'s drum stem loop. Click it again to stop. Control-click: a favorite, yellow border.');
     // details
     det.textContent = '';
     const s = S.sel && songOf(S.sel.f), x = s && s.sec[S.sel.k];
@@ -321,13 +350,19 @@
       det.append(mk('div', 'font:700 16px system-ui,sans-serif;color:#fff', s.title), mk('div', 'color:#b9b2cc;margin-top:-6px', s.artist || ''));
       const secs = mk('div', 'display:flex;flex-wrap:wrap;gap:6px');
       shownSecs(s).forEach((y, k) => { const b = btn(y.kind, 'Loop the ' + y.kind + ' drums of this song.', () => play(s.f, k)); lit(b, k === S.sel.k, 'hsl(' + hue(s.bpm) + ',95%,66%)'); secs.appendChild(b); });
-      det.append(secs, mk('div', '', x.kind + ' · ' + s.bpm + ' bpm · ' + (s.key ? s.key + ' · ' : '') + x.n + ' bars from ' + clock(x.t) + ' (' + (x.t1 - x.t).toFixed(1) + ' s) · ' + x.even + ' of the ' + x.n + ' bars are the typical bar · ' + x.kind + ' is ' + x.bars + ' of the song\'s ' + s.of + ' bars'), grid(x));
+      det.append(secs, mk('div', '', x.kind + ' · ' + s.bpm + ' bpm · ' + (s.key ? s.key + ' · ' : '') + (s.year ? s.year + ' · ' : '') + (s.genre ? s.genre + ' · ' : '') + x.n + ' bars from ' + clock(x.t) + ' (' + (x.t1 - x.t).toFixed(1) + ' s) · ' + x.even + ' of the ' + x.n + ' bars are the typical bar · ' + x.kind + ' is ' + x.bars + ' of the song\'s ' + s.of + ' bars'), grid(x));
       const acts = mk('div', 'display:flex;flex-wrap:wrap;gap:6px;align-items:center');
       const arrow = btn(star ? '★ In favorites' : '→ ★ Favorite', star ? 'Take this section out of the favorites.' : 'Move this drum section into the favorites.', () => fav(s.f, x.kind, !star)); lit(arrow, star, '#ffd76a');
       const jam = btn('→ DrumJam', 'Put this kick and snare into DrumJam\'s chosen sequence at ' + s.bpm + ' bpm and play it on DrumJam\'s sound. Its MPL shows in DrumJam.', () => { stop(); window.drumJam.usePattern({ name: s.title + ' ' + x.kind, K: x.K, S: x.S }, s.bpm); paint(); });
       // the transport's Loop/Stop switch once more, beside the section it plays (Bill 2026-12-02: "green loop button is then red STOP when running")
       const go = btn(goBtn.textContent, goBtn.title, () => goBtn.click(), ';font-weight:700;min-width:84px'); lit(go, true, sounding ? '#ff5252' : '#2ecc71');
-      acts.append(go, arrow, jam); det.appendChild(acts);
+      const over = btn('→ Song, LOOPER on', 'Stop the spiral and open this song in the player, playing from these bars with the LOOPER on over the section they are in: all the stems, not the drums alone.', () => {
+        if (typeof loopListPlay !== 'function' || !findMergedForBase(s.f)) { S.note = 'The player does not have this song.'; paint(); return; }
+        S.auto = 0; stop(); paint();
+        loopListPlay({ base: s.f, startT: x.t, endT: x.t1, markT: x.t });
+        try { els.playerHeroSection.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+      });
+      acts.append(go, arrow, jam, over); det.appendChild(acts);
     }
     // favorites
     favBox.textContent = '';
@@ -354,5 +389,5 @@
   }
   tab.addEventListener('click', load);
   paint();
-  window.drumSpiral = { state: () => ({ songs: S.songs.length, arcs: arcs.length, sel: S.sel, on: S.on && { f: S.on.f, k: S.on.k, T0: S.on.T0, D: S.on.buf.duration, bass: !!S.on.bsrc, bassD: S.on.bbuf ? S.on.bbuf.duration : null }, favs: S.favs, busy: S.busy, note: S.note, auto: S.auto, rev: S.rev, passes: S.passes, bass: S.bass, vol: S.vol, tone: S.tone, secs: S.secs, order: S.order, first: S.songs.slice(0, 6).map(s => s.title + ' ' + s.bpm + ' ' + s.key) }), play, stop, auto, flip, bassSet };
+  window.drumSpiral = { state: () => ({ songs: S.songs.length, arcs: arcs.length, sel: S.sel, on: S.on && { f: S.on.f, k: S.on.k, T0: S.on.T0, D: S.on.buf.duration, bass: !!S.on.bsrc, bassD: S.on.bbuf ? S.on.bbuf.duration : null }, favs: S.favs, busy: S.busy, note: S.note, auto: S.auto, rev: S.rev, passes: S.passes, bass: S.bass, vol: S.vol, tone: S.tone, secs: S.secs, order: S.order, genres: [...S.genres], decades: [...S.decades], first: S.songs.slice(0, 6).map(s => s.title + ' ' + s.bpm + ' ' + s.key + ' ' + s.year + ' ' + s.genre) }), play, stop, auto, flip, bassSet };
 })();
