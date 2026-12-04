@@ -157,7 +157,14 @@ def main():
             if not os.path.exists(f):
                 die('the ' + s + ' stem is missing in the ' + name + ': ' + f)
             if keep is None:
-                die('the ' + s + ' in the ' + name + ' is not ' + a.stemmer + '\'s, though the note says it is. Nothing was changed.')
+                # The note says this stem is a.stemmer's, but this place still holds another file: a swap that was done in the
+                # cache only (or stopped half-way). That is safe to finish when the file is one that is kept in some other
+                # stemmer's folder, so nothing is lost; any other file is not ours to overwrite.
+                olds = [os.path.join(sets, d, a.song, s + '.m4a') for d in on_file if d != a.stemmer]
+                if not any(os.path.exists(o) and same(f, o) is True for o in olds):
+                    die('the ' + s + ' in the ' + name + ' is not ' + a.stemmer + '\'s, though the note says it is, and it is not one kept in another stemmer\'s folder either. Nothing was changed.')
+                todo.append((name, f))
+                continue
             k = same(f, keep) if os.path.exists(keep) else True
             if k is False:
                 die('the ' + s + ' in the ' + name + ' is not the one on file for ' + cur + ' (' + keep + '). Nothing was changed.')
