@@ -145,8 +145,8 @@
   function out(stem) {                                       // drums: where the Drums strip is routed; bass: where the Bass strip is
     const bus = stem === 'bass' && typeof macKitBus === 'function' ? macKitBus('bass') : window.drumJam.bus();
     let o = outs[stem];
-    if (!o) { o = outs[stem] = { g: audioCtx.createGain(), tone: audioCtx.createBiquadFilter(), bus: null }; o.tone.type = 'highshelf'; o.tone.frequency.value = TONE_HZ; o.tone.connect(o.g); }      // the loop → tone → level → bus
-    if (o.bus !== bus) { try { o.g.disconnect(); } catch (e) {} o.g.connect(bus); o.bus = bus; }
+    if (!o) { o = outs[stem] = { g: audioCtx.createGain(), gate: audioCtx.createGain(), tone: audioCtx.createBiquadFilter(), bus: null }; o.tone.type = 'highshelf'; o.tone.frequency.value = TONE_HZ; o.tone.connect(o.g); o.g.connect(o.gate); }      // the loop → tone → level → gate (spiral-mpl.js, Take turns) → bus
+    if (o.bus !== bus) { try { o.gate.disconnect(); } catch (e) {} o.gate.connect(bus); o.bus = bus; }
     o.g.gain.value = S.vol[stem]; o.tone.gain.value = toneDb(S.tone);
     return o.tone;
   }
@@ -394,5 +394,11 @@
   }
   tab.addEventListener('click', load);
   paint();
-  window.drumSpiral = { state: () => ({ songs: S.songs.length, arcs: arcs.length, sel: S.sel, on: S.on && { f: S.on.f, k: S.on.k, T0: S.on.T0, D: S.on.buf.duration, bass: !!S.on.bsrc, bassD: S.on.bbuf ? S.on.bbuf.duration : null }, favs: S.favs, busy: S.busy, note: S.note, auto: S.auto, rev: S.rev, passes: S.passes, bass: S.bass, vol: S.vol, tone: S.tone, secs: S.secs, order: S.order, genres: [...S.genres], decades: [...S.decades], first: S.songs.slice(0, 6).map(s => s.title + ' ' + s.bpm + ' ' + s.key + ' ' + s.year + ' ' + s.genre) }), play, stop, auto, flip, bassSet };
+  window.drumSpiral = { state: () => ({ songs: S.songs.length, arcs: arcs.length, sel: S.sel, on: S.on && { f: S.on.f, k: S.on.k, T0: S.on.T0, D: S.on.buf.duration, bass: !!S.on.bsrc, bassD: S.on.bbuf ? S.on.bbuf.duration : null }, favs: S.favs, busy: S.busy, note: S.note, auto: S.auto, rev: S.rev, passes: S.passes, bass: S.bass, vol: S.vol, tone: S.tone, secs: S.secs, order: S.order, genres: [...S.genres], decades: [...S.decades], first: S.songs.slice(0, 6).map(s => s.title + ' ' + s.bpm + ' ' + s.key + ' ' + s.year + ' ' + s.genre) }), play, stop, auto, flip, bassSet,
+    /* for spiral-mpl.js: the section that loops now and where its passes fall on the audio clock; the next arc of a walk; the gate that silences the drums and bass */
+    clock: () => { const o = S.on, s = o && songOf(o.f); return o ? { on: o, f: o.f, k: o.k, x: s && s.sec[o.k], s, T0: o.T0, D: o.buf.duration, rev: S.rev, passes: S.passes, bass: S.bass, auto: S.auto } : null; },
+    nextArc: () => { const o = S.on, n = o && S.auto ? step(o.f, o.k, S.auto) : null; return n ? { f: n.f, k: n.k } : null; },
+    gate: (v, when) => { for (const o of Object.values(outs)) { try { o.gate.gain.setTargetAtTime(v, when == null ? audioCtx.currentTime : when, 0.004); } catch (e) {} } },
+    gateValue: () => (outs.drums ? outs.drums.gate.gain.value : null),
+    gateReset: () => { for (const o of Object.values(outs)) { try { o.gate.gain.cancelScheduledValues(0); o.gate.gain.setValueAtTime(1, audioCtx.currentTime); } catch (e) {} } } };
 })();
