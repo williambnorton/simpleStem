@@ -41,12 +41,13 @@ next song never lands on the missing voice twice in a row.
 To move a song out of a singer pseudo-gig, change its **Singer** letter in
 the song's library row (B, M, D, J or empty).
 
-## LoopList: your ten most-looped sections
+## LoopList: the sections you have looped the longest
 
 Every whole trip round the **LOOPER**'s section is counted for that song and
-section. The ten sections with the most cycles sit as a bank of buttons at
-the bottom of the sidebar, beneath the setlists and above Settings, each
-labelled with the song, the section and its count. Click one and the song
+section. The twenty sections played for the longest (trips round times the
+loop's length) sit as a bank of buttons at the bottom of the sidebar, beneath
+the setlists and above Settings, longest first, each labelled with the song,
+the section and the time it has been played. Click one and the song
 opens, starts playing at that section, and the LOOPER switches on — a
 warm-up list that builds itself. The counts are kept on the Performer
 (`~/.simpleStem-catalog/LOOPS.json`). A section whose markers moved by half

@@ -7682,7 +7682,9 @@ function loadLoops() {
   } catch (e) { return { loops: [] }; }
 }
 app.get('/api/looplist', (req, res) => {
-  res.json({ loops: loadLoops().loops.sort((a, b) => b.cycles - a.cycles) });
+  // longest played first: whole trips round times the loop's length (Bill 2026-12-04; the page sorts the same way)
+  const played = (l) => (+l.cycles || 0) * Math.max(0, l.endT - l.startT);
+  res.json({ loops: loadLoops().loops.sort((a, b) => played(b) - played(a)) });
 });
 app.post('/api/looplist', (req, res) => {
   const b = req.body || {};

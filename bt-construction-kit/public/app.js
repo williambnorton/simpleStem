@@ -1501,10 +1501,14 @@ function loadTop20Gig() {
 }
 
 // ── LoopList (Bill 2026-11-29) ─────────────────────────────────────────
-// The ten most-looped sections, by cycles, as a bank of buttons in the
-// sidebar (beneath the setlists, above Settings) for warm-ups. The server
-// keeps a cycle count per song + section; a button opens its song at that
-// section, starts playing and switches the LOOPER on.
+// The most-looped sections as a bank of buttons in the sidebar (beneath the
+// setlists, above Settings) for warm-ups. The server keeps a cycle count per
+// song + section; a button opens its song at that section, starts playing and
+// switches the LOOPER on.
+// Order (Bill 2026-12-04: "sort the looplist not by cycles but by elapsed time played"): the time a loop has sounded,
+// its whole trips round times its length, longest first. A short loop that went round many times no longer sits above a
+// long one that was played for longer.
+const loopPlayedSec = (l) => (+l.cycles || 0) * Math.max(0, l.endT - l.startT);
 async function renderLoopBank() {
   const bank = document.getElementById('loop-bank');
   if (!bank) return;
@@ -1513,7 +1517,7 @@ async function renderLoopBank() {
     const r = await fetch('/api/looplist');
     if (r.ok) loops = (await r.json()).loops || [];
   } catch (e) {}
-  loops = loops.filter(l => findMergedForBase(l.base)).slice(0, 20);      // Bill 2026-12-02: "I want 20 loops"
+  loops = loops.filter(l => findMergedForBase(l.base)).sort((a, b) => loopPlayedSec(b) - loopPlayedSec(a)).slice(0, 20);      // Bill 2026-12-02: "I want 20 loops"
   prefetchSetlistStems(loops.map(l => l.base));      // a LoopList button then starts from memory
   bank.innerHTML = '<div class="switcher-separator"><span>LoopList</span></div>' +
     (loops.length ? '' : '<div class="loop-bank-empty">No loops counted yet. Switch the LOOPER on while a song plays.</div>');
@@ -1524,8 +1528,8 @@ async function renderLoopBank() {
     b.type = 'button';
     b.className = 'loop-bank-btn';
     b.dataset.base = l.base; b.dataset.startT = l.startT; b.dataset.endT = l.endT;      // paintLooperBorders finds the loop that is playing
-    b.title = `${song}: ${sec}, looped ${l.cycles}×. Opens the song there, playing, with the LOOPER on.`;
-    b.innerHTML = `<span class="loop-bank-song">${escapeHtml(song)}</span><span class="loop-bank-sec">${escapeHtml(sec)} · ${l.cycles}×</span>`;
+    b.title = `${song}: ${sec}, played for ${formatTime(loopPlayedSec(l))} in all (${l.cycles}× round). Opens the song there, playing, with the LOOPER on.`;
+    b.innerHTML = `<span class="loop-bank-song">${escapeHtml(song)}</span><span class="loop-bank-sec">${escapeHtml(sec)} · ${formatTime(loopPlayedSec(l))} played</span>`;
     b.addEventListener('click', () => loopListPlay(l));
     bank.appendChild(b);
   }

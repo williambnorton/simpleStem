@@ -238,7 +238,9 @@ The LOOPER card sits next to the transport:
   round the LOOP SEAM panel, and round the LoopList button of the loop that
   is on, when that loop is in the list. With the LOOPER off all of them are
   gone. The LoopList shows the 20
-  most-looped loops and scrolls when they do not fit.
+  loops played for the longest (whole trips round times the loop's length,
+  longest first; each button shows that time) and scrolls when they do not
+  fit.
   **LoopList fades**: a LoopList button from silence fades its loop in
   over 1 second. Clicked while something is sounding, the sound fades out in
   a third of a second, the new loop's song loads, and the new loop fades in
