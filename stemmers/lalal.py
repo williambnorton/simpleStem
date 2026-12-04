@@ -4,8 +4,9 @@ different stemmers ... create and compare stems and adopt the best stems for use
 
   python3 stemmers/lalal.py "<song folder>"                 the plan: what it would cost. Spends nothing.
   python3 stemmers/lalal.py "<song folder>" --go            upload, split, fetch, file. SPENDS LALAL MINUTES.
-  python3 stemmers/lalal.py "<song folder>" --from-dir DIR  no API: take the five stems from files in DIR
-                                                            (vocals*, drum*, bass*, guitar*, piano*; any audio format)
+  python3 stemmers/lalal.py "<song folder>" --from-dir DIR  no API: take the five stems from files in DIR, as LALAL's
+                                                            own app names them (..._vocals_split_by_lalalai.m4a, _drum_,
+                                                            _bass_, _guitar_, _piano_), or simply vocals*, drum*, ...
 
 It leaves a candidate set in  <root>/STEMMERS/lalal/<song folder>/ : vocals, drums, bass, guitar, piano, other (.m4a)
 and stemmer.json. The song's own folder in STEMS/ is not touched: adopting a stem is a separate step.
@@ -20,7 +21,7 @@ The license key is read from the environment (LALAL_LICENSE_KEY) or from ~/.conf
 lalal.ai, in the X-License-Key header, and is never printed. API: https://www.lalal.ai/api/v1/docs/ (v1.1.0, read
 2026-12-03). The calls to LALAL were written from that document and had not been run when this was committed.
 """
-import argparse, json, os, subprocess, sys, tempfile, time, urllib.request, urllib.error, uuid
+import argparse, json, os, re, shutil, subprocess, sys, tempfile, time, urllib.request, urllib.error, uuid
 import numpy as np
 
 API = 'https://www.lalal.ai/api/v1'
@@ -184,14 +185,32 @@ def from_lalal(source, key, tmp, keep_remote):
     return files, {'api': 'v1', 'splitters': used, 'source_id': None if not keep_remote else sid}
 
 
+# LALAL's app (2.21, Bill's download of 2026-12-03) names a result  <uploaded name>_<stem>_split_by_lalalai.<ext>  and the
+# song without that stem  <uploaded name>_no_<stem>_split_by_lalalai.<ext> . The uploaded name may be cut short.
+APP_NAME = re.compile(r'(?:^|_)(no_)?(acoustic_guitar|electric_guitar|vocals|drum|bass|piano|guitar|synthesizer|strings|wind)_split_by_lalalai\.[^.]+$')
+
+
 def from_dir(d):
+    found, extras = {}, {}
+    for f in sorted(os.listdir(d)):
+        if f.startswith('.'):
+            continue
+        m = APP_NAME.search(f)
+        label = None if not m else None if m.group(1) else m.group(2)
+        if not m:                                           # plain names: vocals.flac, drum_take2.wav ...
+            label = next((stem for _, stem in STEMS if f.lower().startswith(stem)), None)
+        if label:
+            found.setdefault(label, []).append(os.path.join(d, f))
     files = {}
     for name, stem in STEMS:
-        hit = sorted(f for f in os.listdir(d) if f.lower().startswith(stem) and not f.startswith('.'))
+        hit = found.pop(stem, [])
         if len(hit) != 1:
-            die('in ' + d + ' I need exactly one file starting with "' + stem + '" (found ' + str(len(hit)) + ')')
-        files[name] = os.path.join(d, hit[0])
-    return files, {'api': None, 'from_dir': d}
+            die('in ' + d + ' I need exactly one "' + stem + '" file (found ' + str(len(hit)) + ')')
+        files[name] = hit[0]
+    for label, hit in found.items():                        # stems Mark5 has no strip for (synthesizer, acoustic_guitar ...)
+        if len(hit) == 1:
+            extras[label] = hit[0]
+    return files, {'api': None, 'from_dir': d, 'extras': extras}
 
 
 # ── the work ──────────────────────────────────────────────────────────────────
@@ -232,6 +251,7 @@ def main():
         files, how = from_dir(a.from_dir) if a.from_dir else from_lalal(source, key, tmp, a.keep_remote)
         S = decode(source)
         C = {name: decode(f) for name, f in files.items()}
+        came = {name: len(c) for name, c in C.items()}
         total = sum(shift(c, 0, len(S)) for c in C.values())
         d_cs, sure_cs = lag(S, total)                       # the candidates against their own source
         if sure_cs < 0.5:
@@ -250,15 +270,34 @@ def main():
         report = {}
         for name in ('vocals', 'drums', 'bass', 'guitar', 'piano', 'other'):
             y = shift(C[name], d_sa, len(A))
-            encode(y, os.path.join(out, name + '.m4a'))
+            f = files.get(name)
+            # A stem that came as AAC, is already on the timeline and is as long as the stems in use is filed as it came
+            # (re-wrapped for faststart, not encoded a second time). Anything else is encoded here.
+            if f and d_cs == 0 and d_sa == 0 and came[name] == len(A) and f.lower().endswith('.m4a'):
+                r = subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f, '-vn', '-c:a', 'copy', '-movflags', '+faststart', os.path.join(out, name + '.m4a')], capture_output=True)
+                as_came = r.returncode == 0
+            else:
+                as_came = False
+            if not as_came:
+                encode(y, os.path.join(out, name + '.m4a'))
             back, ref = decode(os.path.join(out, name + '.m4a')), decode(os.path.join(now, name + '.m4a'))
             d, sure = lag(ref, back)
-            report[name] = {'level_db': round(db(y), 1), 'now_level_db': round(db(ref), 1), 'against_now_ms': round(d / SR * 1000, 2), 'alike': round(sure, 2)}
-            say('%-7s %6.1f dB (now %6.1f dB)  %+.2f ms against the stem in use, alike %.2f' % (name, report[name]['level_db'], report[name]['now_level_db'], report[name]['against_now_ms'], sure))
+            report[name] = {'level_db': round(db(y), 1), 'now_level_db': round(db(ref), 1), 'against_now_ms': round(d / SR * 1000, 2), 'alike': round(sure, 2), 'as_delivered': as_came}
+            say('%-7s %6.1f dB (now %6.1f dB)  %+.2f ms against the stem in use, alike %.2f%s' % (name, report[name]['level_db'], report[name]['now_level_db'], report[name]['against_now_ms'], sure, '  (filed as delivered)' if as_came else ''))
         meta = {'stemmer': 'lalal', 'made_at': time.strftime('%Y-%m-%dT%H:%M:%S%z'), 'song': a.song, 'source_seconds': round(dur, 2),
                 'lalal_minutes': None if a.from_dir else round(cost, 1), 'other': 'source minus the five stems',
                 'moved_ms': {'stems_to_source': round(-d_cs / SR * 1000, 2), 'source_to_stems_in_use': round(-d_sa / SR * 1000, 2)},
                 'stems': report}
+        # A LALAL stem Mark5 has no strip for is kept beside the set as it came, when there is something in it. Its sound
+        # is already in `other` (the source minus the five).
+        kept = {}
+        for label, f in (how.pop('extras', None) or {}).items():
+            level = db(decode(f))
+            if level > -60:
+                shutil.copyfile(f, os.path.join(out, 'extra_' + label + os.path.splitext(f)[1]))
+                kept[label] = round(level, 1)
+            say('%-16s %6.1f dB  %s' % (label, level, 'kept as extra_' + label if level > -60 else 'silent, left out'))
+        meta['extras_db'] = kept
         meta.update(how)
         with open(os.path.join(out, 'stemmer.json'), 'w') as f:
             json.dump(meta, f, indent=1)

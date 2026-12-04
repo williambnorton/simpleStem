@@ -27,15 +27,29 @@ A **candidate set** in `<simpleStem root>/STEMMERS/<stemmer>/<song folder>/`:
 
 Nothing in `STEMS/<song>/` or in `~/.bt-cache` changes when a candidate set is made.
 
-## Adopting (not built yet)
+## Adopting: `adopt.py`
 
-Planned, to be built once the pilot's candidate sets exist:
+Bill, 2026-12-03: "try swapping out the Logic Pro stems currently in place for these premium (paid for) stems. Would you do
+that with subfolders for each stemmer solution?" Yes: every stemmer has its own folder, `STEMMERS/<stemmer>/<song>/`.
 
-- **By ear**: a switch on each mixer strip between the stem in use and a candidate, at matched level, while the song plays.
-- **By numbers**: how much of one instrument leaks into another stem, and how much is left over in `other`.
-- **Adopt one stem**: the stem in use is first kept as `STEMMERS/<its stemmer>/<song>/<stem>.m4a`, then the candidate is
-  copied into `STEMS/<song>/` and the cache, and `metadata.json` notes which stemmer each stem is from. Nothing is deleted.
+```
+python3 stemmers/adopt.py "<song folder>"                      what is in use and which sets are on file
+python3 stemmers/adopt.py "<song folder>" lalal                all six stems from STEMMERS/lalal/<song>/
+python3 stemmers/adopt.py "<song folder>" lalal vocals guitar  only those two
+python3 stemmers/adopt.py "<song folder>" logic13              back to Logic's
+```
+
+- Before a stem in use is replaced it is copied to its own stemmer's folder (the first time). Nothing is deleted, and a swap
+  is turned back with the same command and the other stemmer's name.
+- The new stem is copied into the cache and into `STEMS/<song>/` in Drive. Which stemmer each stem is from is written to
+  `STEMS/<song>/stems_from.json`.
+- The files decide what has to be done, not the note. A swap that was stopped, or that could only reach the cache, is
+  finished by running the same command again. From a Cowork session a Drive file that is in the cloud only cannot be
+  written: the command then says which files still hold the old stem (exit 2), and running it on the Mac finishes it.
 - The drum-kit pieces stay Logic's. With another stemmer's drum stem they no longer add up to it exactly.
+
+Still to build: the switch on each mixer strip between the stem in use and a candidate while the song plays, and the
+numbers (leak between stems, what is left in `other`).
 
 ## lalal.py
 
@@ -44,6 +58,13 @@ python3 stemmers/lalal.py "<song folder>"                 the plan and its cost;
 python3 stemmers/lalal.py "<song folder>" --go            upload, split, fetch, file; SPENDS LALAL MINUTES
 python3 stemmers/lalal.py "<song folder>" --from-dir DIR  take the five stems from files in DIR; no API
 ```
+
+`--from-dir` reads the names LALAL's own app gives its downloads (app 2.21, 2026-12-03):
+`<uploaded name>_<stem>_split_by_lalalai.m4a` for a stem and `..._no_<stem>_split_by_lalalai.m4a` for the song without
+it (not used). It needs `vocals`, `drum`, `bass`, `guitar` and `piano`. A stem Mark5 has no strip for (`synthesizer`,
+`acoustic_guitar` ...) is kept beside the set as `extra_<stem>` when there is something in it; its sound is in `other`.
+A stem that came as AAC, already on the timeline and as long as the stems in use, is filed as delivered (re-wrapped for
+faststart, not encoded a second time).
 
 - **Key**: `~/.config/mark5/lalal.key` (one line, `chmod 600`) or the environment variable `LALAL_LICENSE_KEY`. It is sent
   only to lalal.ai and never printed. It does not belong in this repo or in Drive.
@@ -59,9 +80,15 @@ Facts about the API are from https://www.lalal.ai/api/v1/docs/ (v1.1.0) as read 
 
 ### State on 2026-12-03
 
-- Proven (`--from-dir`, stand-in stems: the song's own Logic stems delayed 30 ms): the delay was found and taken out, all
-  five landed at 0.00 ms against the stems in use, and the set was written with `stemmer.json`. On that song the source file
-  turned out to sit 36.28 ms later than the Logic stems; the adapter measures that for every song and corrects it.
+- Proven (`--from-dir`, stand-in stems: a song's own Logic stems delayed 30 ms): the delay was found and taken out, all
+  five landed at 0.00 ms against the stems in use. On that song the source file sat 36.28 ms later than the Logic stems;
+  the adapter measures that for every song and corrects it.
+- **First real set: "Life During Wartime"**, from Bill's download out of LALAL's app. All twelve files 44.1 kHz AAC, on
+  the source's timeline and as long as the Logic stems, so the five were filed as delivered. Against Logic's stems:
+  vocals, drums, bass and guitar within 0.5 dB and 0.97 to 0.99 alike; LALAL's piano is silent (Logic's holds something at
+  -35 dB); `other` is 3 dB louder than Logic's. LALAL's synthesizer stem (-31.5 dB) is kept as `extra_synthesizer`.
+  Adopted with `adopt.py` and played with the sound off: the player serves the new files, and in the LOOPER Logic's kick
+  and snare pieces sit at 0.0 ms against LALAL's drum stem.
 - **Not run yet: the calls to LALAL** (upload, split, check, fetch, delete, minutes left). They were written from the
   published API description. The first `--go` is their test.
-- A candidate file comes out about 13 ms longer than the stem in use (the encoder pads the last frame).
+- A stem this script encodes itself comes out about 13 ms longer than the stem in use (the encoder pads the last frame).
