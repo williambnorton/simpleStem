@@ -1,3 +1,4 @@
+// (Bill 2026-12-04: a song whose drum stem is LALAL.AI's has no kit row; lalal-bank.js shows LALAL.AI's own stems there.)
 // DRUM KIT (Bill 2026-11-21): the Logic Pro 13 kit pieces of a song — kick, snare,
 // hi-hat, toms, cymbals, percussion (in the song folder, beside the six stems) — each on its own fader
 // and spread around the six amps. Shown only for a song that has the pieces.
@@ -143,7 +144,10 @@ for (const p of KIT_PIECES) {
 }
 
 function kitSongWanted() {
-  return (typeof currentSong !== 'undefined' && currentSong && currentSong.type === 'stems' && currentSong.folderName) || null;
+  const f = (typeof currentSong !== 'undefined' && currentSong && currentSong.type === 'stems' && currentSong.folderName) || null;
+  // LALAL.AI's drum stem has no kit pieces (Bill 2026-12-04): such a song gets the LALAL.AI STEMS row (lalal-bank.js) instead
+  if (f && window.lalalBank && !window.lalalBank.kitAllowed(f)) return null;
+  return f;
 }
 
 // Does this song have kit pieces? One small request per song load; a song without them answers 404.

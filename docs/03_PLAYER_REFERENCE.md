@@ -513,3 +513,9 @@ The Logic Pro 13 stems (vocals, drums, bass, guitar, piano, other) replaced the 
 folder on 2026-11-22. Since 2026-11-23 the six kit pieces and the per-stem MPL files sit in the song folder too;
 there is no `logic13/` folder. The bulk stem cache and the
 cache-on-play both stop when less than 4 GB is free on the Performer (`PRECACHE_MIN_FREE_GB` in `server.js`).
+
+**LALAL.AI stems instead of the kit (2026-12-04).** A song whose drum stem is LALAL.AI's has no kit pieces (LALAL has no kick,
+snare, toms, hi-hat or cymbals), so the kit row is not shown for it. In its place is a "LALAL.AI STEMS" row (`lalal-bank.js`)
+with one fader for each extra stem LALAL found beside the six (synthesizer, electric_guitar, ...), titled with the name from
+its file. The extras are listed in `STEMS/<song>/lalal_bank.json`, written by `stemmers/adopt.py`. Faders start at 0% (the
+extras overlap the six); M and the amp buttons work; the extras follow the Drums strip's transport. No S, tone dial or LOOPER.

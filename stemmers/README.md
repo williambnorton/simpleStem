@@ -37,6 +37,7 @@ python3 stemmers/adopt.py "<song folder>"                      what is in use an
 python3 stemmers/adopt.py "<song folder>" lalal                all six stems from STEMMERS/lalal/<song>/
 python3 stemmers/adopt.py "<song folder>" lalal vocals guitar  only those two
 python3 stemmers/adopt.py "<song folder>" logic13              back to Logic's
+python3 stemmers/adopt.py "<song folder>" --bank               only LALAL's extra stems and lalal_bank.json
 ```
 
 - Before a stem in use is replaced it is copied to its own stemmer's folder (the first time). Nothing is deleted, and a swap
@@ -97,3 +98,12 @@ Facts about the API are from https://www.lalal.ai/api/v1/docs/ (v1.1.0) as read 
 - **Not run yet: the calls to LALAL** (upload, split, check, fetch, delete, minutes left). They were written from the
   published API description. The first `--go` is their test.
 - A stem this script encodes itself comes out about 13 ms longer than the stem in use (the encoder pads the last frame).
+
+## The lower bank for LALAL's stems (Bill 2026-12-04)
+
+LALAL.AI has stems the six do not (synthesizer, electric_guitar, acoustic_guitar, strings, wind) and none of Logic's kit
+pieces (no kick, snare, toms, hi-hat, cymbals). `adopt.py` copies a set's `extra_<name>.m4a` files beside the six (cache and
+Drive) and writes `STEMS/<song>/lalal_bank.json` (`{stemmer, kit, extras}`; `kit` is false while the drum stem is LALAL's).
+`public/lalal-bank.js` reads it: the song gets a "LALAL.AI STEMS" row, one fader per extra titled with the name from its file,
+and the Logic drum-kit row is not shown for it. The faders start at 0% because the extras overlap the six. Not done: S, a
+tone dial, the LOOPER.

@@ -13,6 +13,12 @@ Every stemmer has its own folder: <root>/STEMMERS/<stemmer>/<song>/ . What Mark5
 the cache. Before a stem in use is replaced it is copied to its own stemmer's folder (the first time), so a swap never
 loses anything and can be turned back. Which stemmer each stem is from is written to STEMS/<song>/stems_from.json .
 The drum-kit pieces are Logic's whatever the drum stem is.
+
+LALAL.AI's extra stems (STEMMERS/lalal/<song>/extra_<name>.m4a: synthesizer, electric_guitar, ...) are not among the six.
+Once any stem of a song is LALAL's they are copied beside the six, in the cache and on Drive, and STEMS/<song>/lalal_bank.json
+says which there are and whether the Logic drum-kit pieces still go with the drum stem (Bill 2026-12-04: the lower bank of
+faders names LALAL's own stems, and LALAL has no hi-hat). Mark5 reads that file.   python3 stemmers/adopt.py "<song>" --bank
+does only that step.
 """
 import argparse, json, os, shutil, subprocess, sys, time
 
@@ -52,11 +58,45 @@ def same(a, b):
         return None
 
 
+def write_bank(song, state, places, sets):
+    """Copy LALAL's extra stems next to the six and write lalal_bank.json in each place. Returns what could not be written."""
+    names = []
+    src_dir = os.path.join(sets, 'lalal', song)
+    if os.path.isdir(src_dir) and any(v == 'lalal' for v in state['stems'].values()):
+        names = sorted(f[len('extra_'):-len('.m4a')] for f in os.listdir(src_dir) if f.startswith('extra_') and f.endswith('.m4a'))
+    bank = {'stemmer': 'lalal' if names else None, 'kit': state['stems'].get('drums') != 'lalal', 'extras': names}
+    waiting = []
+    for name, where in places:
+        for n in names:
+            cand, f = os.path.join(src_dir, 'extra_' + n + '.m4a'), os.path.join(where, 'extra_' + n + '.m4a')
+            if same(cand, f) is True:
+                continue
+            try:
+                shutil.copyfile(cand, f)
+                ok = same(cand, f) is True
+            except OSError:
+                ok = False
+            if not ok:
+                waiting.append('extra ' + n + ' in the ' + name)
+        f = os.path.join(where, 'lalal_bank.json')
+        if not names and not os.path.exists(f):
+            continue                                        # nothing to say, and nothing said before
+        try:
+            with open(f, 'w') as fh:
+                json.dump(bank, fh, indent=1)
+                fh.write('\n')
+        except OSError:
+            waiting.append('lalal_bank.json in the ' + name)
+    print('lower bank: ' + (', '.join(names) or 'no LALAL extras') + ('' if bank['kit'] else '  (drum kit pieces hidden: the drum stem is LALAL\'s)'))
+    return waiting
+
+
 def main():
     ap = argparse.ArgumentParser(description='Put a stemmer\'s stems in use for one song.')
     ap.add_argument('song')
     ap.add_argument('stemmer', nargs='?')
     ap.add_argument('stems', nargs='*')
+    ap.add_argument('--bank', action='store_true', help='only copy the LALAL extras and write lalal_bank.json')
     ap.add_argument('--root', default=os.path.join(HOME, 'ClaudeDrive', 'simpleStem'))
     ap.add_argument('--cache', default=os.path.join(HOME, '.bt-cache', 'STEMS'))
     a = ap.parse_args()
@@ -72,6 +112,14 @@ def main():
     for s in SIX:
         state['stems'].setdefault(s, 'logic13')
     on_file = sorted(d for d in (os.listdir(sets) if os.path.isdir(sets) else []) if os.path.isdir(os.path.join(sets, d, a.song)))
+
+    if a.bank:
+        waiting = write_bank(a.song, state, ([('cache', cache)] if os.path.isdir(cache) else []) + [('Drive', drive)], sets)
+        if waiting:
+            print('NOT WRITTEN: ' + ', '.join(waiting))
+            print('Run the same command on the Mac to finish.')
+            sys.exit(2)
+        return
 
     if not a.stemmer:
         print(a.song)
@@ -160,6 +208,7 @@ def main():
             f.write('\n')
         print('  %-7s %s%s' % (s, a.stemmer if cur == a.stemmer else cur + ' -> ' + a.stemmer, '' if todo else '  (was in place)'))
     print('in use now: ' + ', '.join(s + ' ' + state['stems'][s] for s in SIX))
+    waiting += write_bank(a.song, state, places, sets)
     if waiting:
         print('NOT WRITTEN, the old file is still there: ' + ', '.join(waiting))
         print('Run the same command on the Mac to finish.')
