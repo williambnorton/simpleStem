@@ -225,7 +225,8 @@ def main():
     a = ap.parse_args()
 
     song_dir = os.path.join(a.root, 'STEMS', a.song)
-    source = os.path.join(song_dir, a.song + '_SOURCE.m4a')
+    cached = os.path.join(os.path.dirname(a.cache), 'SONG_SOURCES', a.song + '_SOURCE.m4a')
+    source = cached if os.path.exists(cached) else os.path.join(song_dir, a.song + '_SOURCE.m4a')   # the cache's copy is on the disk; Drive's may be in the cloud only
     now = next((d for d in (os.path.join(a.cache, a.song), song_dir) if os.path.exists(os.path.join(d, 'drums.m4a'))), None)
     if not os.path.exists(source):
         die('no source file: ' + source)

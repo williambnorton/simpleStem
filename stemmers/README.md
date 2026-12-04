@@ -66,6 +66,11 @@ it (not used). It needs `vocals`, `drum`, `bass`, `guitar` and `piano`. A stem M
 A stem that came as AAC, already on the timeline and as long as the stems in use, is filed as delivered (re-wrapped for
 faststart, not encoded a second time).
 
+The song's source is read from `~/.bt-cache/SONG_SOURCES/` when it is there (always on the disk), otherwise from Drive.
+
+Without the API: `stemmers/lalalAppRun.md` is the procedure for an AI that works LALAL's desktop app on Bill's Mac and
+files the downloads with `--from-dir`. No key is involved.
+
 - **Key**: `~/.config/mark5/lalal.key` (one line, `chmod 600`) or the environment variable `LALAL_LICENSE_KEY`. It is sent
   only to lalal.ai and never printed. It does not belong in this repo or in Drive.
 - **Cost**: LALAL charges each stem separately, so a song costs its length times five. A 4-minute song is about 20 LALAL
