@@ -136,8 +136,8 @@ def fetch(url, key, path):
         die('a result file could not be fetched: ' + str(e))
 
 
-EXTRA_STEMS = ['synthesizer', 'strings', 'wind']          # LALAL stems Mark5 has no strip for; each is kept as extra_<name>.m4a and is a labelled fader in the lower bank
-EXTRA_OK = EXTRA_STEMS + ['electric_guitar', 'acoustic_guitar']   # these two overlap the `guitar` stem (it holds every guitar), so they are only taken when asked for by name
+EXTRA_STEMS = ['synthesizer', 'strings', 'wind', 'electric_guitar', 'acoustic_guitar']   # LALAL stems Mark5 has no strip for; each is kept as extra_<name>.m4a and is a labelled fader in the lower bank. The two guitars overlap the `guitar` stem (it holds every guitar); Bill 2026-12-06 wants the diversity, so `auto` looks for them too
+EXTRA_OK = EXTRA_STEMS
 PROBE_PARTS, PROBE_SEC, PRESENT_DB = (0.25, 0.5, 0.75), 15.0, -50.0   # the probe: 15 s from a quarter, half and three quarters of the song; an extra under -50 dB there is not in the song
 
 
@@ -310,7 +310,7 @@ def main():
     ap.add_argument('--go', action='store_true', help='really call LALAL (spends minutes)')
     ap.add_argument('--from-dir', help='take the five stems from this folder; no API')
     ap.add_argument('--skip', default='', help='Mark5 stems not to ask LALAL for (e.g. piano), because there is nothing in them; they are filed as silence')
-    ap.add_argument('--extras', default='none', help='LALAL\'s extra instruments as separate tracks: none | auto (a 45 s probe, then only those in the song: synthesizer, strings, wind) | a list, e.g. synthesizer,wind')
+    ap.add_argument('--extras', default='none', help='LALAL\'s extra instruments as separate tracks: none | auto (a 45 s probe, then only those in the song: synthesizer, strings, wind, electric_guitar, acoustic_guitar) | a list, e.g. synthesizer,wind')
     ap.add_argument('--extras-only', action='store_true', help='the song already has a set in STEMMERS/lalal: ask LALAL only for the extra instruments (--extras) and add them to that set; the five stems are not asked for again and the set is not changed')
     ap.add_argument('--keep-remote', action='store_true', help='do not delete the upload at LALAL afterwards')
     ap.add_argument('--root', default=os.path.join(HOME, 'ClaudeDrive', 'simpleStem'))

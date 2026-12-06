@@ -118,7 +118,7 @@ python3 stemmers/lalal.py "<song>" --go --extras synthesizer,wind     those two,
 python3 stemmers/lalal_library.py run --limit N --extras auto --yes   the same for the library run (its costs count the most the extras can come to)
 ```
 
-- LALAL cannot say which instruments a song has before it is paid for, so `auto` first sends a 45 s excerpt (15 s from a quarter, half and three quarters of the song) through synthesizer, strings and wind: about 2.3 minutes. An extra under -50 dB there is not asked for on the whole song.
+- LALAL cannot say which instruments a song has before it is paid for, so `auto` first sends a 45 s excerpt (15 s from a quarter, half and three quarters of the song) through synthesizer, strings, wind, electric guitar and acoustic guitar: about 3.8 minutes (Bill 2026-12-06 added the two guitars; they overlap the `guitar` stem). An extra under -50 dB there is not asked for on the whole song.
 - An extra is kept as `extra_<name>.m4a` beside the six (AAC 256k, 44.1 kHz, on the timeline of the stems in use) and `stemmer.json` records the probe levels. `adopt.py` copies them and writes `lalal_bank.json`; the lower LALAL bank shows one labelled fader for each.
 - `electric_guitar` and `acoustic_guitar` can be asked for by name but are not in `auto`: the `guitar` stem already holds every guitar.
 - Worst case for a 3.5-minute song: five stems 17 minutes, the probe 2.3, all three extras 10.4: about 30. Most songs will have one or two extras, so 23 to 27.
