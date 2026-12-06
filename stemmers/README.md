@@ -107,3 +107,32 @@ Drive) and writes `STEMS/<song>/lalal_bank.json` (`{stemmer, kit, extras}`; `kit
 `public/lalal-bank.js` reads it: the song gets a "LALAL.AI STEMS" row, one fader per extra titled with the name from its file,
 and the Logic drum-kit row is not shown for it. The faders start at 0% because the extras overlap the six. Not done: S, a
 tone dial, the LOOPER.
+
+## LALAL's extra instruments through the API (Bill 2026-12-06)
+
+"I want the 6 stems for consistency ... AND any unique instruments that are available for the song ... each as a separate fader on the UI."
+
+```
+python3 stemmers/lalal.py "<song>" --go --extras auto                 five stems, then only the extras that are in the song
+python3 stemmers/lalal.py "<song>" --go --extras synthesizer,wind     those two, without a probe
+python3 stemmers/lalal_library.py run --limit N --extras auto --yes   the same for the library run (its costs count the most the extras can come to)
+```
+
+- LALAL cannot say which instruments a song has before it is paid for, so `auto` first sends a 45 s excerpt (15 s from a quarter, half and three quarters of the song) through synthesizer, strings and wind: about 2.3 minutes. An extra under -50 dB there is not asked for on the whole song.
+- An extra is kept as `extra_<name>.m4a` beside the six (AAC 256k, 44.1 kHz, on the timeline of the stems in use) and `stemmer.json` records the probe levels. `adopt.py` copies them and writes `lalal_bank.json`; the lower LALAL bank shows one labelled fader for each.
+- `electric_guitar` and `acoustic_guitar` can be asked for by name but are not in `auto`: the `guitar` stem already holds every guitar.
+- Worst case for a 3.5-minute song: five stems 17 minutes, the probe 2.3, all three extras 10.4: about 30. Most songs will have one or two extras, so 23 to 27.
+- Tested against a stubbed LALAL only; the extras have not yet been asked of the real API.
+
+
+### Adding extras to a song that already has a set (Bill 2026-12-06)
+
+Chicago's set of 12-04 was made without extras, and its horns are in `other`. `--extras-only` asks LALAL for the extras
+alone, puts them on the timeline the set was made with (the `moved_ms` in its `stemmer.json`), and adds
+`extra_<name>.m4a` beside the six. The five stems are not asked for again and are not touched.
+
+```
+python3 stemmers/lalal.py "<song folder>" --extras auto --extras-only          the plan and its cost; spends nothing
+python3 stemmers/lalal.py "<song folder>" --extras auto --extras-only --go     SPENDS LALAL MINUTES (the probe, then the extras in the song)
+```
+Then `python3 stemmers/adopt.py "<song folder>" --bank` for the faders.

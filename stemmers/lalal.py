@@ -136,19 +136,32 @@ def fetch(url, key, path):
         die('a result file could not be fetched: ' + str(e))
 
 
-def from_lalal(source, key, tmp, keep_remote):
-    """Upload the source, start one task per stem, wait, fetch. Returns {mark5 name: file} and what was used."""
-    flac = os.path.join(tmp, 'source.flac')                 # lossless and exactly the samples the subtraction will use
-    r = subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', source, '-ac', '2', '-ar', str(SR), flac], capture_output=True)
-    if r.returncode:
-        die('ffmpeg could not make the upload file: ' + r.stderr.decode(errors='replace')[:300])
-    say('uploading', round(os.path.getsize(flac) / 1e6, 1), 'MB')
-    up = call('/upload/', key, raw=open(flac, 'rb').read(), headers={'Content-Disposition': 'attachment; filename=source.flac', 'Content-Type': 'application/octet-stream'}, timeout=1800)
+EXTRA_STEMS = ['synthesizer', 'strings', 'wind']          # LALAL stems Mark5 has no strip for; each is kept as extra_<name>.m4a and is a labelled fader in the lower bank
+EXTRA_OK = EXTRA_STEMS + ['electric_guitar', 'acoustic_guitar']   # these two overlap the `guitar` stem (it holds every guitar), so they are only taken when asked for by name
+PROBE_PARTS, PROBE_SEC, PRESENT_DB = (0.25, 0.5, 0.75), 15.0, -50.0   # the probe: 15 s from a quarter, half and three quarters of the song; an extra under -50 dB there is not in the song
+
+
+def extras_cost(dur, extras):
+    """(probe minutes, most the full-length extras can cost) for --extras `extras`."""
+    if extras == 'auto':
+        return PROBE_SEC * len(PROBE_PARTS) * len(EXTRA_STEMS) / 60, dur * len(EXTRA_STEMS) / 60
+    names = [e for e in extras.split(',') if e] if extras and extras != 'none' else []
+    return 0.0, dur * len(names) / 60
+
+
+def upload(key, path):
+    say('uploading', round(os.path.getsize(path) / 1e6, 1), 'MB')
+    up = call('/upload/', key, raw=open(path, 'rb').read(), headers={'Content-Disposition': 'attachment; filename=' + os.path.basename(path), 'Content-Type': 'application/octet-stream'}, timeout=1800)
     sid = up.get('id')
     if not sid:
         die('the upload gave no id: ' + json.dumps(up)[:300])
+    return sid
+
+
+def split_wait(key, sid, stems, tmp, prefix=''):
+    """One task per (name, LALAL stem); wait for all; fetch. Returns ({name: file}, {name: splitter used})."""
     tasks = {}
-    for name, stem in STEMS:
+    for name, stem in stems:
         t = call('/split/stem_separator/', key, body={'source_id': sid, 'presets': {'stem': stem, 'splitter': 'auto'}, 'idempotency_key': str(uuid.uuid4())})
         if not t.get('task_id'):
             die('no task for ' + stem + ': ' + json.dumps(t)[:300])
@@ -162,7 +175,7 @@ def from_lalal(source, key, tmp, keep_remote):
             x = res.get(tid) or {}
             st = x.get('status')
             if st == 'success' and tid not in done:
-                tr = [t for t in (x.get('result') or {}).get('tracks', []) if t.get('type') == 'stem']
+                tr = [t for t in (x.get('result') or {}).get('tracks', []) if t.get('type') == 'stem']   # the instrument alone, never the 'back' track (everything but it)
                 if not tr:
                     die('no stem track for ' + name + ': ' + json.dumps(x)[:300])
                 done[tid] = tr[0]['url']
@@ -176,13 +189,54 @@ def from_lalal(source, key, tmp, keep_remote):
             die('LALAL has not finished after an hour; the tasks are still there for 24 hours: ' + ', '.join(tasks))
     files = {}
     for tid, url in done.items():
-        files[tasks[tid]] = os.path.join(tmp, tasks[tid] + '.lalal')
+        files[tasks[tid]] = os.path.join(tmp, prefix + tasks[tid] + '.lalal')
         fetch(url, key, files[tasks[tid]])
     say('fetched', len(files), 'stems')
+    return files, used
+
+
+def probe_extras(source, key, tmp):
+    """Which of the extra instruments are in the song at all? A 45 s excerpt (15 s from three places) goes through the extras
+    first: about 2.3 minutes for all three, against about 10 for the whole song. Returns (stems to ask for, their levels in dB)."""
+    S = decode(source)
+    n, k = len(S), int(PROBE_SEC * SR)
+    x = np.concatenate([S[max(0, min(n - k, int(n * f) - k // 2)):][:k] for f in PROBE_PARTS])
+    path = os.path.join(tmp, 'probe.flac')
+    p = subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', path],
+                       input=np.clip(x, -1, 1).astype(np.float32).tobytes(), capture_output=True)
+    if p.returncode:
+        die('ffmpeg could not make the probe: ' + p.stderr.decode(errors='replace')[:300])
+    say('probing for', ', '.join(EXTRA_STEMS), 'on', round(len(x) / SR), 's of the song')
+    sid = upload(key, path)
+    files, _ = split_wait(key, sid, [(e, e) for e in EXTRA_STEMS], tmp, 'probe_')
+    call('/delete/', key, body={'source_id': sid})
+    levels = {e: round(db(decode(files[e])), 1) for e in EXTRA_STEMS}
+    present = [e for e in EXTRA_STEMS if levels[e] > PRESENT_DB]
+    for e in EXTRA_STEMS:
+        say('%-12s %6.1f dB in the probe  %s' % (e, levels[e], 'in the song: asking for the whole song' if e in present else 'not in the song: not asked for'))
+    return present, levels
+
+
+def from_lalal(source, key, tmp, keep_remote, active, extras='none'):
+    """Upload the source, start one task per stem (and per extra instrument asked for), wait, fetch. Returns {mark5 name: file} and what was used."""
+    flac = os.path.join(tmp, 'source.flac')                 # lossless and exactly the samples the subtraction will use
+    r = subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', source, '-ac', '2', '-ar', str(SR), flac], capture_output=True)
+    if r.returncode:
+        die('ffmpeg could not make the upload file: ' + r.stderr.decode(errors='replace')[:300])
+    ask, probed = [], {}
+    if extras == 'auto':
+        ask, probed = probe_extras(source, key, tmp)         # a stop here costs only the probe
+    elif extras and extras != 'none':
+        ask = [e for e in extras.split(',') if e]
+    sid = upload(key, flac)
+    files, used = split_wait(key, sid, list(active) + [('x_' + e, e) for e in ask], tmp)
+    extra_files = {n[2:]: f for n, f in files.items() if n.startswith('x_')}
+    files = {n: f for n, f in files.items() if not n.startswith('x_')}
     if not keep_remote:
         call('/delete/', key, body={'source_id': sid})
         say('the upload and its results are deleted at LALAL')
-    return files, {'api': 'v1', 'splitters': used, 'source_id': None if not keep_remote else sid}
+    return files, {'api': 'v1', 'splitters': used, 'source_id': None if not keep_remote else sid,
+                   'extras': extra_files, 'extras_asked': ask, 'extras_probe_db': probed}
 
 
 # LALAL's app (2.21, Bill's download of 2026-12-03) names a result  <uploaded name>_<stem>_split_by_lalalai.<ext>  and the
@@ -190,7 +244,7 @@ def from_lalal(source, key, tmp, keep_remote):
 APP_NAME = re.compile(r'(?:^|_)(no_)?(acoustic_guitar|electric_guitar|vocals|drum|bass|piano|guitar|synthesizer|strings|wind)_split_by_lalalai\.[^.]+$')
 
 
-def from_dir(d):
+def from_dir(d, skip=()):
     found, extras = {}, {}
     for f in sorted(os.listdir(d)):
         if f.startswith('.'):
@@ -204,6 +258,8 @@ def from_dir(d):
     files = {}
     for name, stem in STEMS:
         hit = found.pop(stem, [])
+        if name in skip:
+            continue
         if len(hit) != 1:
             die('in ' + d + ' I need exactly one "' + stem + '" file (found ' + str(len(hit)) + ')')
         files[name] = hit[0]
@@ -213,12 +269,49 @@ def from_dir(d):
     return files, {'api': None, 'from_dir': d, 'extras': extras}
 
 
+def extras_only(a, source, now, key, out):
+    """Add LALAL's extra instruments to a set that is already filed. The shifts that set was made with (stemmer.json) are
+    used again, so the extras land on the timeline of the stems in use exactly as the five stems did."""
+    path = os.path.join(out, 'stemmer.json')
+    if not os.path.exists(path):
+        die('--extras-only: there is no set to add to yet: ' + path)
+    meta = json.load(open(path))
+    mv = meta.get('moved_ms') or {}
+    if 'stems_to_source' not in mv or 'source_to_stems_in_use' not in mv:
+        die('--extras-only: ' + path + ' does not say how far its stems were moved')
+    d_cs = -int(round(mv['stems_to_source'] * SR / 1000))
+    d_sa = -int(round(mv['source_to_stems_in_use'] * SR / 1000))
+    with tempfile.TemporaryDirectory() as tmp:
+        _, how = from_lalal(source, key, tmp, a.keep_remote, [], a.extras)
+        S = decode(source)
+        n = len(decode(os.path.join(now, 'drums.m4a')))
+        kept = dict(meta.get('extras_db') or {})
+        for label, f in how['extras'].items():
+            y = shift(shift(decode(f), d_cs, len(S)), d_sa, n)
+            level = db(y)
+            if level > -60:
+                encode(y, os.path.join(out, 'extra_' + label + '.m4a'))
+                kept[label] = round(level, 1)
+            say('%-16s %6.1f dB  %s' % (label, level, 'kept as extra_' + label if level > -60 else 'silent, left out'))
+    meta['extras_db'] = kept
+    meta['extras_asked'] = sorted(set(meta.get('extras_asked') or []) | set(how['extras_asked']))
+    meta['extras_probe_db'] = {**(meta.get('extras_probe_db') or {}), **how['extras_probe_db']}
+    meta['extras_added_at'] = time.strftime('%Y-%m-%dT%H:%M:%S%z')
+    with open(path, 'w') as f:
+        json.dump(meta, f, indent=1)
+        f.write('\n')
+    print('extras added to: ' + out + '  (' + (', '.join(sorted(kept)) or 'none in the song') + ')')
+
+
 # ── the work ──────────────────────────────────────────────────────────────────
 def main():
     ap = argparse.ArgumentParser(description='LALAL.AI stems for one Mark5 song, as a candidate set.')
     ap.add_argument('song')
     ap.add_argument('--go', action='store_true', help='really call LALAL (spends minutes)')
     ap.add_argument('--from-dir', help='take the five stems from this folder; no API')
+    ap.add_argument('--skip', default='', help='Mark5 stems not to ask LALAL for (e.g. piano), because there is nothing in them; they are filed as silence')
+    ap.add_argument('--extras', default='none', help='LALAL\'s extra instruments as separate tracks: none | auto (a 45 s probe, then only those in the song: synthesizer, strings, wind) | a list, e.g. synthesizer,wind')
+    ap.add_argument('--extras-only', action='store_true', help='the song already has a set in STEMMERS/lalal: ask LALAL only for the extra instruments (--extras) and add them to that set; the five stems are not asked for again and the set is not changed')
     ap.add_argument('--keep-remote', action='store_true', help='do not delete the upload at LALAL afterwards')
     ap.add_argument('--root', default=os.path.join(HOME, 'ClaudeDrive', 'simpleStem'))
     ap.add_argument('--cache', default=os.path.join(HOME, '.bt-cache', 'STEMS'))
@@ -232,10 +325,24 @@ def main():
         die('no source file: ' + source)
     if not now:
         die('the song has no stems yet, so there is no timeline to put the candidates on: ' + a.song)
+    skip = {x for x in a.skip.split(',') if x}
+    if not skip <= {n for n, _ in STEMS} or len(skip) >= len(STEMS):
+        die('--skip must name some of: ' + ', '.join(n for n, _ in STEMS) + ' (not all of them)')
+    active = [(n, st) for n, st in STEMS if n not in skip]
+    if a.extras_only:
+        if a.extras == 'none' or a.from_dir:
+            die('--extras-only needs --extras auto (or a list) and works through the API, not --from-dir')
+        active = []
     dur = seconds(source)
-    cost = dur * len(STEMS) / 60
+    cost = dur * len(active) / 60
+    bad = [e for e in a.extras.split(',') if e and e not in ('none', 'auto') and e not in EXTRA_OK]
+    if bad:
+        die('--extras: ' + ', '.join(bad) + ' is not one of none, auto or: ' + ', '.join(EXTRA_OK))
+    probe_min, extras_max = extras_cost(dur, a.extras)
     key = license_key()
-    print('%s\n  source %.0f s; %d stems from LALAL; cost about %.1f LALAL minutes' % (a.song, dur, len(STEMS), cost))
+    print('%s\n  source %.0f s; %d stems from LALAL%s; cost about %.1f LALAL minutes' % (a.song, dur, len(active), (' (not asking for: ' + ', '.join(sorted(skip)) + ')') if skip else '', cost))
+    if a.extras != 'none':
+        print('  extras (%s): %s up to %.1f more minutes, so at most %.1f in all' % (a.extras, ('probe about %.1f minutes, then' % probe_min) if probe_min else 'the whole song,', extras_max, cost + probe_min + extras_max))
     if not a.from_dir and not a.go:
         if key:
             print('  minutes left on the license: %s' % call('/limits/minutes_left/', key).get('minutes_left'))
@@ -247,12 +354,16 @@ def main():
         die('no license key: put it in ~/.config/mark5/lalal.key (chmod 600) or in LALAL_LICENSE_KEY')
 
     out = os.path.join(a.root, 'STEMMERS', 'lalal', a.song)
+    if a.extras_only:
+        return extras_only(a, source, now, key, out)
     os.makedirs(out, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
-        files, how = from_dir(a.from_dir) if a.from_dir else from_lalal(source, key, tmp, a.keep_remote)
+        files, how = from_dir(a.from_dir, skip) if a.from_dir else from_lalal(source, key, tmp, a.keep_remote, active, a.extras)
         S = decode(source)
         C = {name: decode(f) for name, f in files.items()}
         came = {name: len(c) for name, c in C.items()}
+        for name in skip:                                   # nothing in this stem: it is filed as silence, and its LALAL minutes are not spent
+            C[name] = np.zeros((len(S), 2), dtype=np.float32)
         total = sum(shift(c, 0, len(S)) for c in C.values())
         d_cs, sure_cs = lag(S, total)                       # the candidates against their own source
         if sure_cs < 0.5:
@@ -286,17 +397,24 @@ def main():
             report[name] = {'level_db': round(db(y), 1), 'now_level_db': round(db(ref), 1), 'against_now_ms': round(d / SR * 1000, 2), 'alike': round(sure, 2), 'as_delivered': as_came}
             say('%-7s %6.1f dB (now %6.1f dB)  %+.2f ms against the stem in use, alike %.2f%s' % (name, report[name]['level_db'], report[name]['now_level_db'], report[name]['against_now_ms'], sure, '  (filed as delivered)' if as_came else ''))
         meta = {'stemmer': 'lalal', 'made_at': time.strftime('%Y-%m-%dT%H:%M:%S%z'), 'song': a.song, 'source_seconds': round(dur, 2),
-                'lalal_minutes': None if a.from_dir else round(cost, 1), 'other': 'source minus the five stems',
+                'lalal_minutes': None if a.from_dir else round(cost, 1), 'skipped': sorted(skip), 'other': 'source minus the five stems',
                 'moved_ms': {'stems_to_source': round(-d_cs / SR * 1000, 2), 'source_to_stems_in_use': round(-d_sa / SR * 1000, 2)},
                 'stems': report}
         # A LALAL stem Mark5 has no strip for is kept beside the set as it came, when there is something in it. Its sound
         # is already in `other` (the source minus the five).
         kept = {}
         for label, f in (how.pop('extras', None) or {}).items():
-            level = db(decode(f))
-            if level > -60:
-                shutil.copyfile(f, os.path.join(out, 'extra_' + label + os.path.splitext(f)[1]))
-                kept[label] = round(level, 1)
+            if a.from_dir:                                  # the app's own download: kept as it came
+                level = db(decode(f))
+                if level > -60:
+                    shutil.copyfile(f, os.path.join(out, 'extra_' + label + os.path.splitext(f)[1]))
+                    kept[label] = round(level, 1)
+            else:                                           # the API's: onto the timeline of the stems in use, as the six, and written as .m4a (what adopt.py and the lower bank look for)
+                y = shift(shift(decode(f), d_cs, len(S)), d_sa, len(A))
+                level = db(y)
+                if level > -60:
+                    encode(y, os.path.join(out, 'extra_' + label + '.m4a'))
+                    kept[label] = round(level, 1)
             say('%-16s %6.1f dB  %s' % (label, level, 'kept as extra_' + label if level > -60 else 'silent, left out'))
         meta['extras_db'] = kept
         meta.update(how)
