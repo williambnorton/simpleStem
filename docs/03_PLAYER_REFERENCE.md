@@ -156,7 +156,8 @@ Right side — managing the timeline as a whole:
 - **counter** — how many actions are on this song's timeline; a **●** dot
   appears when there are unsaved changes.
 - **INIT** — *"Capture the current mixer state as the song's initial state
-  — also clears every other action on the timeline."* Set your faders,
+  — also clears every other adjustment on the timeline; placed lyrics and
+  sections stay."* Set your faders,
   mutes, and routing the way the song should start, then press INIT.
 - **ACCEPT** — *"Drop a section marker at every auto-detected boundary
   (the faint ticks on the lane). Quick way to rough-in all sections;

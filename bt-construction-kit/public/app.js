@@ -16222,12 +16222,15 @@ function setupMidiUI() {
     closeMidiModal();
   });
 
-  // INIT — snapshot the current mixer state as a single 'init' event at t=0.
-  // It ONLY replaces the previous 'init' event; every other action on the
-  // timeline — lyric lines, click on/off, MIDI, fades — is left untouched.
-  // (Bill 2026-07-10: the old INIT wiped the whole timeline and ate a full
-  // Tainted Love lyrics pass. Never again — lyrics/actions are only removed
-  // by CLEAR or by a confirmed lyrics replace.) A block 'I' marker renders
+  // INIT — snapshot the current mixer state as a single 'init' event at t=0
+  // AND clear every adjustment made across the song (click on/off, MIDI, fades,
+  // mutes...) so the current faders are the starting state and nothing moves
+  // them afterwards. Placed lyric lines are left alone (Bill 2026-12-07: "Init
+  // should set the current fader settings to be the starting state for the
+  // song AND it should clear all adjustments across the song but leave Lyrics
+  // alone"). Bill 2026-07-10: the old INIT wiped the whole timeline and ate a
+  // full Tainted Love lyrics pass; lyrics are only removed by Clear Lyrics or
+  // by a confirmed lyrics replace. Section markers are not events and stay. A block 'I' marker renders
   // at the left edge to indicate the saved initial state. Like every other
   // edit, INIT is in-memory until the user hits SAVE.
   const initBtn = document.getElementById('midi-btn-init-state');
@@ -16243,14 +16246,14 @@ function setupMidiUI() {
         state[stem] = muted ? 0 : Math.max(0, Math.min(10, Math.round(vol * 100) / 10));
       }
       const hadInit = automationEvents.some(e => e.type === 'init');
-      automationEvents = automationEvents.filter(e => e.type !== 'init');
+      const clearedN = automationEvents.filter(e => e.type !== 'init' && e.type !== 'lyric-line').length;
+      automationEvents = automationEvents.filter(e => e.type === 'lyric-line');
       automationEvents.unshift({ t: 0, type: 'init', state, fired: false });
       automationSelectedIdx = null;
       renderAutomationLane();
       markAutomationDirty();
-      showToast(hadInit
-        ? 'INIT state updated from the current mix — hit SAVE to persist'
-        : 'INIT state captured from the current mix — hit SAVE to persist');
+      showToast((hadInit ? 'INIT state updated from the current mix' : 'INIT state captured from the current mix')
+        + (clearedN ? `, ${clearedN} other action${clearedN === 1 ? '' : 's'} cleared` : '') + ' (lyrics kept) — hit SAVE to persist');
     });
   }
 
