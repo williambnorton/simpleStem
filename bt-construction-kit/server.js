@@ -9541,6 +9541,9 @@ app.delete('/api/gigs/:slug', (req, res) => {
   res.json({ ok: true, slug, mode: 'deleted' });
 });
 
+// Auto Place Lyrics (Bill 2026-12-07): POST/GET /api/song/:base/lyrics-autoplace runs ../lyricplace.py --one in the background.
+require('./lyric-autoplace').register(app, { stemsDir: STEMS_DIR, cacheDir: AUDIO_CACHE_DIR, repoRoot: path.join(__dirname, '..') });
+
 // Fallback to serve index.html for spa behavior
 app.use((req, res) => {
   // An address that is no page and no file used to get the Performer page, which then asked for its

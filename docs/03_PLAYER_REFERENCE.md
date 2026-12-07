@@ -127,6 +127,15 @@ playhead:
   **Place Lyrics (n)** when n lines are waiting to be placed, and greyed
   out as **Lyrics Placed** when every line is on the lane (a click does
   nothing; right-click still opens the editor).
+- **Auto Place** — shown when the song has lyrics text. Asks the server to
+  run `lyricplace.py --one` for this song: speech recognition on the vocal
+  stem (and on the SOURCE, `~/.bt-cache/SONG_SOURCES`, when the stem is
+  missing or fewer than 85% of the lines are timed by one of their own
+  words; the better of the two is used). The lines replace the placed ones
+  (it asks first) one second before they are sung, in memory only: SAVE
+  keeps them, and the toast gives the confidence. Needs `faster-whisper` and
+  `numpy` for the server's python (`LYRIC_PYTHON`, `LYRIC_MODEL` override the
+  python and the model, default `small.en`).
 - **Clear Lyrics** — shown while lyric lines are on the lane. Takes every
   placed line off the timeline (it asks first, and saves at once); the
   lyrics text is kept, so Place Lyrics starts again from the first line.

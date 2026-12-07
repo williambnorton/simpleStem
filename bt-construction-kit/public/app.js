@@ -11414,6 +11414,10 @@ document.addEventListener('click', (e) => {
     onLyricTap(e);
     return;
   }
+  if (e.target.closest('#midi-btn-lyrics-auto')) {
+    autoPlaceLyrics();
+    return;
+  }
   if (e.target.closest('#midi-btn-lyrics-clear')) {
     clearPlacedLyrics();
     return;
@@ -11685,6 +11689,53 @@ async function clearPlacedLyrics() {
   showToast(`Cleared ${n} placed lyric line${n === 1 ? '' : 's'}. Place Lyrics starts again from the first line.`);
 }
 
+// Auto Place (Bill 2026-12-07): the server times the song's lyric lines from its vocal stem, or its SOURCE
+// when the stem is weak or missing (lyricplace.py --one, a background job we poll). The lines replace the placed
+// ones on the timeline in memory only: SAVE is the only commit.
+const lyricsAutoState = { busy: false, text: '' };
+async function autoPlaceLyrics() {
+  if (lyricsAutoState.busy) return;
+  const base = automationCurrentBase;
+  const lines = currentSong ? _normalizeLyrics(currentSong.lyrics) : [];
+  if (!base || !lines.length) { showToast('This song has no lyrics text yet. Right-click Place Lyrics to paste them first.'); return; }
+  const have = automationEvents.filter(e => e.type === 'lyric-line').length;
+  if (have && !confirm(`Replace the ${have} lyric line${have === 1 ? '' : 's'} already placed with automatically placed ones?`)) return;
+  const url = `/api/song/${encodeURIComponent(base)}/lyrics-autoplace`;
+  const t0 = Date.now();
+  lyricsAutoState.busy = true; lyricsAutoState.text = 'starting'; _refreshLyricButtonLabel();
+  try {
+    let r = await (await fetch(url, { method: 'POST' })).json();
+    while (r.state === 'running' || r.state === 'none') {
+      lyricsAutoState.text = r.progress || 'working'; _refreshLyricButtonLabel();
+      await new Promise(ok => setTimeout(ok, 1500));
+      if (Date.now() - t0 > 20 * 60 * 1000) throw new Error('it took longer than 20 minutes');
+      r = await (await fetch(url)).json();
+    }
+    const res = r.result;
+    if (!res || !res.ok) { showToast('Auto Place: ' + ((res && res.message) || 'no answer from the server')); return; }
+    if (automationCurrentBase !== base) { showToast('Auto Place finished for the song you left. Run it again on this one.'); return; }
+    const placed = res.lines.map(l => ({ t: l.t, type: 'lyric-line', text: l.text, mode: 'replace', label: l.label }));
+    automationEvents = automationEvents.filter(e => e.type !== 'lyric-line').concat(placed);
+    automationEvents.sort((a, b) => a.t - b.t);
+    lyricsState.cachedLines = lines;
+    lyricsState.placedCount = placed.length;
+    lyricsState.placedStack = [];
+    lyricsState.lastTapAt = 0;
+    lyricsState.activeLines = [];
+    markAutomationDirty();
+    try { renderAutomationLane(); } catch (e) {}
+    _renderLyricDisplay();
+    const pct = Math.round(res.confidence * 100);
+    showToast(`Auto placed ${placed.length} lyric line${placed.length === 1 ? '' : 's'} from the ${res.source === 'vocals' ? 'vocal stem' : 'SOURCE'} (${pct}% of lines timed by their own words${res.guessed ? `, ${res.guessed} guessed` : ''}).`
+      + (res.confidence < 0.85 ? ' Lower than usual: check them by ear.' : '') + ' Press SAVE to keep them.');
+  } catch (er) {
+    console.warn('[lyric] auto place failed:', er);
+    showToast('Auto Place failed: ' + (er && er.message ? er.message : er));
+  } finally {
+    lyricsAutoState.busy = false; _refreshLyricButtonLabel();
+  }
+}
+
 // Undo the most recent lyric tap. Removes the event from the lane,
 // decrements the cursor so the next + Lyric press re-drops that same
 // line, and yanks the line from the active overlay if it's still alive.
@@ -11858,6 +11909,14 @@ function _refreshLyricButtonLabel() {
   }
   const clearBtn = document.getElementById('midi-btn-lyrics-clear');
   if (clearBtn) clearBtn.style.display = lyricsHasPlacedActions() ? '' : 'none';
+  const autoBtn = document.getElementById('midi-btn-lyrics-auto');
+  if (autoBtn) {
+    const hasText = !!(currentSong && _normalizeLyrics(currentSong.lyrics).length);
+    autoBtn.style.display = hasText ? '' : 'none';
+    const label = lyricsAutoState.busy ? `Placing: ${lyricsAutoState.text}` : 'Auto Place';
+    if (autoBtn.textContent !== label) autoBtn.textContent = label;
+    autoBtn.setAttribute('aria-disabled', lyricsAutoState.busy ? 'true' : 'false');
+  }
 }
 
 // Build the overlay (if missing) and paint the current lyrics state.

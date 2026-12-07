@@ -30,6 +30,11 @@ missing real lyrics and pasted lyrics replace these without fuss) and the lyric-
 words is rough: on songs whose lyrics are known it hears about 70% of the words, and about one heard word in six
 is wrong. Songs marked lyrics_skip, songs with lines placed by hand and songs where fewer than --min-words words
 are heard (instrumentals) are left alone. lyrics.txt is never written.
+--one SONG (Bill 2026-12-07, the player's Auto Place button) places ONE song and writes nothing: it prints "PROGRESS ..."
+lines and a last line "RESULT {json}" with the lines and their times, for the page to put on the timeline. The words are
+recognised in the song's vocal stem; when that does not reach --min-confidence, or there is no vocal stem, the SOURCE
+(the original mix, ~/.bt-cache/SONG_SOURCES or the song folder) is recognised too and the better of the two is used.
+
 Needs: pip install faster-whisper numpy; ffmpeg.
 """
 import argparse, os, sys, time
@@ -189,6 +194,40 @@ def transcript_lines(words, onsets=(), lead=LEAD, pause=0.8, max_words=12, min_p
         last = o['t']
     return lines
 
+def place_one(root, cache, song, model_name, work, lead=LEAD, min_confidence=0.85):
+    """One song for the player: the lines of its lyrics text with times from its vocal stem, else (or when that is weak)
+    its SOURCE. Returns a dict; nothing is written except the recognition results in work/asr."""
+    say = lambda m: print('PROGRESS ' + m, flush=True)
+    mp = os.path.join(root, song, 'metadata.json')
+    if not os.path.isfile(mp): return {'ok': False, 'error': 'no-song', 'message': 'no metadata.json for this song'}
+    lines = lyric_lines((json.load(open(mp)) or {}).get('lyrics'))
+    if not lines: return {'ok': False, 'error': 'no-lyrics', 'message': 'this song has no lyrics text yet: paste the lyrics first (Fetch Lyrics)'}
+    first = lambda *ps: next((p for p in ps if os.path.isfile(p)), None)
+    cands = [('vocals', first(os.path.join(cache, song, 'vocals.m4a'), os.path.join(root, song, 'vocals.m4a'))),
+             ('source', first(os.path.join(os.path.dirname(cache.rstrip('/')), 'SONG_SOURCES', song + '_SOURCE.m4a'), os.path.join(root, song, song + '_SOURCE.m4a')))]
+    cands = [(k, p) for k, p in cands if p]
+    if not cands: return {'ok': False, 'error': 'no-audio', 'message': 'neither a vocal stem nor a SOURCE file was found for this song'}
+    try: import faster_whisper  # noqa: F401
+    except ImportError: return {'ok': False, 'error': 'no-whisper', 'message': 'faster-whisper is not installed for this python: pip3 install faster-whisper numpy'}
+    os.makedirs(work + '/asr', exist_ok=True); model = None; best = None; t0 = time.time()
+    for kind, path in cands:
+        ap_ = work + '/asr/' + song + ('.json' if kind == 'vocals' else '.source.json')
+        if not os.path.isfile(ap_):
+            if model is None:
+                say('loading the speech recogniser'); from faster_whisper import WhisperModel
+                model = WhisperModel(model_name, device='cpu', compute_type='int8', cpu_threads=os.cpu_count() or 4)
+            say('listening to the ' + ('vocal stem' if kind == 'vocals' else 'SOURCE')); json.dump(recognise(model, path), open(ap_, 'w'))
+        asr = json.load(open(ap_))
+        if 'words' not in asr: continue
+        say('placing the lines against the ' + ('vocal stem' if kind == 'vocals' else 'SOURCE'))
+        out = align(lines, asr['words'], phrase_onsets(path) if kind == 'vocals' else (), lead, asr.get('duration'))
+        conf = round(confidence(out), 2); ok = all(o['t'] is not None for o in out)
+        if ok and (best is None or conf > best['confidence']): best = {'source': kind, 'confidence': conf, 'out': out, 'words': len(asr['words'])}
+        if best and best['confidence'] >= min_confidence: break
+    if not best: return {'ok': False, 'error': 'nothing-heard', 'message': 'no word of the lyrics was recognised in the audio'}
+    return {'ok': True, 'source': best['source'], 'confidence': best['confidence'], 'words_heard': best['words'], 'lead': lead, 'seconds': round(time.time() - t0, 1),
+            'guessed': sum(1 for o in best['out'] if o['how'] == 'guess'), 'lines': lyric_events(best['out'])}
+
 def lyric_events(out):
     return [{'t': o['t'], 'type': 'lyric-line', 'label': o['line'] if len(o['line']) <= 30 else o['line'][:28] + '\u2026', 'text': o['line'], 'mode': 'replace'} for o in out]
 
@@ -198,8 +237,13 @@ def main():
     ap.add_argument('--only'); ap.add_argument('--min-confidence', type=float, default=0.85); ap.add_argument('--write', action='store_true'); ap.add_argument('--seconds', type=float, default=0)
     ap.add_argument('--lead', type=float, default=LEAD); ap.add_argument('--redo-own', action='store_true')
     ap.add_argument('--transcribe', action='store_true'); ap.add_argument('--min-words', type=int, default=25)
+    ap.add_argument('--one', help='place this one song and print RESULT {json}; writes nothing')
     a = ap.parse_args()
     root = os.path.expanduser(a.stems_dir); cache = os.path.expanduser(a.cache); work = os.path.expanduser(a.work)
+    if a.one:
+        try: res = place_one(root, cache, a.one, os.path.expanduser(a.model), work, a.lead, a.min_confidence)
+        except Exception as e: res = {'ok': False, 'error': 'failed', 'message': str(e)[:200]}
+        print('RESULT ' + json.dumps(res, ensure_ascii=False)); return
     os.makedirs(work + '/asr', exist_ok=True); os.makedirs(work + '/backup', exist_ok=True)
     rp = work + '/lyricplace_report.json'; rep = json.load(open(rp)) if os.path.isfile(rp) else {}
     t0 = time.time(); model = None
