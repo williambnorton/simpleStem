@@ -7458,6 +7458,7 @@ body.gig-mode .variant-chip:not(.chip-cached):not(.chip-drumloop) { display: non
 .looper-extra-btn:hover { background: rgba(46, 204, 113, 0.22); }
 .looper-extra-count { text-align: center; font: 800 13px/18px 'Space Grotesk', sans-serif; color: var(--text-dim, #aaa); }
 .looper-extra-count.on { color: #2ecc71; }
+.looper-cycles .looper-extra-count { font-size: 17px; }
 /* LOOPER dashboard: cycle, time in this cycle, time looping. */
 .looper-dash {
   display: flex; align-items: center; gap: 32px; padding: 8px 18px; margin-bottom: 8px;

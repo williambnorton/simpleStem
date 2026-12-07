@@ -776,6 +776,8 @@ window.addEventListener('DOMContentLoaded', () => {
   if (looperBtn) looperBtn.addEventListener('click', toggleSectionLooper);
   document.getElementById('btn-looper-more')?.addEventListener('click', () => setLooperExtra(looperExtra + 1));
   document.getElementById('btn-looper-less')?.addEventListener('click', () => setLooperExtra(looperExtra - 1));
+  document.getElementById('btn-looper-cycles-more')?.addEventListener('click', () => setLooperCycles(looperCycles === Infinity ? Infinity : looperCycles >= 8 ? Infinity : looperCycles + 1));
+  document.getElementById('btn-looper-cycles-less')?.addEventListener('click', () => setLooperCycles(looperCycles === Infinity ? 8 : Math.max(1, looperCycles - 1)));
 
   // Count-in toggle. State is per-song; flips immediately in memory and
   // rides the next explicit SAVE (no auto-save — Bill 2026-07-10; saving
@@ -13814,6 +13816,8 @@ function looperRawRange(t, idx) {
 // A cycle is counted each time the playhead goes back to the top, so it also
 // counts with the MPL drums, where no audio buffers loop. The tick stops
 // itself once the LOOPER is off, whichever way it went off.
+let looperCycles = Infinity;       // times round the loop before LOOPER lets go (the - / + left of LOOPER); Infinity = until it is turned off (Bill 2026-12-07)
+let looperHandoffOverride = null;  // where the song goes on from when the cycles run out: the end of the looped span
 let looperDash = null;   // { cycle, total, lastPos, lastAt, timer }
 const mmss = (sec) => { const n = Math.max(0, Math.floor(sec)); return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'); };
 function looperDashStart() {
@@ -13840,7 +13844,7 @@ function looperDashTick() {
   const d = looperDash, r = sectionLooperRange, el = document.getElementById('looper-dash');
   paintLooperBorders();
   if (!d || !el) return;
-  if (!sectionLooperActive || !r) { clearInterval(d.timer); looperDash = null; el.style.display = 'none'; return; }
+  if (!sectionLooperActive || !r) { clearInterval(d.timer); clearTimeout(d.exitTimer); looperDash = null; el.style.display = 'none'; return; }
   const now = performance.now(), len = r.endT - r.startT;
   const pos = Math.min(len, Math.max(0, currentPlayheadSec() - r.startT));
   if (isPlaying) {
@@ -13849,7 +13853,17 @@ function looperDashTick() {
     d.lastPos = pos;
   }
   d.lastAt = now;
-  document.getElementById('looper-dash-cycle').textContent = d.cycle;
+  // The cycles are used up: in the last one, a moment before it wraps, set the exit for the wrap itself.
+  if (isPlaying && Number.isFinite(looperCycles) && d.cycle >= looperCycles && !d.exitTimer && len - pos <= 0.45) {
+    const ae = Object.values(audioElements).find(a => a && audioHasSrc(a)), rate = (ae && ae.playbackRate) || 1;
+    d.exitTimer = setTimeout(() => {
+      if (looperDash !== d || !sectionLooperActive || !sectionLooperRange) return;
+      looperHandoffOverride = sectionLooperRange.endT;       // on from the end of the section, not from the top of it
+      toggleSectionLooper();                                  // the same as pressing LOOPER again
+      looperHandoffOverride = null;
+    }, Math.max(0, (len - pos) / rate * 1000));
+  }
+  document.getElementById('looper-dash-cycle').textContent = d.cycle + (Number.isFinite(looperCycles) ? ' / ' + looperCycles : '');
   document.getElementById('looper-dash-pos').textContent = mmss(pos);
   document.getElementById('looper-dash-len').textContent = '/ ' + mmss(len);
   document.getElementById('looper-dash-total').textContent = mmss(d.total);
@@ -13871,6 +13885,14 @@ function setLooperExtra(n) {
     renderSeamEditor();
   }
   renderLooperExtra();
+}
+// The - / + left of LOOPER: how many cycles before it lets go. 1..8, then ∞ (the default: until it is turned off).
+function setLooperCycles(n) {
+  looperCycles = n;
+  const el = document.getElementById('looper-cycles-count');
+  if (el) { el.textContent = Number.isFinite(n) ? String(n) : '∞'; el.classList.toggle('on', Number.isFinite(n)); }
+  const d = looperDash;
+  if (d) { clearTimeout(d.exitTimer); d.exitTimer = null; }     // re-decided on the next tick
 }
 function renderLooperExtra() {
   const el = document.getElementById('looper-extra-count');
@@ -14771,6 +14793,8 @@ function tearDownSeamlessLoop() {
       handoffT = sectionLooperRange.startT + offsetInSection;
     }
   }
+
+  if (looperHandoffOverride != null && handoffT !== null) handoffT = looperHandoffOverride;   // the cycles ran out: the song goes on from the end of the loop
 
   // Stop + disconnect EVERY BufferSource the LOOPER ever made.
   for (const src of allLoopBufferSources) {

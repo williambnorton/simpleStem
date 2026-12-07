@@ -535,6 +535,12 @@
             <!-- LOOPER + Pitch Fix row — playback-shape controls together. -->
             <div class="looper-pitch-row">
               <div class="looper-card glass-card">
+                <!-- How many times round the loop before it lets go and the song plays on (Bill 2026-12-07). ∞ = until you turn LOOPER off. -->
+                <div class="looper-extra looper-cycles" title="Cycles: how many times round the loop before LOOPER lets go and the song plays on past the end of the section. ∞ = loop until you turn LOOPER off.">
+                  <button id="btn-looper-cycles-more" class="looper-extra-btn" type="button" title="One more cycle (past 8: ∞)">+</button>
+                  <span id="looper-cycles-count" class="looper-extra-count" title="Cycles">∞</span>
+                  <button id="btn-looper-cycles-less" class="looper-extra-btn" type="button" title="One cycle fewer (from ∞: 8)">−</button>
+                </div>
                 <button id="btn-section-looper" class="looper-btn" type="button" title="Loop the current section (defined by section markers); click again to play through">
                   <i data-lucide="repeat-2"></i>
                   <span class="looper-btn-label">LOOPER</span>

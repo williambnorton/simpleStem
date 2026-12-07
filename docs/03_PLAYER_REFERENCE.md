@@ -278,6 +278,12 @@ The LOOPER card sits next to the transport:
   this section alone). A running loop takes the new span at once, from the
   same first section, and stops at the last section of the song. A new song
   starts at +0; a LoopList button puts back the span its loop had.
+- **Cycles + / −** left of LOOPER (Bill 2026-12-07) — how many times round
+  the loop before the LOOPER lets go. **∞** (the default: until you turn
+  LOOPER off), then **8** down to **1** with −, back up to ∞ with +. When the
+  last cycle reaches the end of the section the LOOPER switches itself off and
+  the song plays on into the next section. Can be changed while looping (the
+  dashboard then shows CYCLE n / N). It is not kept: a new page load starts at ∞.
 - **LOOPER dashboard** — a strip under the LOOPER card while the LOOPER is
   on: **CYCLE** (which time round is playing), **THIS CYCLE** (how far into
   it, and how long one cycle is) and **LOOPING FOR** (how long the loop has
