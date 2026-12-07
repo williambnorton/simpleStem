@@ -127,6 +127,16 @@ playhead:
   **Place Lyrics (n)** when n lines are waiting to be placed, and greyed
   out as **Lyrics Placed** when every line is on the lane (a click does
   nothing; right-click still opens the editor).
+- **SETSTART** — for a song that does not start right away or on the beat
+  (Relax). Put the playhead on the first beat of the first bar and press it;
+  after a confirmation the beat grid starts there (the tracked beats from the
+  nearest one on, moved so that beat sits exactly at the playhead, bar 1
+  beat 1; their tempo drift is kept) and is saved to `metadata.json`
+  `beat_grid` (`source: setstart`). Everything before the playhead goes:
+  actions, section markers and lyric lines (INIT stays); the section that
+  was playing at that spot moves to it. Times are not shifted, the audio is
+  not touched. Existing markers after the spot are not moved: drag them (they
+  snap measure by measure to the new bars) or nudge them with the arrow keys.
 - **Auto Place** — shown when the song has lyrics text. Asks the server to
   run `lyricplace.py --one` for this song: speech recognition on the vocal
   stem (and on the SOURCE, `~/.bt-cache/SONG_SOURCES`, when the stem is

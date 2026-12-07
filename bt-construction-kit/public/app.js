@@ -14263,6 +14263,76 @@ function songDownbeats() {
   for (let k = (((g.downbeat | 0) % 4) + 4) % 4; k < g.beats.length; k += 4) out.push(g.beats[k]);
   return out.length >= 2 ? out : null;
 }
+// SETSTART (Bill 2026-12-07: "some songs like Relax do not start right away or on the beat ... force the 1st downbeat so
+// section markers line up with the music on the measure boundaries, remove all things prior to the marker, prompt for
+// confirmation"). The playhead is made the song's first downbeat: the tracked beats from the one nearest to it on are
+// kept (keeping their tempo drift) and moved so that beat sits exactly at the playhead, as beat 1 of bar 1; the beats
+// before it go. Every action, section marker and lyric line before it goes too (the INIT state stays; the section that
+// was playing at that point moves to it, so the song still starts in a section). Times are not shifted: the audio,
+// the MPL and everything after the playhead stay where they are. Saved at once, the grid and the timeline together.
+function setStartPlan(T) {
+  const g = window.songBeatGrid, dur = songDurationSec() || 0;
+  let beats = null, bpm = (g && g.bpm) || (currentSong && (currentSong.practiceBpm || currentSong.bpm)) || 120;
+  if (g && Array.isArray(g.beats) && g.beats.length >= 8) {
+    const b = g.beats; let k = gridLowerBound(b, T);
+    if (k > 0 && (k >= b.length || T - b[k - 1] <= b[k] - T)) k--;
+    const delta = T - b[k];
+    beats = b.slice(k).map(x => Math.round((x + delta) * 1000) / 1000);
+  }
+  if (!beats || beats.length < 8) {                    // no tracked grid (or the playhead is near its end): a regular one
+    const per = (g && g.period > 0) ? g.period : 60 / bpm;
+    beats = [];
+    for (let t = T; t < (dur || T + 600) + per; t += per) beats.push(Math.round(t * 1000) / 1000);
+  }
+  if (beats.length < 8) return null;
+  const period = (beats[beats.length - 1] - beats[0]) / (beats.length - 1);
+  return { beats, period, bpm: Math.round((60 / period) * 100) / 100, fit: (g && g.fit) || 'drums' };
+}
+async function setStartAtPlayhead() {
+  const base = automationCurrentBase;
+  if (!base || !currentSong || currentSong.type !== 'stems') { showToast('Load a stemmed song first.'); return; }
+  const T = Math.round(currentPlayheadSec() * 1000) / 1000;
+  const EPS = 0.0005;
+  const before = automationEvents.filter(e => e.type !== 'init' && e.t < T - EPS);
+  const nLyric = before.filter(e => e.type === 'lyric-line').length, nAct = before.length - nLyric;
+  const secBefore = automationSections.filter(s => s.t < T - EPS);
+  const plan = setStartPlan(T);
+  if (!plan) { showToast('SETSTART: too little of the song is left after the playhead to hold a beat grid.'); return; }
+  const mm = Math.floor(T / 60), ss = (T - mm * 60).toFixed(2).padStart(5, '0');
+  const parts = [];
+  if (nAct) parts.push(`${nAct} action${nAct === 1 ? '' : 's'}`);
+  if (nLyric) parts.push(`${nLyric} lyric line${nLyric === 1 ? '' : 's'}`);
+  if (secBefore.length) parts.push(`${secBefore.length} section marker${secBefore.length === 1 ? '' : 's'} (the one playing here moves to this spot)`);
+  if (!confirm(`Make ${mm}:${ss} the first downbeat of this song?\n\n`
+    + `The beat grid starts here and bars count from this beat (about ${plan.bpm} bpm). `
+    + (parts.length ? `Everything before it is removed: ${parts.join(', ')}.` : 'Nothing before it is on the timeline.')
+    + `\n\nThe audio is not changed and nothing after this spot moves. It is saved at once.`)) return;
+  const body = { beats: plan.beats, downbeat: 0, bpm: plan.bpm, source: 'setstart', fit: plan.fit };
+  try {
+    const r = await fetch(`/api/song/${encodeURIComponent(base)}/beat-grid`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || ('HTTP ' + r.status));
+  } catch (er) { alert(`SETSTART: the beat grid was not saved (${er.message}). Nothing was changed.`); return; }
+  cachedBeatGrid = { base, grid: body };
+  window.songBeatGrid = { bpm: plan.bpm, period: plan.period, phase: plan.beats[0], beats: plan.beats.slice(), downbeat: 0, source: 'cached', fit: plan.fit, base };
+  clickLastScheduledBeat = -1;
+  // the section playing at T moves to T; the others before it go
+  const cover = secBefore.length ? secBefore[secBefore.length - 1] : null;
+  automationSections = automationSections.filter(s => s.t >= T - EPS);
+  if (cover && !automationSections.some(s => s.t < T + 0.3)) { cover.t = T; automationSections.unshift(cover); }
+  automationEvents = automationEvents.filter(e => e.type === 'init' || e.t >= T - EPS);
+  lyricsState.placedCount = automationEvents.filter(e => e.type === 'lyric-line').length;
+  lyricsState.placedStack = []; lyricsState.lastTapAt = 0; lyricsState.activeLines = [];
+  automationSelectedIdx = null;
+  try { renderAutomationLane(); } catch (e) {}
+  try { _renderLyricDisplay(); } catch (e) {}
+  markAutomationDirty();
+  try { await saveAutomationForSong(base, automationEvents); }
+  catch (er) { showToast(`First downbeat set at ${mm}:${ss}, but the timeline was not saved: press SAVE.`); return; }
+  showToast(`First downbeat set at ${mm}:${ss}: bars now count from here` + (parts.length ? `; removed ${parts.join(', ')} before it.` : '.'));
+}
+
 function nearestIn(arr, t) {
   let lo = 0, hi = arr.length;
   while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] < t) lo = m + 1; else hi = m; }
@@ -16361,6 +16431,9 @@ function setupMidiUI() {
         + (clearedN ? `, ${clearedN} other action${clearedN === 1 ? '' : 's'} cleared` : '') + ' (lyrics kept) — hit SAVE to persist');
     });
   }
+
+  const setStartBtn = document.getElementById('midi-btn-set-start');
+  if (setStartBtn) setStartBtn.addEventListener('click', () => { setStartAtPlayhead(); });
 
   // ── MIDI action row: +Action and +Clip ──
 
