@@ -120,6 +120,14 @@ function songMixDefault() {
   m.output = { mode: 'normal', flipped: false };
   return m;
 }
+// CLEAR (app.js): the six stems' levels and mutes back to the default's, 50% and nothing muted or soloed. Speaker
+// buttons, boost, tone, names, the kit and MPL are left as they are.
+function songMixResetLevels() {
+  for (const s of MIX_STEMS) { mixerState.volumes[s] = 0.5; mixerState.muted[s] = false; mixerState.soloed[s] = false; }
+  saveMixerState(); loadMixerState();                       // the faders, M and S follow the state
+  applyMixerVolumes();
+  updateClearAllSolosBtn();
+}
 // A song has loaded: `mix` is what SAVE stored for it, or null.
 function songMixApply(mix, base) {
   mixBase = base; mixBaseline = null; mixPendingMpl = null; mixWasDirty = false;
