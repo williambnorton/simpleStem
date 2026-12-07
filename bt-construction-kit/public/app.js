@@ -1719,7 +1719,7 @@ function wireSwitcherOnce() {
     };
     search.addEventListener('input', applySearch);
     search.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); applySearch(); }
+      if (e.key === 'Enter') { e.preventDefault(); applySearch(); playOnlySearchMatch(); }
     });
   }
 
@@ -5916,6 +5916,15 @@ function getDupeGroups() {
   }
   _dupCache = { src: mergedLibrary, len: mergedLibrary.length, groupOf };
   return groupOf;
+}
+
+// True when it started a song: the search box has text and exactly one song is left in the library list.
+function playOnlySearchMatch() {
+  if (!els.search.value.trim() || filteredLibrary.length !== 1) return false;
+  const sect = els.playerHeroSection;      // as the row's play button: open a collapsed player first
+  if (sect && sect.classList.contains('player-collapsed') && els.btnCollapsePlayer) els.btnCollapsePlayer.click();
+  loadSong(preferredPlayVariant(filteredLibrary[0]), { autoplay: true });
+  return true;
 }
 
 function applyFilters() {
@@ -12618,6 +12627,14 @@ function setupEventListeners() {
     applyFilters();
   });
   
+  // Return in the search box with exactly one song left (Bill 2026-12-07: "if and only if there is only one song that
+  // matches the search criteria and the user hits return at the end of the search term, select and play the song"):
+  // it plays, as the song's play button does. Two or more, none, or an empty box: Return does nothing.
+  els.search.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+    if (playOnlySearchMatch()) { e.preventDefault(); els.search.blur(); }
+  });
+
   els.clearSearch.addEventListener('click', () => {
     els.search.value = '';
     els.clearSearch.style.display = 'none';
