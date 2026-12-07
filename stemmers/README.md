@@ -105,7 +105,9 @@ LALAL.AI has stems the six do not (synthesizer, electric_guitar, acoustic_guitar
 pieces (no kick, snare, toms, hi-hat, cymbals). `adopt.py` copies a set's `extra_<name>.m4a` files beside the six (cache and
 Drive) and writes `STEMS/<song>/lalal_bank.json` (`{stemmer, kit, extras}`; `kit` is false while the drum stem is LALAL's).
 `public/lalal-bank.js` reads it: the song gets a "LALAL.AI STEMS" row, one fader per extra titled with the name from its file,
-and the Logic drum-kit row is not shown for it. The faders start at 0% because the extras overlap the six. Not done: S, a
+and the Logic drum-kit row is not shown for it. For a song with both a Logic and a LALAL set on file, `--bank` also copies the
+other stemmer's version of each of the six as `extra_logic_<stem>.m4a` / `extra_lalal_<stem>.m4a` and lists it with the extras
+(Bill 2026-12-07), so the row has a fader for it. The faders start at 0% because the extras overlap the six. Not done: S, a
 tone dial, the LOOPER.
 
 ## LALAL's extra instruments through the API (Bill 2026-12-06)

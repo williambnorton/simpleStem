@@ -535,3 +535,8 @@ snare, toms, hi-hat or cymbals), so the kit row is not shown for it. In its plac
 with one fader for each extra stem LALAL found beside the six (synthesizer, electric_guitar, ...), titled with the name from
 its file. The extras are listed in `STEMS/<song>/lalal_bank.json`, written by `stemmers/adopt.py`. Faders start at 0% (the
 extras overlap the six); M and the amp buttons work; the extras follow the Drums strip's transport. No S, tone dial or LOOPER.
+
+**Both stemmers' stems (2026-12-07).** For a song that has both a Logic and a LALAL.AI set in `STEMMERS/`, the same row (now titled
+EXTRA STEMS) also has a fader for each of the six that the other stemmer made (`logic vocals`, `lalal guitar`, ...), 0% until raised,
+so the two versions of a stem can be mixed or compared by ear. `adopt.py <song> --bank` copies them beside the six as
+`extra_logic_<stem>.m4a` / `extra_lalal_<stem>.m4a` and lists them in `lalal_bank.json`; songs with only one set are unchanged.

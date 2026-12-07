@@ -24,6 +24,7 @@
   const vol = (n) => (typeof st.vol[n] === 'number' ? st.vol[n] : 0);
   const routes = (n) => (Array.isArray(st.routes[n]) ? st.routes[n] : ['L', 'R']);
   const label = (n) => n.replace(/_/g, ' ');
+  const isAlt = (n) => /^(logic|lalal)_(vocals|drums|bass|guitar|piano|other)$/.test(n);       // the other stemmer's version of one of the six
 
   const info = {};                  // folder -> { kit, extras } | 'none' | 'asking'
   let folder = null, extras = [], els = {}, nodes = null, probe = null, lvlBuf = null, nudge = {};
@@ -104,8 +105,8 @@
     const out = (n, k) => `<button class="pos-btn pos-${k} kit-out" data-out="${k}" title="${label(n)} → ${k === 'L' ? 'left main' : k === 'R' ? 'right main' : 'amp ' + k}">${k}</button>`;
     panel.innerHTML = `
       <div class="kit-head">
-        <span class="kit-title">LALAL.AI STEMS</span>
-        <span class="kit-status">Stems LALAL.AI found beside the six, named as in their files. They overlap the six (the synthesizer is also in Other), so they start at 0%: raise one to hear it, lower the stem it came from. LALAL.AI has no kick, snare, toms, hi-hat or cymbals.</span>
+        <span class="kit-title">${extras.some(isAlt) ? 'EXTRA STEMS' : 'LALAL.AI STEMS'}</span>
+        <span class="kit-status">Stems LALAL.AI found beside the six, named as in their files${extras.some(isAlt) ? ', and the same stem from the other stemmer (logic vocals, lalal guitar ...)' : ''}. They overlap the six (the synthesizer is also in Other), so they start at 0%: raise one to hear it, lower the stem it comes from. LALAL.AI has no kick, snare, toms, hi-hat or cymbals.</span>
       </div>
       <div class="kit-strips">${extras.map((n, i) => `
         <div class="kit-strip" data-lb="${n}">

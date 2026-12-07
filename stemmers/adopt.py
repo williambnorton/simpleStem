@@ -19,6 +19,11 @@ Once any stem of a song is LALAL's they are copied beside the six, in the cache 
 says which there are and whether the Logic drum-kit pieces still go with the drum stem (Bill 2026-12-04: the lower bank of
 faders names LALAL's own stems, and LALAL has no hi-hat). Mark5 reads that file.   python3 stemmers/adopt.py "<song>" --bank
 does only that step.
+
+The other stemmer's stems (Bill 2026-12-07: "merge LALAL and Logic Pro stems: add faders and stems from Logic Pro along with
+any stems from LALAL"): for every stem of the six that another stemmer has on file for this song (STEMMERS/<other>/<song>/
+<stem>.m4a), that file is copied beside the six as extra_<logic|lalal>_<stem>.m4a and listed in lalal_bank.json with the
+extras, so the lower row has a fader for it (at 0%) next to the LALAL extras. Only songs with both sets on file get them.
 """
 import argparse, json, os, shutil, subprocess, sys, time
 
@@ -64,11 +69,22 @@ def write_bank(song, state, places, sets):
     src_dir = os.path.join(sets, 'lalal', song)
     if os.path.isdir(src_dir) and any(v == 'lalal' for v in state['stems'].values()):
         names = sorted(f[len('extra_'):-len('.m4a')] for f in os.listdir(src_dir) if f.startswith('extra_') and f.endswith('.m4a'))
-    bank = {'stemmer': 'lalal' if names else None, 'kit': state['stems'].get('drums') != 'lalal', 'extras': names}
+    src = {n: os.path.join(src_dir, 'extra_' + n + '.m4a') for n in names}
+    alts = []                                               # the stems of the other stemmer, beside the six (2026-12-07)
+    for s in SIX:
+        for d in sorted(os.listdir(sets) if os.path.isdir(sets) else []):
+            cand = os.path.join(sets, d, song, s + '.m4a')
+            if (d == 'lalal' or d.startswith('logic')) and d != state['stems'].get(s) and os.path.isfile(cand) and os.path.getsize(cand):
+                n = ('logic' if d.startswith('logic') else d) + '_' + s
+                if n not in src:
+                    src[n] = cand
+                    alts.append(n)
+    bank = {'stemmer': 'lalal' if names else None, 'kit': state['stems'].get('drums') != 'lalal', 'extras': names + alts}
+    names = names + alts
     waiting = []
     for name, where in places:
         for n in names:
-            cand, f = os.path.join(src_dir, 'extra_' + n + '.m4a'), os.path.join(where, 'extra_' + n + '.m4a')
+            cand, f = src[n], os.path.join(where, 'extra_' + n + '.m4a')
             if same(cand, f) is True:
                 continue
             try:
@@ -87,7 +103,7 @@ def write_bank(song, state, places, sets):
                 fh.write('\n')
         except OSError:
             waiting.append('lalal_bank.json in the ' + name)
-    print('lower bank: ' + (', '.join(names) or 'no LALAL extras') + ('' if bank['kit'] else '  (drum kit pieces hidden: the drum stem is LALAL\'s)'))
+    print('lower bank: ' + (', '.join(names) or 'no LALAL extras or other-stemmer stems') + ('' if bank['kit'] else '  (drum kit pieces hidden: the drum stem is LALAL\'s)'))
     return waiting
 
 
