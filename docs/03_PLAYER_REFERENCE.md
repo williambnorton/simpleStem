@@ -273,14 +273,16 @@ The LOOPER card sits next to the transport:
   over 1 second (about half a second of silence between them on the
   Performer). The two loops do not sound together: the six stem players hold
   one song at a time.
-- **+ / −** beside LOOPER — loop this section and the next ones with it.
-  The number between them is how many sections follow the first (**+0** =
-  this section alone). A running loop takes the new span at once, from the
+- **Sections + / −** right of LOOPER (labelled) — loop this section and the
+  next ones with it. The number between them is how many sections are looped
+  together (**1** = this section alone, the default and the lowest: − is
+  greyed out at 1). A running loop takes the new span at once, from the
   same first section, and stops at the last section of the song. A new song
-  starts at +0; a LoopList button puts back the span its loop had.
-- **Cycles + / −** left of LOOPER (Bill 2026-12-07) — how many times round
-  the loop before the LOOPER lets go. **∞** (the default: until you turn
-  LOOPER off), then **8** down to **1** with −, back up to ∞ with +. When the
+  starts at 1; a LoopList button puts back the span its loop had.
+- **Cycles + / −** left of LOOPER (labelled; Bill 2026-12-07) — how many times
+  round the loop before the LOOPER lets go. **∞** is the default (until you turn
+  LOOPER off; + is greyed out there). − goes ∞, 64, 32, 16, 8, 4, 2, 1 and is
+  greyed out at 1: the loop is never zero times. + goes back up. When the
   last cycle reaches the end of the section the LOOPER switches itself off and
   the song plays on into the next section. Can be changed while looping (the
   dashboard then shows CYCLE n / N). It is not kept: a new page load starts at ∞.

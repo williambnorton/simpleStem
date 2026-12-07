@@ -59,7 +59,7 @@
           ['FINE knob', '±50 cents in 1-cent steps for tuning to a recording.'],
           ['Click + Count-in', 'Both act on the CURRENT section’s click flag, not the whole song. They live next to LOOPER because that is where you rehearse.'],
           ['LOOPER', 'Seamlessly repeats the current section for practice. Disengage hands playback back to the normal transport.'],
-          ['Cycles + / −', 'Left of LOOPER: how many times round the loop before it lets go and the song plays on past the end of the section. ∞ (the default) loops until you turn LOOPER off; − goes 8, 7 ... 1, + goes back up to ∞.'],
+          ['Cycles + / −', 'Left of LOOPER: how many times round the loop before it lets go and the song plays on past the end of the section. ∞ (the default) loops until you turn LOOPER off; − goes ∞, 64, 32, 16, 8, 4, 2, 1 (greyed out at 1: never zero times), + goes back up (greyed out at ∞). The Sections + / − on the other side of LOOPER set how many sections loop together: 1 is the lowest.'],
         ]),
         s('Sections, actions, and the timeline', [
           ['Sections', 'Keys 1-9 drop section markers. Placement snaps to detected boundaries (the faint vertical ticks are the detector’s suggestions) and falls back to the BPM grid.'],

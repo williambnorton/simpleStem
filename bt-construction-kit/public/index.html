@@ -536,10 +536,11 @@
             <div class="looper-pitch-row">
               <div class="looper-card glass-card">
                 <!-- How many times round the loop before it lets go and the song plays on (Bill 2026-12-07). ∞ = until you turn LOOPER off. -->
-                <div class="looper-extra looper-cycles" title="Cycles: how many times round the loop before LOOPER lets go and the song plays on past the end of the section. ∞ = loop until you turn LOOPER off.">
-                  <button id="btn-looper-cycles-more" class="looper-extra-btn" type="button" title="One more cycle (past 8: ∞)">+</button>
+                <div class="looper-extra looper-cycles" title="Cycles: how many times round the loop before LOOPER lets go and the song plays on past the end of the section. ∞ = loop until you turn LOOPER off. Down: ∞, 64, 32, 16, 8, 4, 2, 1 (at least one).">
+                  <span class="looper-extra-label">Cycles</span>
+                  <button id="btn-looper-cycles-more" class="looper-extra-btn" type="button" title="More cycles (up to ∞: loop until LOOPER is pressed)">+</button>
                   <span id="looper-cycles-count" class="looper-extra-count" title="Cycles">∞</span>
-                  <button id="btn-looper-cycles-less" class="looper-extra-btn" type="button" title="One cycle fewer (from ∞: 8)">−</button>
+                  <button id="btn-looper-cycles-less" class="looper-extra-btn" type="button" title="Fewer cycles: ∞, 64, 32, 16, 8, 4, 2, 1">−</button>
                 </div>
                 <button id="btn-section-looper" class="looper-btn" type="button" title="Loop the current section (defined by section markers); click again to play through">
                   <i data-lucide="repeat-2"></i>
@@ -547,10 +548,11 @@
                   <span class="looper-btn-sub" id="looper-section-text">no section</span>
                 </button>
                 <!-- This section and the next N, looped together (Bill 2026-11-30). -->
-                <div class="looper-extra" title="Loop this section and the next ones with it. +0 = this section alone.">
+                <div class="looper-extra" title="Sections: how many sections are looped together, this one and the next ones with it. 1 = this section alone.">
+                  <span class="looper-extra-label">Sections</span>
                   <button id="btn-looper-more" class="looper-extra-btn" type="button" title="Add the next section to the loop">+</button>
-                  <span id="looper-extra-count" class="looper-extra-count">+0</span>
-                  <button id="btn-looper-less" class="looper-extra-btn" type="button" title="One section fewer in the loop">−</button>
+                  <span id="looper-extra-count" class="looper-extra-count">1</span>
+                  <button id="btn-looper-less" class="looper-extra-btn" type="button" title="One section fewer in the loop (at least this one)">−</button>
                 </div>
                 <!-- The seam buttons used to be nested INSIDE this button,
                      which HTML forbids: the browser pushed them out, so they

@@ -776,8 +776,9 @@ window.addEventListener('DOMContentLoaded', () => {
   if (looperBtn) looperBtn.addEventListener('click', toggleSectionLooper);
   document.getElementById('btn-looper-more')?.addEventListener('click', () => setLooperExtra(looperExtra + 1));
   document.getElementById('btn-looper-less')?.addEventListener('click', () => setLooperExtra(looperExtra - 1));
-  document.getElementById('btn-looper-cycles-more')?.addEventListener('click', () => setLooperCycles(looperCycles === Infinity ? Infinity : looperCycles >= 8 ? Infinity : looperCycles + 1));
-  document.getElementById('btn-looper-cycles-less')?.addEventListener('click', () => setLooperCycles(looperCycles === Infinity ? 8 : Math.max(1, looperCycles - 1)));
+  document.getElementById('btn-looper-cycles-more')?.addEventListener('click', () => setLooperCycles(LOOPER_CYCLE_STEPS[Math.min(LOOPER_CYCLE_STEPS.length - 1, LOOPER_CYCLE_STEPS.indexOf(looperCycles) + 1)]));
+  document.getElementById('btn-looper-cycles-less')?.addEventListener('click', () => setLooperCycles(LOOPER_CYCLE_STEPS[Math.max(0, LOOPER_CYCLE_STEPS.indexOf(looperCycles) - 1)]));
+  setLooperCycles(Infinity); renderLooperExtra();         // the greyed-out buttons at the ends
 
   // Count-in toggle. State is per-song; flips immediately in memory and
   // rides the next explicit SAVE (no auto-save — Bill 2026-07-10; saving
@@ -13886,19 +13887,27 @@ function setLooperExtra(n) {
   }
   renderLooperExtra();
 }
-// The - / + left of LOOPER: how many cycles before it lets go. 1..8, then ∞ (the default: until it is turned off).
+// The - / + left of LOOPER: how many cycles before it lets go. Down from ∞ (the default: until it is turned off):
+// 64, 32, 16, 8, 4, 2, 1. Never 0: down is greyed out at 1, up at ∞ (Bill 2026-12-07).
+const LOOPER_CYCLE_STEPS = [1, 2, 4, 8, 16, 32, 64, Infinity];
 function setLooperCycles(n) {
-  looperCycles = n;
+  looperCycles = LOOPER_CYCLE_STEPS.includes(n) ? n : Infinity;
+  n = looperCycles;
   const el = document.getElementById('looper-cycles-count');
   if (el) { el.textContent = Number.isFinite(n) ? String(n) : '∞'; el.classList.toggle('on', Number.isFinite(n)); }
+  const up = document.getElementById('btn-looper-cycles-more'), down = document.getElementById('btn-looper-cycles-less');
+  if (up) up.disabled = n === Infinity;
+  if (down) down.disabled = n === 1;
   const d = looperDash;
   if (d) { clearTimeout(d.exitTimer); d.exitTimer = null; }     // re-decided on the next tick
 }
 function renderLooperExtra() {
   const el = document.getElementById('looper-extra-count');
   if (!el) return;
-  el.textContent = '+' + looperExtra;
+  el.textContent = String(looperExtra + 1);                       // sections looped together: 1 = this one alone
   el.classList.toggle('on', looperExtra > 0);
+  const less = document.getElementById('btn-looper-less');
+  if (less) less.disabled = looperExtra <= 0;                     // at least one section
 }
 // LOOPER on: a heavy frame on the timeline round what is looping.
 function renderLooperFrame() {
