@@ -13543,10 +13543,10 @@ function deleteSectionDividerAt(i) {
 //   - Right-click also deletes for muscle memory from earlier rounds
 //   - Click anywhere off a divider deselects
 function attachSectionDividerHandlers(node, idx) {
-  let downX = 0, dragging = false, startTime = 0;
+  let downX = 0, dragging = false, startTime = 0, lastDragRawT = null;
   const overlay = document.getElementById('automation-overlay');
 
-  node.title = 'Drag to move (snaps to candidates). Hover + press Delete to remove.';
+  node.title = 'Drag to move: left lands on the earlier measure, right on the next one. Hover + press Delete to remove.';
 
   // Hover → track which divider is "armed" so the global Delete handler
   // knows which one to remove. mouseenter/leave fire even when the
@@ -13582,7 +13582,11 @@ function attachSectionDividerHandlers(node, idx) {
       const { span } = getViewWindow(dur);
       const r = overlay.getBoundingClientRect();
       const newT = Math.max(0, Math.min(dur, startTime + (dx / r.width) * span));
-      automationSections[idx].t = Math.round(newT * 1000) / 1000;
+      // the marker follows the pointer measure by measure (snapSectionDirected), not freely
+      const liveZoom = (dur > 0 && span > 0) ? (dur / span) : 1;
+      automationSections[idx].t = snapSectionDirected(newT, startTime, {
+        maxWindow: Math.max(0.05, Math.min(2.0, span * 0.04)), allowBeatFallback: liveZoom < 10 });
+      lastDragRawT = newT;
       // Live reposition matches the visible-window mapping the rest of the
       // lane uses, so the divider tracks the cursor on zoomed timelines.
       node.style.left = timePctInView(automationSections[idx].t, dur) + '%';
@@ -13594,16 +13598,16 @@ function attachSectionDividerHandlers(node, idx) {
       // strip deletes it.
       if (!dragging && downInStrip) { deleteSectionDividerAt(idx); return; }
       if (dragging) {
-        // The dropped marker snaps to the beat grid (snapSectionTime): the
-        // nearest downbeat normally, the nearest beat past ~10x zoom, where
-        // the user is fine-tuning a loop boundary.
+        // The dropped marker snaps to the beat grid (snapSectionDirected): the
+        // measure line on the side it was dragged to, the beat grid past ~10x
+        // zoom, where the user is fine-tuning a loop boundary.
         const dur = songDurationSec();
         const { span } = getViewWindow(dur);
         const zoomFactor = (dur > 0 && span > 0) ? (dur / span) : 1;
         const dynWindow = Math.max(0.05, Math.min(2.0, span * 0.04));
         const allowBeatSnap = zoomFactor < 10;
-        const snappedT = snapSectionTime(
-          automationSections[idx].t,
+        const snappedT = snapSectionDirected(
+          lastDragRawT != null ? lastDragRawT : automationSections[idx].t, startTime,
           { maxWindow: dynWindow, allowBeatFallback: allowBeatSnap }
         );
         automationSections[idx].t = snappedT;
@@ -15639,6 +15643,31 @@ function snapSectionTime(t, opts) {
   const grid = fine ? (g && Array.isArray(g.beats) && g.beats.length >= 2 ? g.beats : null) : songDownbeats();
   if (grid) return Math.max(0, Math.round(nearestIn(grid, t) * 1000) / 1000);
   return snapTimeToBeat(t);
+}
+
+// Section marker DRAG snap (Bill 2026-12-07: "when I grab a section marker I want it to move to the next closest
+// measure, and when user drags to the left, it should find the next earlier measure from the section marker being
+// dragged. Dragging to the right should find the next measure coming up"). The marker goes to a measure line on
+// the side it is dragged to: dragged left of where it started, the last measure line at or before the pointer;
+// dragged right, the first at or after it. So even a small drag moves it one whole measure instead of staying put.
+// Past ~10x zoom it is the beat grid, as snapSectionTime. No grid: the nearest, as before.
+function snapSectionDirected(t, startT, opts) {
+  const fine = !!(opts && opts.allowBeatFallback === false);
+  const g = window.songBeatGrid;
+  const grid = fine ? (g && Array.isArray(g.beats) && g.beats.length >= 2 ? g.beats : null) : songDownbeats();
+  const dir = t < startT ? -1 : t > startT ? 1 : 0;
+  if (!grid || !dir) return snapSectionTime(t, opts);
+  const EPS = 0.005;                                   // a pointer within 5 ms of a line counts as on it
+  let lo = 0, hi = grid.length;                        // first index with grid[i] >= t - EPS
+  while (lo < hi) { const m = (lo + hi) >> 1; if (grid[m] < t - EPS) lo = m + 1; else hi = m; }
+  let i;
+  if (dir > 0) i = Math.min(lo, grid.length - 1);      // first line at or after the pointer
+  else {                                               // last line at or before the pointer
+    i = lo;
+    while (i < grid.length && grid[i] <= t + EPS) i++;
+    i = Math.max(0, i - 1);
+  }
+  return Math.max(0, Math.round(grid[i] * 1000) / 1000);
 }
 
 // Append a section marker at the current playhead. If a section already

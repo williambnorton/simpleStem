@@ -81,7 +81,10 @@ divider at the playhead. Each number has a color and a default name:
   seam: placing or dragging one snaps it to the nearest downbeat (the 1 of
   a bar); zoomed in past 10× it snaps to the nearest beat instead, for
   finer placement. ← / → move a marker one bar, Shift + ← / → one beat.
-- **Drag** a divider to move it. **Click** a section label to rename or
+- **Drag** a divider to move it, a measure at a time (Bill 2026-12-07): dragged
+  left it lands on the earlier measure line, dragged right on the next one
+  coming up, and it moves that way while you drag; past 10× zoom the same
+  with beats. **Click** a section label to rename or
   recolor it via the picker. Delete a divider with its **×** or a
   right-click; the previous section absorbs the gap.
 - Sections drive the LOOPER, the **Skip to next section** transport button,
