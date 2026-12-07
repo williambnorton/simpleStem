@@ -205,8 +205,8 @@ Right side — managing the timeline as a whole:
   pad or takes it off (sixteen at most). Until you choose, the pad holds the
   sixteen newest.
 - **CLEAR** — *"Remove every adjustment of this song."* Red for a
-  reason. All actions go, the INIT state too, and the six stems return to 50%
-  with nothing muted. The section markers and the placed lyric lines are
+  reason. All action markers go, the INIT marker too; the faders and mutes
+  are not touched (Bill 2026-12-07). The section markers and the placed lyric lines are
   kept (Bill 2026-12-07); **Clear Lyrics**, beside Place Lyrics, takes the
   lyrics off the timeline and sends Place Lyrics back to the first line.
 

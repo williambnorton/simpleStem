@@ -16477,23 +16477,21 @@ function setupMidiUI() {
 
   document.getElementById('midi-btn-clear-actions').addEventListener('click', async () => {
     if (!automationCurrentBase) return;
-    // CLEAR wipes every adjustment of the song, the INIT state included, and puts the six stem strips back to
-    // 50%, nothing muted or soloed (Bill 2026-12-07, Relax: after CLEAR the old INIT still muted vocals, bass,
-    // piano and other each time the song loaded, and the lane showed it only as a small I). Placed lyric lines stay
-    // ("Clear should NOT delete lyrics"; Clear Lyrics takes them off) and so do the section markers
-    // (Intro/Verse/Chorus/etc., structural cues, not automation). INIT sets a new starting state.
+    // CLEAR removes the tags across the visualizer and nothing else (Bill 2026-12-07: "do not adjust anything on
+    // clear except the removal of tags"): every action, the INIT marker included, goes; the faders, mutes and solos
+    // are NOT touched. Placed lyric lines stay ("Clear should NOT delete lyrics"; Clear Lyrics takes them off) and so
+    // do the section markers (Intro/Verse/Chorus/etc., structural cues, not automation). INIT sets a new starting state.
     // (Until 2026-12-07 the INIT was kept: Bill 2026-07-10, "CLEAR must not touch it".)
     const kept = automationEvents.filter(e => e.type === 'lyric-line');
     const clearedN = automationEvents.length - kept.length;
     automationEvents = kept;
-    songMixResetLevels();
     renderAutomationLane();
     markAutomationDirty();
     try {
       // saveAutomationForSong reads the current automationSections at send
-      // time, so they ride along untouched; the strips (now reset) go with it as the song's mix.
+      // time, so they ride along untouched; the strips, as they are, go with it as the song's mix.
       await saveAutomationForSong(automationCurrentBase, automationEvents);
-      showToast(`Cleared ${clearedN} action${clearedN === 1 ? '' : 's'}; stems back to 50%, none muted (sections and placed lyrics kept)`);
+      showToast(`Cleared ${clearedN} action${clearedN === 1 ? '' : 's'} (the faders were not touched; sections and placed lyrics kept)`);
     } catch (err) {
       alert(`Clear-save failed: ${err.message}. Local state cleared but disk still has old data.`);
     }
