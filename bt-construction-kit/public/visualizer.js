@@ -901,19 +901,22 @@ function draw() {
   // Playhead — drawn last so it sits ON TOP of section bands and the
   // waveform. Thick solid black line per user spec; thin white halo
   // for contrast against dark regions.
-  if (playedX > 0 && playedX < width) {
+  // (Bill 2026-12-07: "I do not see the playhead when the song first arrives": at 0:00 the line sits on the left edge
+  // and was skipped by `playedX > 0`; it is now drawn from 0 on, kept 4 px inside the edges so all of it shows.)
+  if (playedX >= 0 && playedX <= width) {
+    const px = Math.min(Math.max(playedX, 4), width - 4);
     ctx.save();
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
     ctx.lineWidth = 7;
     ctx.beginPath();
-    ctx.moveTo(playedX, 0);
-    ctx.lineTo(playedX, height);
+    ctx.moveTo(px, 0);
+    ctx.lineTo(px, height);
     ctx.stroke();
     ctx.strokeStyle = '#000';
     ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.moveTo(playedX, 0);
-    ctx.lineTo(playedX, height);
+    ctx.moveTo(px, 0);
+    ctx.lineTo(px, height);
     ctx.stroke();
     ctx.restore();
   }
@@ -958,8 +961,11 @@ function drawPlaceholder(width, height, label) {
 
 function getPlayheadPxX(width) {
   if (!waveformDuration) return -1;
-  const t = currentPlaybackTime();
-  if (t == null) return -1;
+  let t = currentPlaybackTime();
+  // A song that has just been loaded has no element reporting a position yet (no duration until a stem has started
+  // loading), and the playhead was left out until the first play (Bill 2026-12-07): the waveform is there, so
+  // the song is loaded, and a song that has not played is at 0:00.
+  if (t == null) t = 0;
   // Uses the zoom-aware mapping so the playhead lands at the right pixel
   // inside the visible window. Off-window times return a value outside
   // [0,width] and the draw code naturally clips them.
