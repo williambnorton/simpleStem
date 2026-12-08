@@ -123,7 +123,9 @@ function initVisualizer(analyserNode) {
     if (waveformDuration <= 0) return;
     const rect = canvas.getBoundingClientRect();
     const x = Math.min(Math.max(e.clientX - rect.left, 0), rect.width);
-    seekAllAudioTo(xToTime(x, rect.width));
+    const t = xToTime(x, rect.width);
+    // measure start, or with Option the nearest quarter note, Shift = exact (app.js snapPlayheadTime)
+    seekAllAudioTo(typeof window.snapPlayheadTime === 'function' ? window.snapPlayheadTime(t, { alt: e.altKey, shift: e.shiftKey }) : t);
   };
   canvas.addEventListener('mousedown', (e) => { dragging = true; onSeek(e); });
   canvas.addEventListener('mousemove', (e) => { if (dragging) onSeek(e); });

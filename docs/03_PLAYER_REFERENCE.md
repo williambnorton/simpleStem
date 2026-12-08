@@ -60,6 +60,13 @@ which rendition is loaded. Most songs are stems-only and never show this.
   (click to reset), **+** zoom in. Double-click the waveform to zoom in at
   that point; right-click resets to 1×. Sections, markers, and the
   playhead all stretch with the zoom so everything shares one time axis.
+- **Moving the playhead** (click or drag on the waveform, or the timeline
+  slider; Bill 2026-12-07) snaps to the nearest **measure** start; hold
+  **Option** to snap to the closest **quarter note** (beat) instead, or
+  **Shift** to go exactly where the pointer is (needed to set SETSTART on a
+  spot the grid does not know). Times before the grid's first beat or after
+  its last are not snapped, so 0:00 stays reachable; a song with no beat
+  grid is not snapped. Keyboard nudges are unchanged.
 - **Buffering overlay** — if stems are slow to load you'll see *"Buffering
   Audio…"* with a **Play Anyway** button: *"Stop waiting; start with
   whatever has buffered."* (If you see this at all on cached songs,

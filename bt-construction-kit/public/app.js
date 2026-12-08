@@ -11132,13 +11132,36 @@ function abortInFlightFetches() {
 // At zoom=1 this is the whole song; at higher zoom, it's the magnified
 // slice around the playhead. To seek outside the window, right-click on
 // the canvas to reset zoom to 1x.
+// Moving the playhead (click or drag on the visualizer, or the timeline slider) snaps to the nearest measure start;
+// with Option held, to the nearest quarter note (beat) instead (Bill 2026-12-07). Shift moves it exactly, where the
+// pointer is (SETSTART needs a place the grid does not know yet). A time outside the beat grid, before its first
+// beat or after its last, is left as it is, so 0:00 stays reachable; a song with no grid is not snapped.
+const playheadMods = { alt: false, shift: false };
+['pointerdown', 'pointermove', 'mousedown', 'mousemove', 'keydown', 'keyup'].forEach(ev => document.addEventListener(ev, (e) => {
+  playheadMods.alt = !!e.altKey; playheadMods.shift = !!e.shiftKey;
+}, true));
+function snapPlayheadTime(t, mods) {
+  const m = mods || playheadMods;
+  if (m.shift || !Number.isFinite(t)) return t;
+  const g = window.songBeatGrid;
+  const grid = m.alt ? (g && Array.isArray(g.beats) && g.beats.length >= 2 ? g.beats : null) : songDownbeats();
+  if (!grid || grid.length < 2 || t < grid[0] || t > grid[grid.length - 1]) return t;
+  return Math.round(nearestIn(grid, t) * 1000) / 1000;
+}
+window.snapPlayheadTime = snapPlayheadTime;
 function seekAudio(e) {
-  const pct = parseFloat(e.target.value);
+  let pct = parseFloat(e.target.value);
   const activeElements = Object.values(audioElements).filter(ae => audioHasSrc(ae));
   if (activeElements.length === 0) return;
 
   const _vw = getViewWindow(activeElements[0].duration);
-  const targetTime = _vw.s + (pct / 100) * _vw.span;
+  let targetTime = _vw.s + (pct / 100) * _vw.span;
+  const snapped = snapPlayheadTime(targetTime);
+  if (snapped !== targetTime && _vw.span > 0) {              // the thumb goes to the measure / beat it snapped to
+    targetTime = snapped;
+    pct = ((snapped - _vw.s) / _vw.span) * 100;
+    e.target.value = pct;
+  }
 
   looperMoveTo(targetTime);
   activeElements.forEach(ae => {

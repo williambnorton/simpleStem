@@ -54,7 +54,7 @@
           ['D routing button', 'Sends the stem to its XR18 bus for per-stem front-of-house control.'],
         ]),
         s('Transport, pitch, and the visualizer', [
-          ['Scrubbing', 'Click or drag anywhere in the waveform. Lyrics, sections, and automation all follow the playhead in both directions.'],
+          ['Scrubbing', 'Click or drag anywhere in the waveform (or the timeline slider). The playhead snaps to the nearest measure; hold Option to snap to the closest quarter note instead, or Shift to go exactly where you point. Lyrics, sections, and automation all follow the playhead in both directions.'],
           ['SEMI knob', 'Transpose ±3 semitones in half-step stops. Tempo moves with pitch by design; that trade keeps the audio path glitch-free.'],
           ['FINE knob', '±50 cents in 1-cent steps for tuning to a recording.'],
           ['Click + Count-in', 'Both act on the CURRENT section’s click flag, not the whole song. They live next to LOOPER because that is where you rehearse.'],
