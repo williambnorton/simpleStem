@@ -11133,16 +11133,16 @@ function abortInFlightFetches() {
 // slice around the playhead. To seek outside the window, right-click on
 // the canvas to reset zoom to 1x.
 // Moving the playhead (click or drag on the visualizer, or the timeline slider) snaps to the nearest measure start;
-// with Option held, to the nearest quarter note (beat) instead (Bill 2026-12-07). Shift moves it exactly, where the
-// pointer is (SETSTART needs a place the grid does not know yet). A time outside the beat grid, before its first
+// with Option held, to the nearest quarter note (beat) instead (Bill 2026-12-07). Shift or Control moves it exactly,
+// where the pointer is (SETSTART needs a place the grid does not know yet). A time outside the beat grid, before its first
 // beat or after its last, is left as it is, so 0:00 stays reachable; a song with no grid is not snapped.
-const playheadMods = { alt: false, shift: false };
+const playheadMods = { alt: false, shift: false, ctrl: false };
 ['pointerdown', 'pointermove', 'mousedown', 'mousemove', 'keydown', 'keyup'].forEach(ev => document.addEventListener(ev, (e) => {
-  playheadMods.alt = !!e.altKey; playheadMods.shift = !!e.shiftKey;
+  playheadMods.alt = !!e.altKey; playheadMods.shift = !!e.shiftKey; playheadMods.ctrl = !!e.ctrlKey;
 }, true));
 function snapPlayheadTime(t, mods) {
   const m = mods || playheadMods;
-  if (m.shift || !Number.isFinite(t)) return t;
+  if (m.shift || m.ctrl || !Number.isFinite(t)) return t;
   const g = window.songBeatGrid;
   const grid = m.alt ? (g && Array.isArray(g.beats) && g.beats.length >= 2 ? g.beats : null) : songDownbeats();
   if (!grid || grid.length < 2 || t < grid[0] || t > grid[grid.length - 1]) return t;
@@ -13645,10 +13645,10 @@ function deleteSectionDividerAt(i) {
 //   - Right-click also deletes for muscle memory from earlier rounds
 //   - Click anywhere off a divider deselects
 function attachSectionDividerHandlers(node, idx) {
-  let downX = 0, dragging = false, startTime = 0, lastDragRawT = null;
+  let downX = 0, dragging = false, startTime = 0, lastDragRawT = null, lastMods = null;
   const overlay = document.getElementById('automation-overlay');
 
-  node.title = 'Drag to move: left lands on the earlier measure, right on the next one. Hover + press Delete to remove.';
+  node.title = 'Drag to move: left lands on the earlier measure, right on the next one. Option = nearest quarter note, Control = exactly where you drop it. Hover + press Delete to remove.';
 
   // Hover → track which divider is "armed" so the global Delete handler
   // knows which one to remove. mouseenter/leave fire even when the
@@ -13662,6 +13662,7 @@ function attachSectionDividerHandlers(node, idx) {
   node.addEventListener('contextmenu', (ev) => {
     ev.preventDefault();
     ev.stopPropagation();
+    if (ev.ctrlKey) return;                  // Control-drag (exact placement) is a right-click on a Mac: do not delete
     deleteSectionDividerAt(idx);
   });
 
@@ -13686,7 +13687,8 @@ function attachSectionDividerHandlers(node, idx) {
       const newT = Math.max(0, Math.min(dur, startTime + (dx / r.width) * span));
       // the marker follows the pointer measure by measure (snapSectionDirected), not freely
       const liveZoom = (dur > 0 && span > 0) ? (dur / span) : 1;
-      automationSections[idx].t = snapSectionDirected(newT, startTime, {
+      lastMods = { alt: mv.altKey, exact: mv.ctrlKey || mv.shiftKey };
+      automationSections[idx].t = snapSectionDrag(newT, startTime, lastMods, {
         maxWindow: Math.max(0.05, Math.min(2.0, span * 0.04)), allowBeatFallback: liveZoom < 10 });
       lastDragRawT = newT;
       // Live reposition matches the visible-window mapping the rest of the
@@ -13708,8 +13710,8 @@ function attachSectionDividerHandlers(node, idx) {
         const zoomFactor = (dur > 0 && span > 0) ? (dur / span) : 1;
         const dynWindow = Math.max(0.05, Math.min(2.0, span * 0.04));
         const allowBeatSnap = zoomFactor < 10;
-        const snappedT = snapSectionDirected(
-          lastDragRawT != null ? lastDragRawT : automationSections[idx].t, startTime,
+        const snappedT = snapSectionDrag(
+          lastDragRawT != null ? lastDragRawT : automationSections[idx].t, startTime, lastMods,
           { maxWindow: dynWindow, allowBeatFallback: allowBeatSnap }
         );
         automationSections[idx].t = snappedT;
@@ -15870,6 +15872,15 @@ function snapSectionDirected(t, startT, opts) {
     i = Math.max(0, i - 1);
   }
   return Math.max(0, Math.round(grid[i] * 1000) / 1000);
+}
+
+// Section marker drag (Bill 2026-12-07): measure by measure as above; with Option the nearest quarter note (beat);
+// with Control (or Shift) exactly where the pointer is, no snap. The modifiers are those of the last mouse move,
+// so the marker lands where it was last drawn.
+function snapSectionDrag(t, startT, mods, opts) {
+  if (mods && mods.exact) return Math.max(0, Math.round(t * 1000) / 1000);
+  if (mods && mods.alt) return snapSectionTime(t, { allowBeatFallback: false });
+  return snapSectionDirected(t, startT, opts);
 }
 
 // Append a section marker at the current playhead. If a section already

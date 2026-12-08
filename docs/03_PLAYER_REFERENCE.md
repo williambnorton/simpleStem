@@ -63,7 +63,7 @@ which rendition is loaded. Most songs are stems-only and never show this.
 - **Moving the playhead** (click or drag on the waveform, or the timeline
   slider; Bill 2026-12-07) snaps to the nearest **measure** start; hold
   **Option** to snap to the closest **quarter note** (beat) instead, or
-  **Shift** to go exactly where the pointer is (needed to set SETSTART on a
+  **Shift** or **Control** to go exactly where the pointer is (needed to set SETSTART on a
   spot the grid does not know). Times before the grid's first beat or after
   its last are not snapped, so 0:00 stays reachable; a song with no beat
   grid is not snapped. Keyboard nudges are unchanged.
@@ -91,7 +91,10 @@ divider at the playhead. Each number has a color and a default name:
 - **Drag** a divider to move it, a measure at a time (Bill 2026-12-07): dragged
   left it lands on the earlier measure line, dragged right on the next one
   coming up, and it moves that way while you drag; past 10× zoom the same
-  with beats. **Click** a section label to rename or
+  with beats. Hold **Option** while dragging to land on the nearest **quarter
+  note**, or **Control** (or Shift) to land exactly where you drop it, with no
+  snap (Bill 2026-12-07; the modifiers of the last mouse move count; Control
+  does not delete, though it is a right-click on a Mac). **Click** a section label to rename or
   recolor it via the picker. Delete a divider with its **×** or a
   right-click; the previous section absorbs the gap.
 - Sections drive the LOOPER, the **Skip to next section** transport button,

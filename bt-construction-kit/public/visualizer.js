@@ -135,8 +135,8 @@ function initVisualizer(analyserNode) {
     const rect = canvas.getBoundingClientRect();
     const x = Math.min(Math.max(e.clientX - rect.left, 0), rect.width);
     const t = xToTime(x, rect.width);
-    // measure start, or with Option the nearest quarter note, Shift = exact (app.js snapPlayheadTime)
-    seekAllAudioTo(typeof window.snapPlayheadTime === 'function' ? window.snapPlayheadTime(t, { alt: e.altKey, shift: e.shiftKey }) : t);
+    // measure start, or with Option the nearest quarter note, Shift / Control = exact (app.js snapPlayheadTime)
+    seekAllAudioTo(typeof window.snapPlayheadTime === 'function' ? window.snapPlayheadTime(t, { alt: e.altKey, shift: e.shiftKey, ctrl: e.ctrlKey }) : t);
   };
   canvas.addEventListener('mousedown', (e) => { dragging = vizDragging = true; onSeek(e); });
   canvas.addEventListener('mousemove', (e) => { if (dragging) onSeek(e); });
@@ -159,6 +159,7 @@ function initVisualizer(analyserNode) {
   });
   canvas.addEventListener('contextmenu', (e) => {
     e.preventDefault();
+    if (e.ctrlKey) return;                   // Control-drag (exact playhead) is a right-click on a Mac: keep the zoom
     vizZoom = 1;
     persistZoom();
   });
