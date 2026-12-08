@@ -60,6 +60,11 @@ which rendition is loaded. Most songs are stems-only and never show this.
   (click to reset), **+** zoom in. Double-click the waveform to zoom in at
   that point; right-click resets to 1×. Sections, markers, and the
   playhead all stretch with the zoom so everything shares one time axis.
+  Zoomed in, a **two-finger swipe left / right** (or **Shift + mouse wheel**)
+  slides the view along the song, to look at the signals when timing section
+  starts and ends (Bill 2026-12-07). The view stays where you slid it: while
+  paused until you click the waveform, while playing for 4 s after the last
+  slide, then it follows the playhead again. Vertical scrolling is untouched.
 - **Moving the playhead** (click or drag on the waveform, or the timeline
   slider; Bill 2026-12-07) snaps to the nearest **measure** start; hold
   **Option** to snap to the closest **quarter note** (beat) instead, or

@@ -82,13 +82,20 @@ function persistZoom() {
 // (Bill 2026-12-07, Option-drag at 2x: while the playhead was being dragged into the outer fifth of the window, the
 // view recentred under the pointer on every move and ran away to the left. Not while dragging; and while the song is
 // not playing only when the playhead is outside the window altogether.)
+// (Bill 2026-12-07: sliding the zoomed view with the trackpad / Shift + wheel must stay where it was put. After a slide the
+// view holds: paused until the playhead is moved again (a click on the waveform), playing for 4 s after the last slide.)
 let vizDragging = false;                  // the playhead is being dragged on the canvas
+let vizPanHold = false, vizLastPanAt = 0; // the view was slid by hand
 function autoFollowPlayhead() {
   if (vizZoom === 1 || !waveformDuration || vizDragging) return;
   const t = currentPlaybackTime();
   if (t == null) return;
   const s = visibleStartSec(), e = visibleEndSec(), span = e - s;
   const playing = typeof isPlaying !== 'undefined' && isPlaying;
+  if (vizPanHold) {
+    if (playing && performance.now() - vizLastPanAt > 4000) vizPanHold = false;
+    else return;
+  }
   const outside = playing ? (t > s + span * 0.8 || t < s + span * 0.2) : (t > e || t < s);
   if (outside) {
     vizCenterSec = t + span * 0.3;        // give the playhead room to advance
@@ -138,7 +145,25 @@ function initVisualizer(analyserNode) {
     // measure start, or with Option the nearest quarter note, Shift / Control = exact (app.js snapPlayheadTime)
     seekAllAudioTo(typeof window.snapPlayheadTime === 'function' ? window.snapPlayheadTime(t, { alt: e.altKey, shift: e.shiftKey, ctrl: e.ctrlKey }) : t);
   };
-  canvas.addEventListener('mousedown', (e) => { dragging = vizDragging = true; onSeek(e); });
+  canvas.addEventListener('mousedown', (e) => { dragging = vizDragging = true; vizPanHold = false; onSeek(e); });
+
+  // Slide the zoomed view left and right (two-finger swipe, horizontal wheel, or Shift + wheel) to look along the
+  // signals when timing section starts and ends. Vertical scrolling is left to the page.
+  canvas.parentElement.addEventListener('wheel', (e) => {
+    if (vizZoom === 1 || waveformDuration <= 0) return;
+    let dx = e.deltaX;
+    if (e.shiftKey && !dx) dx = e.deltaY;
+    else if (Math.abs(dx) <= Math.abs(e.deltaY)) return;
+    if (!dx) return;
+    if (e.deltaMode === 1) dx *= 16;
+    e.preventDefault();
+    const w = canvas.getBoundingClientRect().width;
+    if (!w) return;
+    const span = visibleSpanSec();
+    const c = visibleStartSec() + span / 2 + dx * (span / w);
+    vizCenterSec = Math.max(span / 2, Math.min(waveformDuration - span / 2, c));
+    vizPanHold = true; vizLastPanAt = performance.now();
+  }, { passive: false });
   canvas.addEventListener('mousemove', (e) => { if (dragging) onSeek(e); });
   canvas.addEventListener('mouseup',   () => { dragging = vizDragging = false; });
   canvas.addEventListener('mouseleave', () => { dragging = vizDragging = false; });
