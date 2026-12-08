@@ -79,14 +79,25 @@ function persistZoom() {
 // doesn't scroll off the visible window mid-song. Only kicks in past
 // 80% of the visible span on either side so we're not constantly
 // recentering by half a beat.
+// (Bill 2026-12-07, Option-drag at 2x: while the playhead was being dragged into the outer fifth of the window, the
+// view recentred under the pointer on every move and ran away to the left. Not while dragging; and while the song is
+// not playing only when the playhead is outside the window altogether.)
+let vizDragging = false;                  // the playhead is being dragged on the canvas
 function autoFollowPlayhead() {
-  if (vizZoom === 1 || !waveformDuration) return;
+  if (vizZoom === 1 || !waveformDuration || vizDragging) return;
   const t = currentPlaybackTime();
   if (t == null) return;
   const s = visibleStartSec(), e = visibleEndSec(), span = e - s;
-  if (t > s + span * 0.8 || t < s + span * 0.2) {
+  const playing = typeof isPlaying !== 'undefined' && isPlaying;
+  const outside = playing ? (t > s + span * 0.8 || t < s + span * 0.2) : (t > e || t < s);
+  if (outside) {
     vizCenterSec = t + span * 0.3;        // give the playhead room to advance
   }
+}
+// The stems' elements: app.js puts them on window only when the audio context starts (first play), so before that
+// a click on the waveform found no element to move and the playhead did not move (Bill 2026-12-07).
+function vizEls() {
+  return window.audioElements || (typeof audioElements !== 'undefined' ? audioElements : null);
 }
 
 function initVisualizer(analyserNode) {
@@ -127,10 +138,10 @@ function initVisualizer(analyserNode) {
     // measure start, or with Option the nearest quarter note, Shift = exact (app.js snapPlayheadTime)
     seekAllAudioTo(typeof window.snapPlayheadTime === 'function' ? window.snapPlayheadTime(t, { alt: e.altKey, shift: e.shiftKey }) : t);
   };
-  canvas.addEventListener('mousedown', (e) => { dragging = true; onSeek(e); });
+  canvas.addEventListener('mousedown', (e) => { dragging = vizDragging = true; onSeek(e); });
   canvas.addEventListener('mousemove', (e) => { if (dragging) onSeek(e); });
-  canvas.addEventListener('mouseup',   () => { dragging = false; });
-  canvas.addEventListener('mouseleave', () => { dragging = false; });
+  canvas.addEventListener('mouseup',   () => { dragging = vizDragging = false; });
+  canvas.addEventListener('mouseleave', () => { dragging = vizDragging = false; });
 
   // Zoom: double-click anywhere on the canvas to zoom in centered at that
   // point; right-click to reset to 1x. The two single-clicks before the
@@ -1016,7 +1027,7 @@ function currentPlaybackTime() {
       if (src.currentTime > 0 || src.duration > 0) return src.currentTime || 0;
     }
   } catch (e) {}
-  const els = window.audioElements;
+  const els = vizEls();
   if (els) {
     for (const k of Object.keys(els)) {
       const ae = els[k];
@@ -1046,7 +1057,7 @@ function seekAllAudioTo(seconds) {
       src.currentTime = Math.max(0, Math.min(seconds, src.duration || seconds));
     }
   } catch (e) {}
-  const els = window.audioElements;
+  const els = vizEls();
   if (!els) return;
   try { if (typeof looperMoveTo === 'function') looperMoveTo(seconds); } catch (e) {}   // the LOOPER follows the move (app.js)
   for (const k of Object.keys(els)) {
