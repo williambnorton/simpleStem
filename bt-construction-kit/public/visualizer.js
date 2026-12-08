@@ -22,6 +22,21 @@ let analyser = null;             // kept for back-compat with initVisualizer sig
 // so soloing drums shows only the drums envelope, muting bass drops the bass
 // contribution, and so on — the visual matches what's audible.
 let stemPeaks = new Map();
+// The other stemmer's version of a stem (strip-sources.js: Logic / LALAL boxes on the strips), by stem key. Drawn when its
+// box is ticked: instead of the stem in use if that one is unticked, over it as a white outline if both are (Bill 2026-12-07,
+// to see whether the two line up). Each is scaled to its own loudest bucket.
+const altPeaks = new Map();
+window.vizClearAltPeaks = () => { altPeaks.clear(); };
+window.vizSetAltPeaks = async (key, url, folder) => {
+  try {
+    const ac = window.appAudioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const ab = await (await fetch(url)).arrayBuffer();
+    const buf = await new Promise((resolve, reject) => { const p = ac.decodeAudioData(ab.slice(0), resolve, reject); if (p && p.then) p.then(resolve, reject); });
+    const now = window.stripSources && window.stripSources.state();
+    if (!now || now.folder !== folder) return;                 // another song is up
+    altPeaks.set(key, computePeaks(buf, PEAK_BUCKETS));
+  } catch (e) { console.warn('[visualizer] alt peaks failed for', key, e.message); }
+};
 let stemPeaksRequestId = 0;      // monotonic; cancels older decodes
 let waveformDuration = 0;
 let waveformLoading = false;
@@ -862,7 +877,12 @@ function draw() {
     ctx.textBaseline = 'middle';
     for (let li = 0; li < STEM_ORDER.length; li++) {
       const { key, color, label } = STEM_ORDER[li];
-      const peaks = stemPeaks.get(key) || stemPeaks.get('__m4a__');
+      let peaks = stemPeaks.get(key) || stemPeaks.get('__m4a__'), overlay = null;
+      const tk = stemPeaks.has(key) && window.stripSources ? window.stripSources.ticks(key) : null;
+      if (tk) {                                    // what the strip plays: the stem in use, the other stemmer's, both or neither
+        const ap = altPeaks.get(key) || null;
+        if (!tk.primary) peaks = tk.alt ? ap : null; else if (tk.alt) overlay = ap;
+      }
       const laneTop = li * laneH;
       const laneMid = laneTop + laneH / 2;
       // Faint lane separator
@@ -892,6 +912,17 @@ function draw() {
           const x = i * bucketW;
           const w = Math.max(0.6, bucketW - 0.3);
           ctx.fillRect(x, laneMid - barH / 2, w, barH);
+        }
+        if (overlay) {                             // both versions ticked: the other one as a white outline over the bars
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)'; ctx.lineWidth = 1.3;
+          for (const sgn of [-1, 1]) {
+            ctx.beginPath();
+            for (let i = 0; i < visBuckets; i++) {
+              const hh = Math.min(1, Math.sqrt(overlay[startBucket + i]) * 1.15) * (laneH * 0.88) / 2, x = i * bucketW + bucketW / 2;
+              if (i === 0) ctx.moveTo(x, laneMid + sgn * hh); else ctx.lineTo(x, laneMid + sgn * hh);
+            }
+            ctx.stroke();
+          }
         }
       }
       // Stem label — drawn AFTER the peaks so it sits visibly on top of
@@ -978,10 +1009,15 @@ function combineAudiblePeaks() {
       weight = (ae && ae.volume > AUDIBLE_THRESHOLD) ? ae.volume : 0;
     }
     if (weight <= 0) continue;
-    for (let i = 0; i < peaks.length; i++) {
-      const v = peaks[i] * weight;
-      if (v > out[i]) out[i] = v;     // use max so stems don't sum past 1
+    const tk = key !== '__m4a__' && window.stripSources ? window.stripSources.ticks(key) : null;   // the strip's ticked sources
+    if (!tk || tk.primary) {
+      for (let i = 0; i < peaks.length; i++) {
+        const v = peaks[i] * weight;
+        if (v > out[i]) out[i] = v;     // use max so stems don't sum past 1
+      }
     }
+    const ap = tk && tk.alt ? altPeaks.get(key) : null;
+    if (ap) for (let i = 0; i < ap.length; i++) { const v = ap[i] * weight; if (v > out[i]) out[i] = v; }
   }
   return out;
 }

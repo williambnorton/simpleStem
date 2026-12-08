@@ -50,6 +50,7 @@
         ]),
         s('Channel strips', [
           ['Fader + mute/solo', 'Per-stem level into the client-side mix. The fader is the single source of loudness truth.'],
+          ['Logic / LALAL / MPL boxes', 'Under M and S on each strip: tick which version of the stem plays, Logic Pro’s or LALAL.AI’s (greyed when the song has no such stem), and the MPL part. Ticked sources play together through the strip’s fader; nothing ticked is silent. With both Logic and LALAL ticked, the waveform shows the other version as a white outline so you can see whether they line up.'],
           ['+5 / +10 boost', 'Latching gain trims flanking the routing button. They sit on top of the fader and are never recorded into automation: a quiet stem gets help without rewriting the mix.'],
           ['D routing button', 'Sends the stem to its XR18 bus for per-stem front-of-house control.'],
         ]),

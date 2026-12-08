@@ -201,6 +201,24 @@ Right side — managing the timeline as a whole:
   relabel/move/delete as needed."*
 - **NEXT ▶** — *"Jump to the next library song that has zero saved
   sections — for working through the library in one sitting."*
+- **Source boxes** (under M and S on each of the six stem strips; Bill 2026-12-07)
+  — three checkboxes choose what the strip plays: **Logic** and **LALAL** (the
+  stem from that stemmer) and **MPL** (the song's MPL part for the strip, the
+  old MPL button; ticked with no stem = in place of the stem, with a stem =
+  MPL+). One of Logic / LALAL is the stem in use (`stems_from.json`); the other
+  is the other stemmer's version of the same stem, beside it as
+  `extra_logic_<stem>.m4a` / `extra_lalal_<stem>.m4a` (put there by
+  `python3 stemmers/adopt.py "<song>" --bank`, and kept in step with the song by
+  `lalal-bank.js`); a box is greyed when the song has no such stem. Ticked
+  sources play **at once**, summed ahead of the strip's fader, so the fader, M,
+  S, tone and speaker buttons act on whatever is ticked; nothing ticked is
+  silent. A song starts with the stem in use ticked; the ticks are not saved
+  with the song. The visualizer follows them: the stem(s) ticked are drawn, and
+  with both Logic and LALAL ticked the other version is drawn as a white
+  outline over the bars of the stem in use, to see whether they line up (each
+  is scaled to its own loudest moment). The extra rows below the strips stay as
+  they were. The LOOPER plays the stem in use, ticks or not (it has no join with
+  the other version yet). `strip-sources.js`.
 - **SAVE** — *"Save all timeline actions to the song's metadata
   (auto-saves at song end)."* SAVE also stores, with the song, every
   strip's settings: for the six stems and the six drum pieces the level,

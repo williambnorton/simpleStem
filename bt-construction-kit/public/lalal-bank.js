@@ -72,7 +72,7 @@
       mono.channelCount = 1; mono.channelCountMode = 'explicit'; mono.channelInterpretation = 'speakers';
       src.connect(fader); fader.connect(split); fader.connect(mono);
       const meter = audioCtx.createAnalyser(); meter.fftSize = 1024; meter.smoothingTimeConstant = 0; src.connect(meter);
-      nodes[n] = { fader, split, mono, meter };
+      nodes[n] = { fader, split, mono, meter, src };
     }
     apply(); for (const n of extras) route(n);
   }
@@ -210,7 +210,7 @@
     }
   }
 
-  window.lalalBank = { kitAllowed, el: (n) => els[n], state: () => ({ folder, extras: extras.slice(), vol: Object.assign({}, st.vol), info: info[folder] || null }), set: (n, v) => { st.vol[n] = v; apply(); paint(); } };
+  window.lalalBank = { src: (n) => (nodes && nodes[n] ? nodes[n].src : null), kitAllowed, el: (n) => els[n], state: () => ({ folder, extras: extras.slice(), vol: Object.assign({}, st.vol), info: info[folder] || null }), set: (n, v) => { st.vol[n] = v; apply(); paint(); } };
   requestAnimationFrame(levels);
   setInterval(() => { try { tick(); } catch (e) { console.warn('[lalal-bank]', e); } }, 100);
 })();
