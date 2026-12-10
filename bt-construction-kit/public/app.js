@@ -2658,7 +2658,7 @@ function attachGigDragHandlers(wrap, songsEl) {
       e.dataTransfer.effectAllowed = 'copyMove';
       row.classList.add('sls-drag');
     });
-    row.addEventListener('dragend', () => row.classList.remove('sls-drag'));
+    row.addEventListener('dragend', () => { row.classList.remove('sls-drag'); _clearDropIndicators(); });   // a drop elsewhere leaves no orange line behind
   });
 
   wrap.addEventListener('dragover', e => {
@@ -2678,7 +2678,6 @@ function attachGigDragHandlers(wrap, songsEl) {
     if (!hasOurPayload(e)) return;
     e.preventDefault();
     wrap.dataset.dropTarget = 'false';
-    try { _hideDropIndicator(wrap); } catch (er) {}
     let payload;
     try { payload = JSON.parse(e.dataTransfer.getData('application/x-simplestem-song')); }
     catch (err) { return; }
@@ -2691,15 +2690,21 @@ function attachGigDragHandlers(wrap, songsEl) {
     const toSl = activeGig.setlists[toIdx];
     if (!toSl) return;
 
-    // Insert position: drop near a row → before that row; otherwise append
-    const targetRow = e.target.closest && e.target.closest('.sls-row');
+    // Insert position: where the orange line is (it is what the user was shown). With none (a drop with no dragover
+    // before it) → before the row under the pointer, else append.
     let insertAt = toSl.songs.length;
-    if (targetRow && targetRow.parentElement === wrap.querySelector('.gig-setlist-songs')) {
-      insertAt = Number(targetRow.dataset.songIdx);
-      const rect = targetRow.getBoundingClientRect();
-      if (e.clientY > rect.top + rect.height / 2) insertAt += 1;
+    const atLine = _dropIndexFromIndicator(wrap);
+    if (atLine != null) {
+      if (atLine >= 0) insertAt = atLine;
+    } else {
+      const targetRow = e.target.closest && e.target.closest('.sls-row');
+      if (targetRow && targetRow.parentElement === wrap.querySelector('.gig-setlist-songs')) {
+        insertAt = Number(targetRow.dataset.songIdx);
+        const rect = targetRow.getBoundingClientRect();
+        if (e.clientY > rect.top + rect.height / 2) insertAt += 1;
+      }
     }
-
+    try { _hideDropIndicator(wrap); } catch (er) {}
     if (e.altKey) {
       // copy: leave the source alone, insert a new reference
       toSl.songs.splice(insertAt, 0, { song_base: moved.song_base });
@@ -2763,8 +2768,12 @@ function addSongToActiveSetlistIfEditable(merged) {
 // above, then move a single `.sls-drop-indicator` div to the correct
 // spot (before or after that row, based on vertical midpoint). Removed
 // on dragleave / drop / dragend.
+// (Bill 2026-12-09: dragging a song in a setlist piled up a line per dragover event, because the lookup only found an
+// indicator that is a direct child of the setlist, and the one in use sits among the song rows; the rows were pushed
+// down, so the drop landed under the wrong place or at the end. One indicator per drag, found wherever it is, and the
+// drop goes where it is.)
 function _ensureDropIndicator(wrap) {
-  let ind = wrap.querySelector(':scope > .sls-drop-indicator');
+  let ind = wrap.querySelector('.sls-drop-indicator');
   if (!ind) {
     ind = document.createElement('div');
     ind.className = 'sls-drop-indicator';
@@ -2775,23 +2784,37 @@ function _ensureDropIndicator(wrap) {
 function _positionDropIndicator(wrap, clientY) {
   const songsWrap = wrap.querySelector('.gig-setlist-songs');
   if (!songsWrap) return;
+  document.querySelectorAll('.sls-drop-indicator').forEach(i => { if (!wrap.contains(i)) i.remove(); });   // the line of the setlist the pointer left
   const ind = _ensureDropIndicator(wrap);
-  const rows = Array.from(songsWrap.querySelectorAll('.sls-row'));
+  const rows = Array.from(songsWrap.querySelectorAll('.sls-row:not(.sls-ghost)'));
   let placedBefore = null;
   for (const row of rows) {
     const r = row.getBoundingClientRect();
     if (clientY < r.top + r.height / 2) { placedBefore = row; break; }
   }
   if (placedBefore) {
-    songsWrap.insertBefore(ind, placedBefore);
+    if (ind.nextElementSibling !== placedBefore) songsWrap.insertBefore(ind, placedBefore);
   } else {
-    songsWrap.appendChild(ind);
+    const ghost = songsWrap.querySelector('.sls-ghost');          // after the last song, ahead of the ghost rows
+    if (ghost) { if (ind.nextElementSibling !== ghost) songsWrap.insertBefore(ind, ghost); }
+    else if (songsWrap.lastElementChild !== ind) songsWrap.appendChild(ind);
   }
   ind.style.display = 'block';
 }
+// the song index the orange line is in front of; -1 = after the last song; null = no line showing
+function _dropIndexFromIndicator(wrap) {
+  const ind = wrap.querySelector('.sls-drop-indicator');
+  if (!ind || ind.style.display === 'none') return null;
+  for (let n = ind.nextElementSibling; n; n = n.nextElementSibling) {
+    if (n.classList.contains('sls-row') && !n.classList.contains('sls-ghost') && n.dataset.songIdx != null) return Number(n.dataset.songIdx);
+  }
+  return -1;
+}
 function _hideDropIndicator(wrap) {
-  const ind = wrap.querySelector(':scope > * .sls-drop-indicator, :scope > .sls-drop-indicator');
-  if (ind) ind.style.display = 'none';
+  wrap.querySelectorAll('.sls-drop-indicator').forEach(i => i.remove());
+}
+function _clearDropIndicators() {
+  document.querySelectorAll('.sls-drop-indicator').forEach(i => i.remove());
 }
 
 // Bridge: loadSong still calls this to refresh the sidebar on song-load.
