@@ -13162,7 +13162,11 @@ let automationLastSavedJSON = '[]';  // canonical snapshot to compare against
 
 async function loadAutomationForSong(songBase) {
   // Stop then Play loads the same song again: its unsaved dividers, actions and count-in stay as they are.
-  if (songBase && songBase === automationCurrentBase && automationDirty) { automationLastTime = 0; return; }
+  if (songBase && songBase === automationCurrentBase && automationDirty) {
+    automationLastTime = 0;
+    automationEvents.forEach(e => { e.fired = false; });     // the last run's fired flags would keep INIT and every move from firing again
+    return;
+  }
   automationCurrentBase = songBase;
   automationLastTime = 0;
   // Reset the LOOPER on every song load. Otherwise the loop range from the
@@ -16292,6 +16296,28 @@ function applyFadeToStem(stem, level) {
   if (typeof saveMixerState === 'function') saveMixerState();
 }
 
+// The six stems as the timeline leaves them at song time T (Bill 2026-12-10: the stems started muted although the
+// mute was to come later): the INIT state first, then every fade, mute and unmute at or before T, in time order.
+// A stem the timeline never touches before T is left as it stands. Used when the playhead goes back (or play starts
+// again) so the strips show the start of the song and not where the last run left them. The Drums-only case (drum
+// machine as the source) moves just the Drums strip, as the dispatcher does.
+function automationApplyStemsAt(T) {
+  const lvl = {};
+  for (const e of automationEvents) {
+    if (e.type === 'init' && e.state && typeof e.state === 'object') Object.assign(lvl, e.state);
+  }
+  const moves = automationEvents.filter(e => (e.type === 'fade' || e.type === 'mute' || e.type === 'unmute') && e.stem && e.t <= T)
+    .sort((a, b) => a.t - b.t);
+  for (const e of moves) {
+    lvl[e.stem] = e.type === 'mute' ? 0 : e.type === 'unmute' ? 10
+      : (typeof e.level === 'number') ? e.level : (typeof e.value === 'number') ? Math.round(e.value * 10) : 0;
+  }
+  for (const [stem, level] of Object.entries(lvl)) {
+    if (drumMachineActive && stem !== 'drums') continue;
+    applyFadeToStem(stem, level);
+  }
+}
+
 async function sendMidiNow(event) {
   // Translate device key → port substring the sidecar can match.
   const portNeedle = MIDI_PORT_FOR_DEVICE[event.device] || event.device || '';
@@ -16711,6 +16737,7 @@ function setupMidiUI() {
     const now = masterAe.currentTime;
     if (now + 0.05 < automationLastTime) {
       automationEvents.forEach(e => { if (e.t >= now) e.fired = false; });
+      automationApplyStemsAt(now);        // the strips as the timeline has them at this spot, not as the last run left them
       renderAutomationLane();
     }
     let anyFired = false;
