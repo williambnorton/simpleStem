@@ -25,7 +25,7 @@ any stems from LALAL"): for every stem of the six that another stemmer has on fi
 <stem>.m4a), that file is copied beside the six as extra_<logic|lalal>_<stem>.m4a and listed in lalal_bank.json with the
 extras, so the lower row has a fader for it (at 0%) next to the LALAL extras. Only songs with both sets on file get them.
 """
-import argparse, json, os, shutil, subprocess, sys, time
+import argparse, json, os, re, shutil, subprocess, sys, time
 
 SIX = ['vocals', 'drums', 'bass', 'guitar', 'piano', 'other']
 HOME = os.path.expanduser('~')
@@ -63,6 +63,16 @@ def same(a, b):
         return None
 
 
+def mean_db(path):
+    """Mean level of a whole stem in dB (ffmpeg volumedetect, the figure logic13.json keeps), or None when it cannot be read."""
+    try:
+        r = subprocess.run([shutil.which('ffmpeg') or '/opt/homebrew/bin/ffmpeg', '-nostats', '-i', path, '-af', 'volumedetect', '-f', 'null', '-'], capture_output=True, text=True, timeout=600)
+        m = re.search(r'mean_volume: (-?[0-9.]+) dB', r.stderr)
+        return round(float(m.group(1)), 1) if m else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
 def write_bank(song, state, places, sets):
     """Copy LALAL's extra stems next to the six and write lalal_bank.json in each place. Returns what could not be written."""
     names = []
@@ -81,6 +91,8 @@ def write_bank(song, state, places, sets):
                     src[n] = cand
                     alts.append(n)
     bank = {'stemmer': 'lalal' if names and lalal_in_use else None, 'kit': state['stems'].get('drums') != 'lalal', 'extras': names + alts}
+    bank['lalal'] = os.path.isdir(src_dir)                  # LALAL's set is on file: the UI greys the stems it was asked for and did not find
+    bank['levels'] = {n: v for n, v in ((n, mean_db(src[n])) for n in names + alts) if v is not None}   # the UI shows the six strongest and greys what has no signal (Bill 2026-12-11)
     names = names + alts
     waiting = []
     for name, where in places:
