@@ -67,7 +67,8 @@ def write_bank(song, state, places, sets):
     """Copy LALAL's extra stems next to the six and write lalal_bank.json in each place. Returns what could not be written."""
     names = []
     src_dir = os.path.join(sets, 'lalal', song)
-    if os.path.isdir(src_dir) and any(v == 'lalal' for v in state['stems'].values()):
+    lalal_in_use = any(v == 'lalal' for v in state['stems'].values())
+    if os.path.isdir(src_dir):                              # LALAL's extras get a fader whenever its set is on file (Bill 2026-12-11), not only once a stem is adopted
         names = sorted(f[len('extra_'):-len('.m4a')] for f in os.listdir(src_dir) if f.startswith('extra_') and f.endswith('.m4a'))
     src = {n: os.path.join(src_dir, 'extra_' + n + '.m4a') for n in names}
     alts = []                                               # the stems of the other stemmer, beside the six (2026-12-07)
@@ -79,7 +80,7 @@ def write_bank(song, state, places, sets):
                 if n not in src:
                     src[n] = cand
                     alts.append(n)
-    bank = {'stemmer': 'lalal' if names else None, 'kit': state['stems'].get('drums') != 'lalal', 'extras': names + alts}
+    bank = {'stemmer': 'lalal' if names and lalal_in_use else None, 'kit': state['stems'].get('drums') != 'lalal', 'extras': names + alts}
     names = names + alts
     waiting = []
     for name, where in places:
