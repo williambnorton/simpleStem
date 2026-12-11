@@ -9321,3 +9321,6 @@ body.gig-mode .variant-chip:not(.chip-cached):not(.chip-drumloop) { display: non
 /* playlist entries whose video is not in the library: out of sight, counted in one line under the list (2026-11-27) */
 .sls-row.sls-unfetched { display: none; }
 .sls-unfetched-note { margin: 4px 6px 2px; font-size: 10.5px; font-style: italic; color: var(--text-dim); cursor: help; }
+
+/* a song with no INIT: the INIT button asks for attention (2026-12-10) */
+#midi-btn-init-state.needs-init { outline: 2px solid #e0a030; outline-offset: 1px; }

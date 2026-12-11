@@ -3899,6 +3899,27 @@ function setJamStripLabels(on) {
   }
   if (!on) jamLabelsSaved = null;
 }
+// Strips 1 and 2 carry the jam stereo (Bill 2026-12-10: "Play in simpleStem doesn't unmute the 1+2 channels"). Whatever the
+// last song left on them (a mute, a fader at 0, MPL switched on, a solo on a strip that is hidden in jam mode) would keep
+// the track silent, so the jam makes them audible: strips 1-2 unmuted, a fader at 0 raised to 50%, MPL off on them, and
+// every solo dropped (a solo on another strip silences these two).
+function jamMakeHeard() {
+  for (const chan of ['vocals', 'drums']) {
+    mixerState.muted[chan] = false;
+    if (!(mixerState.volumes[chan] > 0.05)) mixerState.volumes[chan] = 0.5;
+    const mute = document.getElementById(`mute-${chan}`), fader = document.getElementById(`fader-${chan}`), val = document.getElementById(`val-${chan}`);
+    if (mute) mute.classList.remove('active');
+    if (fader) fader.value = mixerState.volumes[chan];
+    if (val) val.textContent = `${Math.round(mixerState.volumes[chan] * 100)}%`;
+    try {
+      if (typeof mplStripMode === 'function' && mplStripMode(chan) !== 'off') { if (chan === 'drums') mplDrumsStripOff(); else mplPartOff(chan); }
+    } catch (e) { console.warn('[jam] MPL off failed for', chan, e); }
+  }
+  const unsolo = document.getElementById('btn-clear-all-solos');
+  if (unsolo) unsolo.click();
+  applyMixerVolumes();
+  saveMixerState();
+}
 async function engageJam(j) {
   if (!j || !j.file) return;
   try { initAudioCtx(); } catch (e) {}
@@ -3942,6 +3963,7 @@ async function engageJam(j) {
     if (strip) strip.style.display = (chan === 'vocals' || chan === 'drums') ? 'flex' : 'none';
   });
   setJamStripLabels(true);
+  jamMakeHeard();
   const el = ensureBackingTrackEl();
   el.src = url;
   el.currentTime = j.startAt || 0;
@@ -13160,6 +13182,19 @@ let automationLoading = null;     // promise of the current song's loadAutomatio
 let automationDirty       = false;
 let automationLastSavedJSON = '[]';  // canonical snapshot to compare against
 
+// EVERY SONG HAS A START STATE (Bill 2026-12-10: "maybe all songs should have an init state, default 50%, so it doesn't just
+// inherit the previously played song state"). A song with no INIT starts with the six stems at 50%, none muted, nothing
+// soloed (the drum kit's and the lower bank's solos too), whatever the strips held before or the song's last SAVE
+// stored for them. INIT on the lane sets the song's own start state; the toolbar says "no INIT" until it does.
+function songStartDefaultStems() {
+  const unsolo = document.getElementById('btn-clear-all-solos');
+  if (unsolo) unsolo.click();
+  for (const chan of CHANNELS) { mixerState.volumes[chan] = 0.5; mixerState.muted[chan] = false; mixerState.soloed[chan] = false; }
+  saveMixerState(); loadMixerState();                       // the faders, M and S follow the state
+  applyMixerVolumes();
+  if (typeof mixBaseline !== 'undefined' && mixBaseline !== null && typeof mixBaselineSet === 'function') mixBaselineSet();   // not a change of yours
+}
+
 async function loadAutomationForSong(songBase) {
   // Stop then Play loads the same song again: its unsaved dividers, actions and count-in stay as they are.
   if (songBase && songBase === automationCurrentBase && automationDirty) {
@@ -13264,6 +13299,7 @@ async function loadAutomationForSong(songBase) {
   refreshCountInButton();
   // The freshly-loaded state matches the saved snapshot.
   automationDirty = false;
+  if (automationCurrentBase === songBase && !automationEvents.some(e => e.type === 'init')) songStartDefaultStems();
   renderAutomationLane();
   refreshAutomationToolbar();
   // Init-block semantics: fire every t === 0 action right now, before the
@@ -13319,7 +13355,11 @@ function refreshAutomationToolbar() {
   const saveBtn = document.getElementById('midi-btn-save-actions');
   const clearBtn = document.getElementById('midi-btn-clear-actions');
   if (!counter) return;
-  counter.textContent = `${automationEvents.length} action${automationEvents.length === 1 ? '' : 's'}`;
+  const noInit = !!automationCurrentBase && !automationEvents.some(e => e.type === 'init');
+  counter.textContent = `${automationEvents.length} action${automationEvents.length === 1 ? '' : 's'}` + (noInit ? ' · no INIT' : '');
+  counter.title = noInit ? 'This song has no INIT: it starts with every stem at 50%, unmuted. Set the faders and press INIT, then SAVE, to give it its own start.' : '';
+  const initB = document.getElementById('midi-btn-init-state');
+  if (initB) initB.classList.toggle('needs-init', noInit);
   if (dirty)  dirty.style.display = automationDirty ? '' : 'none';
   if (saveBtn) saveBtn.disabled = !automationCurrentBase || !automationDirty;
   // CLEAR is always available when a song is loaded — even with 0 visible
