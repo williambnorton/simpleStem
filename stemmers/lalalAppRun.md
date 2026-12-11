@@ -86,3 +86,31 @@ file says.
 
 When you have done steps 4 to 6 once, write what the app showed and where you pressed into this part of the file, in
 plain words, so the next run needs no guessing. Change nothing else here without asking Bill.
+
+## Seen on Bill's screen recordings (2026-12-07, app 2.21, window 808 x 1229)
+
+Two recordings of Bill working the app by hand (Another Brick in the Wall, balance 0 m 0 s, Processing set to Cloud).
+This is what the screen showed. It covers steps 4 to 6 above, except the download, which was not recorded.
+
+- **Add the file.** "Add Files" opens the normal macOS file picker. A "1 file selected" window follows, with a "Select
+  stem" grid and a "Continue" button. The grid has eleven tiles: Vocal & Instrumental, Voice & Noise, Drums, Bass,
+  Guitars, Acoustic Guitar, Electric Guitar, Piano, Synthesizer, Strings, Wind (the last three are marked Beta).
+- **One stem per pass.** Ticking a second tile un-ticks the first. Continue opens "Split Settings", then "Start
+  Processing". The row in the list then says "Uploading" for about five seconds (a 5:20 song), then the stem's name.
+- **More stems for the same song.** Click the song's row. It opens a page that lists its stems, with a yellow "Select
+  Stem" button top right. Each further stem is another pass: Select Stem, tile, Continue, Start Processing. By hand about
+  6 to 7 seconds a stem.
+- **Networks differ by stem and need no change:** Andromeda for most, Lyra for Voice & Noise (it adds a noise level),
+  Phoenix for Synthesizer, Strings and Wind.
+- **"Create preview" is on by default** in Split Settings. With it on, a stem first gets a free preview (10 to 20
+  seconds, a "Previews are ready" message) and a yellow "Full" button on its row. Full is the step that spends minutes.
+  With it off, Start Processing goes straight to the paid split.
+- **At a balance of 0 the app still accepts Full** and runs it at a lower priority (Bill: "works but at a lower
+  priority"). The API refuses at 0 (`exceeded_duration`). Rows show "0 %" while they wait.
+- **Names:** the app does name its buttons and stem tiles to assistive tools ("Add Files", "Select Stem", "Continue",
+  "Start Processing", "Full", "Close", "Return to the previous page", and the tile names above), but only a click on
+  the element reaches them; a plain list of the window shows about 17 elements.
+- **Right-click action:** `stemmers/lalal_app/` holds `lalal_stem_folder.sh` (takes song folders, finds the SOURCE m4a,
+  prefers `~/.bt-cache/SONG_SOURCES/<song>_SOURCE.m4a`) and `lalal_app_submit.applescript`. Version 1 is a dry run: it
+  never presses Start Processing. Log: `~/Downloads/Lalal.ai/_lalal_app_action.log` and `.dump` beside it. The Finder
+  Quick Action "LALAL Stem Folder" is in `~/Library/Services/`.
