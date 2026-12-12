@@ -14,16 +14,15 @@
 // and lower the stem it comes from. They follow the Drums strip's transport, as the kit pieces do. No S, no tone dial and
 // no LOOPER join yet.
 (function () {
-  const KEY = 'performer.lalalbank.v1';
   const UNITY = 0.8, PRESETS = [100, 75, 50, 10, 5];
   const OUTS = { L: 0, R: 1, V: 10, D: 11, B: 12, G: 13, P: 14, O: 15 };
   const RGB = ['26, 188, 156', '52, 152, 219', '155, 89, 182', '241, 196, 15', '230, 126, 34', '231, 76, 60'];
-  const st = { vol: {}, mute: {}, routes: {} };      // by extra name, kept across songs
-  try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+  const st = { vol: {}, mute: {}, routes: {}, boost: {}, label: {} };      // by extra name: this song's settings. SAVE keeps them with the song (song-mix.js: snapshot, put); another song starts from put()
+  const save = () => {};                                                    // nothing is kept in the browser any more: the song is what keeps them (Bill 2026-12-11)
   const vol = (n) => (typeof st.vol[n] === 'number' ? st.vol[n] : 0);
   const routes = (n) => (Array.isArray(st.routes[n]) ? st.routes[n] : ['L', 'R']);
   const label = (n) => n.replace(/_/g, ' ');
+  const labelOf = (n) => (st.label && st.label[n]) || label(n);                // the song's own name for the strip, else the stem's
   const isAlt = (n) => /^(logic|lalal)_(vocals|drums|bass|guitar|piano|other)$/.test(n);       // the other stemmer's version of one of the six
 
   const info = {};                  // folder -> { kit, extras } | 'none' | 'asking'
@@ -114,6 +113,7 @@
       host.insertAdjacentElement('afterend', panel);
       panel.addEventListener('click', onClick);
       panel.addEventListener('input', onInput);
+      panel.addEventListener('dblclick', onRename);
     }
     const out = (n, k) => `<button class="pos-btn pos-${k} kit-out" data-out="${k}" title="${label(n)} → ${k === 'L' ? 'left main' : k === 'R' ? 'right main' : 'amp ' + k}">${k}</button>`;
     panel.innerHTML = `
@@ -128,7 +128,7 @@
           <div class="pos-middle-row">
             <div class="pos-side-left">${out(n, 'O')}${out(n, 'L')}${out(n, 'G')}</div>
             <div class="fader-container">
-              <div class="channel-header"><span class="channel-name">${label(n)}</span></div>
+              <div class="channel-header"><span class="channel-name" title="Double-click to rename this strip for this song. SAVE keeps the name with the song; an empty name puts &quot;${label(n)}&quot; back.">${labelOf(n)}</span></div>
               <div class="fader-track has-presets">
                 <input type="range" class="vertical-slider lb-fader" min="0" max="1" step="0.01" title="${label(n)} level — 80% is the stem as LALAL.AI made it">
                 <div class="fader-presets">${PRESETS.map(v => `<button type="button" class="fader-preset" data-pct="${v}" title="Set ${label(n)} to ${v}%">${v}</button>`).join('')}</div>
@@ -155,6 +155,17 @@
     else return;
     save(); paint();
   }
+  function onRename(e) {
+    const el = e.target.closest('.channel-name'), strip = el && el.closest('.kit-strip[data-lb]'), n = strip && strip.dataset.lb;
+    if (!n || el.querySelector('input')) return;
+    const inp = document.createElement('input');
+    inp.type = 'text'; inp.maxLength = 12; inp.value = st.label[n] || ''; inp.placeholder = label(n); inp.className = 'channel-name-edit';
+    let done = false;
+    const end = (keep) => { if (done) return; done = true; const v = inp.value.trim().slice(0, 12); inp.remove(); if (keep) { if (v && v !== label(n)) st.label[n] = v; else delete st.label[n]; } paint(); };
+    inp.addEventListener('keydown', (k) => { k.stopPropagation(); if (k.key === 'Enter') end(true); else if (k.key === 'Escape') end(false); });
+    inp.addEventListener('blur', () => end(true));
+    el.textContent = ''; el.appendChild(inp); inp.focus(); inp.select();
+  }
   function onInput(e) {
     const f = e.target.closest('.lb-fader'); if (!f) return;
     st.vol[f.closest('.kit-strip').dataset.lb] = parseFloat(f.value); apply(); save(); paint();
@@ -166,6 +177,8 @@
     for (const strip of panel.querySelectorAll('.kit-strip[data-lb]')) {
       const n = strip.dataset.lb, v = vol(n), pct = Math.round(v * 100), r = routes(n);
       for (const b of strip.querySelectorAll('.kit-out')) { b.classList.toggle('active', r.includes(b.dataset.out)); b.disabled = stereo && OUTS[b.dataset.out] > 1; }
+      const nm = strip.querySelector('.channel-name');
+      if (nm && !nm.querySelector('input') && nm.textContent !== labelOf(n)) nm.textContent = labelOf(n);
       const f = strip.querySelector('.lb-fader');
       if (document.activeElement !== f || Math.abs(parseFloat(f.value) - v) > 0.004) f.value = v;
       strip.querySelector('.fader-value').textContent = pct + '%';
@@ -226,7 +239,33 @@
     }
   }
 
-  window.lalalBank = { src: (n) => (nodes && nodes[n] ? nodes[n].src : null), kitAllowed, el: (n) => els[n], state: () => ({ folder, extras: extras.slice(), greyed: greyed.slice(), dropped: dropped.slice(), vol: Object.assign({}, st.vol), info: info[folder] || null }), set: (n, v) => { st.vol[n] = v; apply(); paint(); } };
+  // What SAVE keeps with the song (song-mix.js): by extra name, the strips that are not as a new song has them.
+  const soloOf = (n) => typeof solo === 'object' && !!solo[n];
+  function snapshot() {
+    const names = new Set([].concat(Object.keys(st.vol), Object.keys(st.mute), Object.keys(st.routes), Object.keys(st.boost || {}), Object.keys(st.label || {}), typeof solo === 'object' ? Object.keys(solo) : []));
+    const out = {};
+    for (const n of [...names].sort()) {
+      const x = { vol: vol(n), mute: !!st.mute[n], solo: soloOf(n), boost: (st.boost && st.boost[n]) || 0, routes: routes(n).slice().sort(), label: (st.label && st.label[n]) || '' };
+      if (x.vol || x.mute || x.solo || x.boost || x.label || x.routes.join('') !== 'LR') out[n] = x;
+    }
+    return out;
+  }
+  // A song has loaded (or the LOOPER put the strips back): the strips are what its mix says; nothing there = a new song's start (0%, no M, no S, speakers L and R).
+  function put(obj) {
+    st.vol = {}; st.mute = {}; st.routes = {}; st.boost = {}; st.label = {};
+    if (typeof solo === 'object') for (const k of Object.keys(solo)) delete solo[k];
+    for (const [n, x] of Object.entries(obj || {})) {
+      if (!/^[a-z0-9_]+$/.test(n) || !x || typeof x !== 'object') continue;
+      st.vol[n] = typeof x.vol === 'number' ? Math.max(0, Math.min(1, x.vol)) : 0;
+      st.mute[n] = !!x.mute; st.boost[n] = +x.boost || 0;
+      st.routes[n] = Array.isArray(x.routes) ? x.routes.filter(k => k in OUTS) : ['L', 'R'];
+      if (x.label) st.label[n] = String(x.label).slice(0, 12);
+      if (x.solo && typeof solo === 'object') solo[n] = true;
+    }
+    if (folder && extras.length) build();
+    apply(); for (const n of extras) route(n); paint();
+  }
+  window.lalalBank = { snapshot, put, src: (n) => (nodes && nodes[n] ? nodes[n].src : null), kitAllowed, el: (n) => els[n], state: () => ({ folder, extras: extras.slice(), greyed: greyed.slice(), dropped: dropped.slice(), vol: Object.assign({}, st.vol), info: info[folder] || null }), set: (n, v) => { st.vol[n] = v; apply(); paint(); } };
   requestAnimationFrame(levels);
   setInterval(() => { try { tick(); } catch (e) { console.warn('[lalal-bank]', e); } }, 100);
 })();

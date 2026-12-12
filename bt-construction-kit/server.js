@@ -6371,6 +6371,7 @@ function cleanSongMix(m) {
   const letters = (a, ok) => Array.isArray(a) ? [...new Set(a.filter(x => typeof x === 'string' && x.length === 1 && ok.includes(x)))] : [];
   const mode = (v) => (v === 'replace' || v === 'both') ? v : 'off';
   const o = (x) => (x && typeof x === 'object') ? x : {};
+  const name = (v) => typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 12) : '';
   const kit = o(m.kit), mpl = o(m.mpl), output = o(m.output);
   const out = {
     v: 1, saved_at: new Date().toISOString(), stems: {}, kit: { on: !!kit.on, pieces: {} },
@@ -6391,8 +6392,16 @@ function cleanSongMix(m) {
     out.kit.pieces[p] = {
       vol: num(x.vol, 0, 1, 0.8), mute: !!x.mute, solo: !!x.solo, boost: num(x.boost, 0, 50, 0), tone: num(x.tone, -1, 1, 0),
       routes: letters(x.routes, 'LRVDBGPO'), mplVol: num(x.mplVol, 0, 1, 0.8), mplRoute: letters(x.mplRoute, 'VDBGPO'),
+      label: name(x.label),                      // the song's own name for the piece
     };
     out.mpl.pieces[p] = mode(o(mpl.pieces)[p]);
+  }
+  // The extras row (LALAL.AI's and the other stemmer's stems beside the six): each strip's settings and name, kept with the song.
+  out.extras = {};
+  for (const n of Object.keys(o(m.extras)).filter(k => /^[a-z0-9_]{1,40}$/.test(k)).sort().slice(0, 24)) {
+    if (!m.extras[n] || typeof m.extras[n] !== 'object') continue;
+    const x = m.extras[n];
+    out.extras[n] = { vol: num(x.vol, 0, 1, 0), mute: !!x.mute, solo: !!x.solo, boost: num(x.boost, 0, 50, 0), routes: letters(x.routes, 'LRVDBGPO'), label: name(x.label) };
   }
   return out;
 }

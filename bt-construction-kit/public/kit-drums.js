@@ -39,7 +39,7 @@ const KIT_TICK_MS = 40;
 const KIT_UNITY = 0.8;       // where a fader rests, like the stem faders: the piece at the level it has in the drum stem
 const KIT_PRESETS = [100, 75, 50, 10, 5];
 
-const kit = { on: true, v3: true, vol: {}, mplVol: {}, mute: {}, solo: {}, routes: {}, mplRoute: {}, boost: {}, tone: {} };   // v3: saved since ON became the default
+const kit = { on: true, v3: true, vol: {}, mplVol: {}, mute: {}, solo: {}, routes: {}, mplRoute: {}, boost: {}, tone: {}, label: {} };      // label: the song's name for a piece (SAVE keeps it, song-mix.js); not kept across songs   // v3: saved since ON became the default
 let kitSong = null;          // folder whose pieces are loaded into the elements
 let kitProbe = null;         // folder being asked "do you have kit pieces?"
 let kitFailed = false;       // a piece of kitSong would not load
@@ -410,7 +410,7 @@ function kitBuild() {
         <div class="pos-middle-row">
           <div class="pos-side-left">${out(p, 'O')}${out(p, 'L')}${out(p, 'G')}</div>
           <div class="fader-container">
-            <div class="channel-header"><span class="channel-icon text-green"><i data-lucide="drum"></i></span><span class="channel-name">${p.label}</span><span class="mpl-led" data-led="${p.id}" title="Lights each time one of this piece's MPL notes sounds."></span></div>
+            <div class="channel-header"><span class="channel-icon text-green"><i data-lucide="drum"></i></span><span class="channel-name" title="Double-click to rename this piece for this song. SAVE keeps the name with the song; an empty name puts &quot;${p.label}&quot; back.">${p.label}</span><span class="mpl-led" data-led="${p.id}" title="Lights each time one of this piece's MPL notes sounds."></span></div>
             <div class="fader-track has-presets">
               <input type="range" class="vertical-slider kit-fader" min="0" max="1" step="0.01" title="${p.label} level — 80% is the level it has in the drum stem">
               <div class="fader-presets">${KIT_PRESETS.map(v => `<button type="button" class="fader-preset" data-pct="${v}" title="Set ${p.label} to ${v}%">${v}</button>`).join('')}</div>
@@ -434,6 +434,19 @@ function kitBuild() {
     strip.appendChild(makeToneDial(label, () => kit.tone[id] || 0, (t) => { kit.tone[id] = t; kitApplyTone(); kitSave(); }));
   }
 
+  // Bill 2026-12-11: "make all fader renamable and keep these names with the song". A double-click on a piece's name renames it for this song.
+  panel.addEventListener('dblclick', (e) => {
+    const el = e.target.closest('.channel-name'), strip = el && el.closest('.kit-strip'), id = strip && strip.dataset.kit;
+    if (!id || el.querySelector('input')) return;
+    const dflt = KIT_PIECES.find(p => p.id === id).label;
+    const inp = document.createElement('input');
+    inp.type = 'text'; inp.maxLength = 12; inp.value = kit.label[id] || ''; inp.placeholder = dflt; inp.className = 'channel-name-edit';
+    let done = false;
+    const end = (keep) => { if (done) return; done = true; const v = inp.value.trim().slice(0, 12); inp.remove(); if (keep) { if (v && v !== dflt) kit.label[id] = v; else delete kit.label[id]; } el.textContent = kit.label[id] || dflt; kitPaint(); };
+    inp.addEventListener('keydown', (k) => { k.stopPropagation(); if (k.key === 'Enter') end(true); else if (k.key === 'Escape') end(false); });
+    inp.addEventListener('blur', () => end(true));
+    el.textContent = ''; el.appendChild(inp); inp.focus(); inp.select();
+  });
   panel.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const strip = b.closest('.kit-strip'), id = strip && strip.dataset.kit;
@@ -508,6 +521,8 @@ function kitPaint() {
   const stereo = typeof outputChannelCount !== 'undefined' && outputChannelCount <= 2;
   for (const strip of panel.querySelectorAll('.kit-strip')) {
     const id = strip.dataset.kit, mf = kitMplFader(id), pm = kitPieceMode(id), vol = mf ? kit.mplVol : kit.vol;
+    const nm = strip.querySelector('.channel-name'), own = kit.label[id] || KIT_PIECES.find(p => p.id === id).label;      // the song's name for the piece
+    if (nm && !nm.querySelector('input') && nm.textContent !== own) nm.textContent = own;
     const r = (mf ? kit.mplRoute[id] : kit.routes[id]) || [];
     strip.classList.toggle('mpl-fader', mf); strip.classList.toggle('mpl-piece', mpl || pm !== 'off');
     for (const b of strip.querySelectorAll('.kit-out')) {

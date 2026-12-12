@@ -60,6 +60,10 @@ for (const s of MIX_STEMS) {
   el.addEventListener('dblclick', (e) => { e.preventDefault(); mixLabelEdit(s); });
 }
 
+// The extras row (lalal-bank.js) keeps this song's strips: level, M, S, boost, speakers and the name Bill gave each.
+const mixExtrasSnap = () => (typeof lalalBank !== 'undefined' && lalalBank.snapshot ? lalalBank.snapshot() : {});
+const mixExtrasPut = (e) => { if (typeof lalalBank !== 'undefined' && lalalBank.put) lalalBank.put(e || {}); };
+
 function songMixSnapshot() {
   const swirlAll = outputMode === 'swirl', normal = swirlAll ? baseMatrixFor('normal') : null;   // a swirl is saved as the amps it started from
   const pend = mixPendingMpl && mixPendingMpl.base === mixBase ? mixPendingMpl.mpl : null;
@@ -79,11 +83,11 @@ function songMixSnapshot() {
     const id = p.id;
     pieces[id] = {
       vol: kit.vol[id], mute: !!kit.mute[id], solo: !!kit.solo[id], boost: kit.boost[id] || 0, tone: kit.tone[id] || 0,
-      routes: [...(kitSwirl[id] ? kitSwirl[id].prev : kit.routes[id])], mplVol: kit.mplVol[id], mplRoute: [...kit.mplRoute[id]],
+      routes: [...(kitSwirl[id] ? kitSwirl[id].prev : kit.routes[id])], mplVol: kit.mplVol[id], mplRoute: [...kit.mplRoute[id]], label: kit.label[id] || '',
     };
     mpl.pieces[id] = pend ? pend.pieces[id] : mplKitPieceMode(id);
   }
-  return { v: 1, stems, kit: { on: !!kit.on, pieces }, output: { mode: swirlAll ? 'normal' : outputMode, flipped: !!outputFlipped }, mpl };
+  return { v: 1, stems, kit: { on: !!kit.on, pieces }, output: { mode: swirlAll ? 'normal' : outputMode, flipped: !!outputFlipped }, extras: mixExtrasSnap(), mpl };
 }
 // What the unsaved dot looks at: everything but the stems' levels and mutes (the timeline's).
 function mixDirtyView(m) {
@@ -116,7 +120,8 @@ let mixFresh = null;        // the song that started from the default setup and 
 function songMixDefault() {
   const m = songMixSnapshot();
   for (const s of MIX_STEMS) { Object.assign(m.stems[s], { vol: 0.5, mute: false, solo: false, boost: 0, tone: 0, label: '', routes: [] }); m.mpl.vol[s] = 0.5; }
-  for (const p of KIT_PIECES) { m.kit.pieces[p.id].mute = false; m.kit.pieces[p.id].solo = false; }
+  for (const p of KIT_PIECES) { m.kit.pieces[p.id].mute = false; m.kit.pieces[p.id].solo = false; m.kit.pieces[p.id].label = ''; }
+  m.extras = {};
   m.output = { mode: 'normal', flipped: false };
   return m;
 }
@@ -164,11 +169,13 @@ function mixPut(mix) {
   for (const p of KIT_PIECES) {
     const id = p.id, x = mix.kit.pieces[id];
     kitSwirlStop(id, false);
+    if (x.label) kit.label[id] = x.label; else delete kit.label[id];
     kit.vol[id] = x.vol; kit.mute[id] = x.mute; kit.solo[id] = x.solo; kit.boost[id] = x.boost; kit.tone[id] = x.tone;
     kit.routes[id] = x.routes; kit.mplVol[id] = x.mplVol; kit.mplRoute[id] = x.mplRoute.length ? x.mplRoute : ['D'];
     kitApplyRoutes(id);
   }
   kitApplyFaders(); kitApplyTone(); kitSave(); kitPaint();
+  mixExtrasPut(mix.extras);                                 // the extras row: the song's own settings and names
   // MPL levels and tracks
   for (const s of MIX_STEMS) {
     mplVol[s] = mix.mpl.vol[s];
