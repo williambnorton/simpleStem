@@ -93,6 +93,11 @@ function songMixSnapshot() {
 function mixDirtyView(m) {
   const c = JSON.parse(JSON.stringify(m));
   for (const s of MIX_STEMS) { delete c.stems[s].vol; delete c.stems[s].mute; }
+  for (const id of Object.keys(c.kit.pieces)) { delete c.kit.pieces[id].vol; delete c.kit.pieces[id].mute; }      // the kit pieces and the extras ride the timeline too
+  for (const n of Object.keys(c.extras || {})) {
+    const x = c.extras[n]; delete x.vol; delete x.mute;
+    if (!x.solo && !x.boost && !x.label && x.routes.slice().sort().join('') === 'LR') delete c.extras[n];
+  }
   return JSON.stringify(c);
 }
 // What belongs to the song right now: the strips, or during a loop the strips from before it.

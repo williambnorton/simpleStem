@@ -490,11 +490,14 @@ function kitBuild() {
       mplKitPieceSet(id, m === 'both' || (m === 'replace' && !e.altKey) ? 'off' : e.altKey ? 'both' : 'replace');
       return;
     }
-    else if (id && b.classList.contains('fader-preset')) { (kitMplFader(id) ? kit.mplVol : kit.vol)[id] = +b.dataset.pct / 100; kitApplyFaders(); }
-    else if (id && b.classList.contains('kit-mute')) { kit.mute[id] = !kit.mute[id]; kitApplyFaders(); updateClearAllSolosBtn(); }
+    else if (id && b.classList.contains('fader-preset')) { (kitMplFader(id) ? kit.mplVol : kit.vol)[id] = +b.dataset.pct / 100; kitApplyFaders(); kitRecord(id, false); }
+    else if (id && b.classList.contains('kit-mute')) { kit.mute[id] = !kit.mute[id]; kitApplyFaders(); updateClearAllSolosBtn(); kitRecord(id, true); }
     else if (id && b.classList.contains('kit-solo')) { kit.solo[id] = !kit.solo[id]; kitApplyFaders(); kitWasSoloing = kitSoloing(); applyMixerVolumes(); updateClearAllSolosBtn(); }
     else return;
     kitSave(); kitPaint();
+  });
+  panel.addEventListener('change', (e) => {            // a fader let go: one fade event on the timeline, as for the stems
+    const f = e.target.closest('.kit-fader'); if (f) kitRecord(f.closest('.kit-strip').dataset.kit, false);
   });
   panel.addEventListener('input', (e) => {
     const f = e.target.closest('.kit-fader'); if (!f) return;
@@ -503,6 +506,29 @@ function kitBuild() {
   });
   kitPaint();
 }
+
+// THE TIMELINE (Bill 2026-12-11: "all faders should be the same"): a piece's fader and M ride the song's timeline as the six
+// stems do: INIT holds the level it starts at, a fader let go or M records a fade event, and play steers it back (app.js
+// applyFadeToStem asks this adapter). Level 0 is mute, 10 is 100%; the fader is the piece's own, not its MPL fader.
+const kitLevel = (id) => (kit.mute[id] ? 0 : Math.max(0, Math.min(10, Math.round((kit.vol[id] || 0) * 100) / 10)));
+function kitRecord(id, fromMute) {
+  if (typeof recordFadeEvent !== 'function' || typeof automationCurrentBase === 'undefined' || !automationCurrentBase || kitMplFader(id)) return;
+  recordFadeEvent(id, kit.mute[id] ? 0 : fromMute ? Math.max(1, Math.min(10, Math.round((kit.vol[id] || 0.8) * 10))) : kitLevel(id));
+}
+const KIT_LETTER = { kick: 'Ki', snare: 'Sn', toms: 'To', hihat: 'Hh', cymbals: 'Cy', percussion: 'Pc' };
+window.faderAdapters = window.faderAdapters || {};
+window.faderAdapters.kit = {
+  has: (id) => Object.prototype.hasOwnProperty.call(KIT_LETTER, id),
+  letter: (id) => KIT_LETTER[id] || '?',
+  levels: () => { const o = {}; if (kitSong) for (const p of KIT_PIECES) o[p.id] = kitLevel(p.id); return o; },
+  apply: (id, level) => {
+    if (!Object.prototype.hasOwnProperty.call(KIT_LETTER, id)) return;
+    level = Math.max(0, Math.min(10, Math.round(level * 10) / 10));
+    kit.mute[id] = level === 0; if (level > 0) kit.vol[id] = level / 10;
+    kitApplyFaders(); kitSave(); kitPaint();
+    try { updateClearAllSolosBtn(); } catch (e) {}
+  },
+};
 
 function kitPaint() {
   const panel = document.getElementById('kit-panel'); if (!panel) return;

@@ -6480,6 +6480,10 @@ app.put('/api/song/:base/automation', async (req, res) => {
     // Sort by timestamp so the dispatcher can walk forward without sorting
     // each tick. Clamp + validate basic fields; reject obviously bad rows.
     const VALID_STEMS = new Set(['vocals','drums','bass','guitar','piano','other']);
+    // Every fader rides the timeline (Bill 2026-12-11: "all faders should be the same"): the six stems, the six kit pieces and the
+    // extras row (extra_<name>).
+    const FADERS = new Set([...VALID_STEMS, 'kick', 'snare', 'toms', 'hihat', 'cymbals', 'percussion']);
+    const faderOk = (s) => FADERS.has(s) || /^extra_[a-z0-9_]{1,40}$/.test(String(s));
     const clean = events
       .filter(e => e && typeof e.t === 'number' && e.t >= 0 && typeof e.type === 'string')
       .map(e => {
@@ -6498,7 +6502,7 @@ app.put('/api/song/:base/automation', async (req, res) => {
             base.value      = Math.max(0, Math.min(127, parseInt(e.value, 10) || 0));
           }
         } else if (e.type === 'mute' || e.type === 'unmute') {
-          base.stem = VALID_STEMS.has(e.stem) ? e.stem : 'vocals';
+          base.stem = faderOk(e.stem) ? e.stem : 'vocals';
         } else if (e.type === 'play-clip') {
           // Plays a CUSTOM_LOOPS sample in parallel with the backing
           // track at this point in the timeline. Stored as `clip`, the
@@ -6511,14 +6515,14 @@ app.put('/api/song/:base/automation', async (req, res) => {
           base.boost = (Number.isFinite(boost) && boost >= -20 && boost <= 20)
             ? Math.round(boost * 10) / 10 : 0;
         } else if (e.type === 'fade') {
-          base.stem = VALID_STEMS.has(e.stem) ? e.stem : 'vocals';
+          base.stem = faderOk(e.stem) ? e.stem : 'vocals';
           base.level = Math.max(0, Math.min(10, parseInt(e.level, 10) || 0));
         } else if (e.type === 'init') {
           // INIT carries a snapshot of every stem's level at t=0.
           const state = {};
           if (e.state && typeof e.state === 'object') {
             for (const [stem, lvl] of Object.entries(e.state)) {
-              if (VALID_STEMS.has(stem)) {
+              if (faderOk(stem)) {
                 state[stem] = Math.max(0, Math.min(10, parseInt(lvl, 10) || 0));
               }
             }

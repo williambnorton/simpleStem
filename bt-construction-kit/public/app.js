@@ -13447,13 +13447,13 @@ const LETTER_STEM = Object.fromEntries(Object.entries(STEM_LETTER).map(([k,v]) =
 //   Note Off  → "M<ch>n<note>"   e.g. M4n60  (lowercase n = off)
 function eventMarkerLabel(e) {
   if (e.type === 'init')   return 'I';
-  if (e.type === 'mute')   return `${STEM_LETTER[e.stem] || '?'}0`;
-  if (e.type === 'unmute') return `${STEM_LETTER[e.stem] || '?'}10`;
+  if (e.type === 'mute')   return `${faderLetter(e.stem)}0`;
+  if (e.type === 'unmute') return `${faderLetter(e.stem)}10`;
   if (e.type === 'fade') {
     const lvl = (typeof e.level === 'number') ? e.level
               : (typeof e.value === 'number') ? Math.round(e.value * 10)
               : '?';
-    return `${STEM_LETTER[e.stem] || '?'}${lvl}`;
+    return `${faderLetter(e.stem)}${lvl}`;
   }
   if (e.type === 'skip-section') return '⏩';
   if (e.type === 'click-on')  return '⏱+';
@@ -15070,6 +15070,7 @@ function openMidiModal(idx) {
   document.getElementById('midi-f-value').value    = e.value ?? 100;
   document.getElementById('midi-f-label').value    = e.label || '';
   const stemSel = document.getElementById('midi-f-stem');
+  if (stemSel && e.stem && ![...stemSel.options].some(o => o.value === e.stem)) stemSel.add(new Option(e.stem, e.stem));      // a kit piece or an extra
   if (stemSel) stemSel.value = e.stem || 'vocals';
   const clipSel = document.getElementById('midi-f-clip');
   if (clipSel) {
@@ -16313,7 +16314,12 @@ function firePlayClip(e) {
 // 1..10 = mute off + fader at n*10%. Updates mixerState, the visible
 // mute/fader controls, and triggers applyMixerVolumes so the audio
 // hardware/Web Audio gain nodes follow.
+// The faders besides the six stems (Bill 2026-12-11: "all faders should be the same"): the kit pieces and the extras row register
+// an adapter here, { has(id), letter(id), levels(), apply(id, level) }, and their strips ride the timeline (INIT, fades, mutes) as the stems do.
+function faderAdapterFor(id) { return Object.values(window.faderAdapters || {}).find(a => a.has(id)) || null; }
+function faderLetter(id) { const a = STEM_LETTER[id] ? null : faderAdapterFor(id); return STEM_LETTER[id] || (a && a.letter(id)) || '?'; }
 function applyFadeToStem(stem, level) {
+  if (stem && mixerState.muted && !(stem in mixerState.muted)) { const ad = faderAdapterFor(stem); if (ad) ad.apply(stem, level); return; }
   if (!stem || !mixerState.muted || !(stem in mixerState.muted)) return;
   level = Math.max(0, Math.min(10, Math.round(level * 10) / 10));
   const wantMute = (level === 0);
@@ -16576,6 +16582,7 @@ function setupMidiUI() {
         const muted = mixerState.muted[stem];
         state[stem] = muted ? 0 : Math.max(0, Math.min(10, Math.round(vol * 100) / 10));
       }
+      for (const ad of Object.values(window.faderAdapters || {})) Object.assign(state, ad.levels());      // the kit pieces and the extras row
       const hadInit = automationEvents.some(e => e.type === 'init');
       const clearedN = automationEvents.filter(e => e.type !== 'init' && e.type !== 'lyric-line').length;
       automationEvents = automationEvents.filter(e => e.type === 'lyric-line');

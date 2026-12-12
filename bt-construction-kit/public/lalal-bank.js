@@ -114,6 +114,7 @@
       panel.addEventListener('click', onClick);
       panel.addEventListener('input', onInput);
       panel.addEventListener('dblclick', onRename);
+      panel.addEventListener('change', (e) => { const f = e.target.closest('.lb-fader'); if (f) rec(f.closest('.kit-strip').dataset.lb, false); });
     }
     const out = (n, k) => `<button class="pos-btn pos-${k} kit-out" data-out="${k}" title="${label(n)} → ${k === 'L' ? 'left main' : k === 'R' ? 'right main' : 'amp ' + k}">${k}</button>`;
     panel.innerHTML = `
@@ -150,8 +151,8 @@
     const strip = b.closest('.kit-strip'), n = strip && strip.dataset.lb; if (!n) return;
     if (b.classList.contains('kit-out')) {
       const k = b.dataset.out, r = routes(n); st.routes[n] = r.includes(k) ? r.filter(x => x !== k) : r.concat(k); route(n);
-    } else if (b.classList.contains('fader-preset')) { st.vol[n] = +b.dataset.pct / 100; apply(); }
-    else if (b.classList.contains('lb-mute')) { st.mute[n] = !st.mute[n]; apply(); }
+    } else if (b.classList.contains('fader-preset')) { st.vol[n] = +b.dataset.pct / 100; apply(); rec(n, false); }
+    else if (b.classList.contains('lb-mute')) { st.mute[n] = !st.mute[n]; apply(); rec(n, true); }
     else return;
     save(); paint();
   }
@@ -265,6 +266,25 @@
     if (folder && extras.length) build();
     apply(); for (const n of extras) route(n); paint();
   }
+  // THE TIMELINE (Bill 2026-12-11: "all faders should be the same"): an extras strip's fader and M ride the song's timeline as the
+  // six stems do (INIT, fade events, mute; app.js applyFadeToStem asks this adapter). Its id there is extra_<name>. Level 0 is mute, 10 is 100%.
+  const lvlOf = (n) => (st.mute[n] ? 0 : Math.max(0, Math.min(10, Math.round(vol(n) * 100) / 10)));
+  function rec(n, fromMute) {
+    if (typeof recordFadeEvent !== 'function' || typeof automationCurrentBase === 'undefined' || !automationCurrentBase) return;
+    if (fromMute && !st.mute[n] && !vol(n)) return;           // a strip at 0% has nothing to unmute
+    recordFadeEvent('extra_' + n, st.mute[n] ? 0 : fromMute ? Math.max(1, Math.min(10, Math.round(vol(n) * 10))) : lvlOf(n));
+  }
+  window.faderAdapters = window.faderAdapters || {};
+  window.faderAdapters.extras = {
+    has: (id) => /^extra_[a-z0-9_]+$/.test(id),
+    letter: (id) => { const t = labelOf(id.slice(6)).slice(0, 2); return t.charAt(0).toUpperCase() + t.slice(1); },
+    levels: () => { const o = {}; if (folder) for (const n of extras) if (vol(n) > 0 || st.mute[n]) o['extra_' + n] = lvlOf(n); return o; },      // a strip at 0% is left out: INIT would only mute it
+    apply: (id, level) => {
+      const n = id.slice(6); level = Math.max(0, Math.min(10, Math.round(level * 10) / 10));
+      st.mute[n] = level === 0; if (level > 0) st.vol[n] = level / 10;
+      apply(); paint();
+    },
+  };
   window.lalalBank = { snapshot, put, src: (n) => (nodes && nodes[n] ? nodes[n].src : null), kitAllowed, el: (n) => els[n], state: () => ({ folder, extras: extras.slice(), greyed: greyed.slice(), dropped: dropped.slice(), vol: Object.assign({}, st.vol), info: info[folder] || null }), set: (n, v) => { st.vol[n] = v; apply(); paint(); } };
   requestAnimationFrame(levels);
   setInterval(() => { try { tick(); } catch (e) { console.warn('[lalal-bank]', e); } }, 100);
