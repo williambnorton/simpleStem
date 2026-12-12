@@ -288,6 +288,7 @@ async function setWaveformStems(sources) {
   // Cancel any in-flight decodes from the previous song.
   const requestId = ++stemPeaksRequestId;
   stemPeaks = new Map();
+  if (window.noSignalReset) window.noSignalReset('stems');
   waveformDuration = 0;
   waveformError = false;
   waveformLoading = true;
@@ -327,6 +328,7 @@ async function setWaveformStems(sources) {
       if (requestId !== stemPeaksRequestId) return;  // newer song loaded
       if (!waveformDuration) waveformDuration = buf.duration;
       stemPeaks.set(key, computePeaks(buf, PEAK_BUCKETS));
+      if (window.noSignalMeasure) window.noSignalMeasure(key, buf);       // a stem with no signal over the whole song is greyed (no-signal.js)
       accumulateOnsetEnvelope(buf, key);
     } catch (e) {
       console.warn('[visualizer] peaks failed for', key, url, e.message);

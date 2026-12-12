@@ -158,6 +158,7 @@ function kitSongWanted() {
 function kitCheckSong(folder) {
   kitProbe = folder;
   kitUnload();
+  if (window.noSignalReset) window.noSignalReset('kit');
   if (!folder) return;
   const base = `/api/audio/stems/${encodeURIComponent(folder)}/`;
   fetch(base + 'kick.m4a', { method: 'HEAD' }).then(r => {
@@ -168,6 +169,7 @@ function kitCheckSong(folder) {
       KIT_PIECES.forEach((p, i) => { kitEls[p.id].src = URL.createObjectURL(blobs[i]); kitEls[p.id].load(); });
       kitPaint();
       kitLoopJoin();
+      if (window.noSignalMeasureKit) window.noSignalMeasureKit(KIT_PIECES.map((p, i) => [p.id, blobs[i]]));      // a piece with no signal is greyed (no-signal.js)
     });
   }).catch(e => { console.warn('[kit] pieces not loaded:', e && e.message); });
 }
