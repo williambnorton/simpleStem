@@ -773,11 +773,11 @@ window.addEventListener('DOMContentLoaded', () => {
   try { setupSettingsModal(); }     catch (e) { console.warn('[settings] setup failed:', e); }
   // Section LOOPER button — toggle the section-loop on/off
   const looperBtn = document.getElementById('btn-section-looper');
-  if (looperBtn) looperBtn.addEventListener('click', toggleSectionLooper);
-  document.getElementById('btn-looper-more')?.addEventListener('click', () => setLooperExtra(looperExtra + 1));
-  document.getElementById('btn-looper-less')?.addEventListener('click', () => setLooperExtra(looperExtra - 1));
-  document.getElementById('btn-looper-cycles-more')?.addEventListener('click', () => setLooperCycles(LOOPER_CYCLE_STEPS[Math.min(LOOPER_CYCLE_STEPS.length - 1, LOOPER_CYCLE_STEPS.indexOf(looperCycles) + 1)]));
-  document.getElementById('btn-looper-cycles-less')?.addEventListener('click', () => setLooperCycles(LOOPER_CYCLE_STEPS[Math.max(0, LOOPER_CYCLE_STEPS.indexOf(looperCycles) - 1)]));
+  if (looperBtn) looperBtn.addEventListener('click', () => { const was = sectionLooperActive; toggleSectionLooper(); if (was || sectionLooperActive) loopDraftSync(was && !sectionLooperActive); });
+  document.getElementById('btn-looper-more')?.addEventListener('click', () => { setLooperExtra(looperExtra + 1); loopDraftSync(); });
+  document.getElementById('btn-looper-less')?.addEventListener('click', () => { setLooperExtra(looperExtra - 1); loopDraftSync(); });
+  document.getElementById('btn-looper-cycles-more')?.addEventListener('click', () => setLooperCycles(LOOPER_CYCLE_STEPS[Math.min(LOOPER_CYCLE_STEPS.length - 1, LOOPER_CYCLE_STEPS.indexOf(looperCycles) + 1)])) || loopDraftSync();
+  document.getElementById('btn-looper-cycles-less')?.addEventListener('click', () => setLooperCycles(LOOPER_CYCLE_STEPS[Math.max(0, LOOPER_CYCLE_STEPS.indexOf(looperCycles) - 1)])) || loopDraftSync();
   setLooperCycles(Infinity); renderLooperExtra();         // the greyed-out buttons at the ends
 
   // Count-in toggle. State is per-song; flips immediately in memory and
@@ -13211,6 +13211,7 @@ async function loadAutomationForSong(songBase) {
   sectionLooperActive = false;
   sectionLooperRange = null;
   looperExtra = 0;
+  automationLoop = null; savedLoopSpent = false;
   renderLooperExtra();
   songMixLoopEnd();
   const looperBtn = document.getElementById('btn-section-looper');
@@ -13284,9 +13285,12 @@ async function loadAutomationForSong(songBase) {
     }
     automationSections = Array.isArray(d.sections) ? d.sections.slice() : [];
     automationCountIn = !!d.countIn;
+    automationLoop = loopNorm(d.loop);
+    savedLoopSpent = false;
+    if (automationLoop) { looperExtra = automationLoop.extra; renderLooperExtra(); setLooperCycles(automationLoop.cycles || Infinity); }   // LOOPER shows what the song will do
     if (automationCurrentBase === songBase) songMixApply(d.mix || null, songBase);   // the strips as SAVE left them for this song
     setCachedBeatGrid(songBase, d.beat_grid);
-    automationLastSavedJSON = JSON.stringify({ a: events, s: automationSections, c: automationCountIn });
+    automationLastSavedJSON = JSON.stringify({ a: events, s: automationSections, c: automationCountIn, l: automationLoop });
     // Pitch is no longer per-song — it's a session-only effect. Don't
     // reset the knobs on song change; the user's current pitch carries
     // over until they hit RESET.
@@ -13294,6 +13298,7 @@ async function loadAutomationForSong(songBase) {
     automationEvents = [];
     automationSections = [];
     automationCountIn = false;
+    automationLoop = null;
     automationLastSavedJSON = '[]';
   }
   refreshCountInButton();
@@ -13323,7 +13328,7 @@ async function saveAutomationForSong(songBase, events) {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     // every strip's settings go with the song too (song-mix.js)
-    body: JSON.stringify({ automation: clean, sections: automationSections, countIn: automationCountIn, mix: songMixStored() }),
+    body: JSON.stringify({ automation: clean, sections: automationSections, countIn: automationCountIn, loop: automationLoop, mix: songMixStored() }),
   });
   if (!r.ok) throw new Error((await r.json()).error || 'save failed');
   const d = await r.json();
@@ -13333,7 +13338,8 @@ async function saveAutomationForSong(songBase, events) {
   automationEvents = saved.map(e => ({ ...e, fired: false }));
   automationSections = savedSections;
   automationCountIn = savedCountIn;
-  automationLastSavedJSON = JSON.stringify({ a: saved, s: savedSections, c: savedCountIn });
+  automationLoop = loopNorm(d.loop);
+  automationLastSavedJSON = JSON.stringify({ a: saved, s: savedSections, c: savedCountIn, l: automationLoop });
   songMixSaved();
   automationDirty = false;
   // Fresh-stems graduation: saving an init means levels are set — pull
@@ -13378,7 +13384,7 @@ function refreshAutomationToolbar() {
 // reliably clears when the user undoes their changes manually.
 function markAutomationDirty() {
   const cleanNow = automationEvents.map(({ fired, ...rest }) => rest);
-  const nowJSON = JSON.stringify({ a: cleanNow, s: automationSections, c: automationCountIn });
+  const nowJSON = JSON.stringify({ a: cleanNow, s: automationSections, c: automationCountIn, l: automationLoop });
   automationDirty = (nowJSON !== automationLastSavedJSON) || songMixDirty();   // or a strip setting changed (song-mix.js)
   refreshAutomationToolbar();
 }
@@ -13870,6 +13876,19 @@ function setupSectionDividerKeyboard() {
 // remembered across sessions.
 let automationCountIn = false;
 
+// THE LOOP SAVED WITH THE SONG (Bill 2026-12-12): "save how a section or sections are looped at the time of saving - store this
+// with the song so the song starts and enters the loop and executes the looping until the count is done or until the user
+// presses the looper off and then the song continues to the end." automationLoop is {startT, endT, extra, cycles} (cycles 0 =
+// until LOOPER is pressed off) or null. Only your own hand on the LOOPER button and its - / + changes it; the count running out
+// does not (the song stays as you saved it). Playing the song engages it when the playhead reaches it (savedLoopTick).
+let automationLoop = null;
+let savedLoopSpent = false;          // the saved loop has been engaged on this pass: it will not engage again until the song is played from before it
+function loopNorm(o) {
+  if (!o || !Number.isFinite(o.startT) || !Number.isFinite(o.endT) || !(o.endT > o.startT)) return null;
+  const r3 = (x) => Math.round(x * 1000) / 1000;
+  return { startT: r3(o.startT), endT: r3(o.endT), extra: Math.max(0, parseInt(o.extra, 10) || 0), cycles: Math.max(0, parseInt(o.cycles, 10) || 0) };
+}
+
 // LOOPER state. When `sectionLooperActive` is true, audio plays through a
 // per-stem Web Audio AudioBufferSourceNode with `loop=true` — sample-
 // accurate looping with NO decoder gap. The MediaElement keeps advancing
@@ -13893,7 +13912,9 @@ let loopSyncTimer       = null; // keeps MediaElements pinned to the loop positi
 // $count sections looped together"). `idx` names the first section by its
 // number from the top of the song instead of by t: while a span of several
 // sections loops, the playhead may be in any of them.
+let looperIdxHint = null;     // set while the saved loop engages: the first section by its number (savedLoopTick)
 function looperRawRange(t, idx) {
+  if (idx == null && looperIdxHint != null) idx = looperIdxHint;
   const cuts = (automationSections || []).slice().sort((a, b) => a.t - b.t);
   if (!cuts.length) return null;
   const ends = cuts.map(c => c.t);
@@ -14017,6 +14038,35 @@ function renderLooperFrame() {
   f.style.width = ((t1 - t0) / span) * 100 + '%';
   bands.appendChild(f);
 }
+// What SAVE stores: the loop as it stands now. Called after your own press of LOOPER (on: this loop; off: no loop) or of a - / +.
+function loopDraftSync(off) {
+  const r = sectionLooperRange;
+  if (off) automationLoop = null;
+  else if (sectionLooperActive && r && !window.spiralSavedMutes) {      // the drum spiral's loops are not the song's
+    automationLoop = loopNorm({ startT: r.origStartT != null ? r.origStartT : r.startT, endT: r.origEndT != null ? r.origEndT : r.endT,
+      extra: Math.max(0, (r.sections || 1) - 1), cycles: Number.isFinite(looperCycles) ? looperCycles : 0 });
+  } else if (automationLoop) automationLoop = loopNorm({ ...automationLoop, cycles: Number.isFinite(looperCycles) ? looperCycles : 0 });   // LOOPER off: only the count follows
+  markAutomationDirty();
+}
+// Play enters the saved loop: when the playhead gets to its start (or the song is played from inside it) LOOPER goes on with the
+// saved count; the count running out, or LOOPER pressed off, lets the song go on to the end. It engages once per pass.
+// Its first section is the one whose divider is at the loop's start (looperIdxHint tells looperRawRange so, whichever section the playhead is in).
+function savedLoopTick() {
+  const L = automationLoop;
+  if (!L || !isPlaying || sectionLooperActive || countInInProgress || window.spiralSavedMutes) return;
+  if (!currentSong || currentSong.folderName !== automationCurrentBase) return;
+  const t = currentPlayheadSec();
+  if (t < (L.startT > 0.7 ? L.startT - 0.5 : 0.2)) savedLoopSpent = false;     // played from the top again
+  if (savedLoopSpent || t < L.startT || t >= L.endT - 0.3) return;
+  const starts = [0].concat((automationSections || []).map(c => c.t).sort((a, b) => a - b));
+  const i = starts.findIndex(x => Math.abs(x - L.startT) < 0.3);
+  if (i < 0) return;                                                            // the dividers have moved since the save: no loop here
+  savedLoopSpent = true;
+  looperExtra = L.extra; renderLooperExtra(); setLooperCycles(L.cycles || Infinity);
+  looperIdxHint = i;
+  try { toggleSectionLooper(); } finally { looperIdxHint = null; }
+}
+setInterval(savedLoopTick, 50);
 function toggleSectionLooper() {
   const btn = document.getElementById('btn-section-looper');
   const label = document.getElementById('looper-section-text');

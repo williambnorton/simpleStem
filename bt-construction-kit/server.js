@@ -6362,6 +6362,16 @@ function isDriveTimeout(e) { return e && e.message === 'drive-timeout'; }
 // speaker buttons), KIT on/off, the output mode, and the MPL switches, levels and tracks. The
 // Performer applies it when the song loads (public/song-mix.js). Rebuilt field by field here,
 // so only known keys with sane values reach the file.
+// The loop saved with the song (Bill 2026-12-12): {startT, endT, extra: sections looped with the first, cycles: 0 = until LOOPER is turned off}.
+function cleanSongLoop(l) {
+  if (!l || typeof l !== 'object') return null;
+  const a = Number(l.startT), b = Number(l.endT);
+  if (!Number.isFinite(a) || !Number.isFinite(b) || a < 0 || b <= a) return null;
+  const extra = parseInt(l.extra, 10), cyc = parseInt(l.cycles, 10);
+  return { startT: Math.round(a * 1000) / 1000, endT: Math.round(b * 1000) / 1000,
+    extra: Number.isFinite(extra) ? Math.max(0, Math.min(32, extra)) : 0,
+    cycles: [1, 2, 4, 8, 16, 32, 64].includes(cyc) ? cyc : 0 };
+}
 function cleanSongMix(m) {
   if (!m || typeof m !== 'object') return null;
   const STEMS = ['vocals', 'drums', 'bass', 'guitar', 'piano', 'other'];
@@ -6433,6 +6443,7 @@ app.get('/api/song/:base/automation', async (req, res) => {
       pitch_semis: typeof meta.pitch_semis === 'number' ? meta.pitch_semis : 0,
       pitch_cents: typeof meta.pitch_cents === 'number' ? meta.pitch_cents : 0,
       mix: (meta.mix && meta.mix.v === 1) ? meta.mix : null,
+      loop: cleanSongLoop(meta.loop),
     });
   } catch (e) {
     if (isDriveTimeout(e)) {
@@ -6600,6 +6611,8 @@ app.put('/api/song/:base/automation', async (req, res) => {
     // A save that carries no mix (an older page) leaves the stored one alone.
     const mix = cleanSongMix(req.body.mix);
     if (mix) meta.mix = mix;
+    // The loop goes with the song; a save from an older page (no loop field) leaves it alone, an empty one clears it.
+    if (req.body && 'loop' in req.body) { const lp = cleanSongLoop(req.body.loop); if (lp) meta.loop = lp; else delete meta.loop; }
     await writeMetaBounded(mp, meta);
     // Fresh-stems graduation: an init event = levels have been set — patch
     // the libraryCache row in place (same pattern as favorites/lyrics) so
@@ -6611,7 +6624,7 @@ app.put('/api/song/:base/automation', async (req, res) => {
         if (row) row.has_init = clean.some(ev => ev.type === 'init');
       }
     } catch (e) {}
-    res.json({ ok: true, automation: clean, sections: cleanSections, countIn });
+    res.json({ ok: true, automation: clean, sections: cleanSections, countIn, loop: cleanSongLoop(meta.loop) });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
