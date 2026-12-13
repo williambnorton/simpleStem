@@ -773,7 +773,15 @@ window.addEventListener('DOMContentLoaded', () => {
   try { setupSettingsModal(); }     catch (e) { console.warn('[settings] setup failed:', e); }
   // Section LOOPER button — toggle the section-loop on/off
   const looperBtn = document.getElementById('btn-section-looper');
-  if (looperBtn) looperBtn.addEventListener('click', () => { const was = sectionLooperActive; toggleSectionLooper(); if (was || sectionLooperActive) loopDraftSync(was && !sectionLooperActive); });
+  if (looperBtn) looperBtn.addEventListener('click', () => {
+    if (!sectionLooperActive && savedLoopPendingRange()) {        // the saved loop is waiting: pressing LOOPER takes it off (SAVE then stores no loop)
+      automationLoop = null;
+      const lb = document.getElementById('looper-section-text');
+      if (lb) { lb.textContent = 'play through'; lb.classList.remove('looper-active-label'); }
+      markAutomationDirty(); renderLooperFrame();
+      return;
+    }
+    const was = sectionLooperActive; toggleSectionLooper(); if (was || sectionLooperActive) loopDraftSync(was && !sectionLooperActive); });
   document.getElementById('btn-looper-more')?.addEventListener('click', () => { setLooperExtra(looperExtra + 1); loopDraftSync(); });
   document.getElementById('btn-looper-less')?.addEventListener('click', () => { setLooperExtra(looperExtra - 1); loopDraftSync(); });
   document.getElementById('btn-looper-cycles-more')?.addEventListener('click', () => setLooperCycles(LOOPER_CYCLE_STEPS[Math.min(LOOPER_CYCLE_STEPS.length - 1, LOOPER_CYCLE_STEPS.indexOf(looperCycles) + 1)])) || loopDraftSync();
@@ -13307,6 +13315,7 @@ async function loadAutomationForSong(songBase) {
   if (automationCurrentBase === songBase && !automationEvents.some(e => e.type === 'init')) songStartDefaultStems();
   renderAutomationLane();
   refreshAutomationToolbar();
+  renderLooperFrame();
   // Init-block semantics: fire every t === 0 action right now, before the
   // user touches play. A skip-section at 0 jumps the playhead past the
   // intro; a fade at 0 sets the initial mix; etc. The playback tick is
@@ -14024,11 +14033,12 @@ function renderLooperExtra() {
 }
 // LOOPER on: a heavy frame on the timeline round what is looping.
 function renderLooperFrame() {
+  paintSavedLoopPending();
   const bands = document.getElementById('midi-lane-bands');
   if (!bands) return;
   bands.querySelectorAll('.looper-frame').forEach(e => e.remove());
-  const r = sectionLooperRange, dur = songDurationSec();
-  if (!sectionLooperActive || !r || !dur) return;
+  const pend = savedLoopPendingRange(), r = sectionLooperActive ? sectionLooperRange : pend, dur = songDurationSec();
+  if (!(sectionLooperActive || pend) || !r || !dur) return;
   const { s: vs, e: ve, span } = getViewWindow(dur);
   const t0 = Math.max(r.startT, vs), t1 = Math.min(r.endT, ve);
   if (t1 <= t0) return;
@@ -14047,17 +14057,39 @@ function loopDraftSync(off) {
       extra: Math.max(0, (r.sections || 1) - 1), cycles: Number.isFinite(looperCycles) ? looperCycles : 0 });
   } else if (automationLoop) automationLoop = loopNorm({ ...automationLoop, cycles: Number.isFinite(looperCycles) ? looperCycles : 0 });   // LOOPER off: only the count follows
   markAutomationDirty();
+  renderLooperFrame();
+}
+// A saved loop that has not engaged yet (the song is loaded, or playing towards it) shows as LOOPER on: green button, green frame on
+// its section, the LOOPER pane bordered (Bill 2026-12-12: the song opens with the looper on and its section in a green border).
+let savedLoopPaintKey = '';
+function savedLoopPendingRange() {
+  const L = automationLoop;
+  if (!L || sectionLooperActive || savedLoopSpent || window.spiralSavedMutes || !currentSong || currentSong.folderName !== automationCurrentBase) return null;
+  return { startT: L.startT, endT: L.endT, cycles: L.cycles };
+}
+function paintSavedLoopPending() {
+  if (sectionLooperActive) return;
+  const p = savedLoopPendingRange();
+  const btn = document.getElementById('btn-section-looper'), card = document.querySelector('.looper-card'), label = document.getElementById('looper-section-text');
+  if (btn) btn.classList.toggle('active', !!p);
+  if (card) card.classList.toggle('looper-on', !!p);
+  if (label && p) {
+    label.textContent = `saved loop · ${p.startT.toFixed(2)}s → ${p.endT.toFixed(2)}s · ${p.cycles ? p.cycles + ' time' + (p.cycles === 1 ? '' : 's') : 'until LOOPER is off'} — waiting for it`;
+    label.classList.add('looper-active-label');
+  }
 }
 // Play enters the saved loop: when the playhead gets to its start (or the song is played from inside it) LOOPER goes on with the
 // saved count; the count running out, or LOOPER pressed off, lets the song go on to the end. It engages once per pass.
 // Its first section is the one whose divider is at the loop's start (looperIdxHint tells looperRawRange so, whichever section the playhead is in).
 function savedLoopTick() {
   const L = automationLoop;
-  if (!L || !isPlaying || sectionLooperActive || countInInProgress || window.spiralSavedMutes) return;
+  const pk = JSON.stringify(savedLoopPendingRange());
+  if (pk !== savedLoopPaintKey) { savedLoopPaintKey = pk; renderLooperFrame(); }      // the waiting loop's green border comes and goes with the state
+  if (!L || sectionLooperActive || window.spiralSavedMutes) return;
   if (!currentSong || currentSong.folderName !== automationCurrentBase) return;
   const t = currentPlayheadSec();
-  if (t < (L.startT > 0.7 ? L.startT - 0.5 : 0.2)) savedLoopSpent = false;     // played from the top again
-  if (savedLoopSpent || t < L.startT || t >= L.endT - 0.3) return;
+  if (savedLoopSpent && t < (L.startT > 0.7 ? L.startT - 0.5 : 0.2)) savedLoopSpent = false;     // back before the loop: it waits for it again
+  if (!isPlaying || countInInProgress || savedLoopSpent || t < L.startT || t >= L.endT - 0.3) return;
   const starts = [0].concat((automationSections || []).map(c => c.t).sort((a, b) => a - b));
   const i = starts.findIndex(x => Math.abs(x - L.startT) < 0.3);
   if (i < 0) return;                                                            // the dividers have moved since the save: no loop here
