@@ -6335,6 +6335,15 @@ function updatePitchKnobUI(which) {
   }
 }
 
+// A song loading takes its own pitch: what SAVE stored, or 0 and 0 (Bill 2026-12-13: "default position 0 ... saved with the song so I can pitch correct per song").
+function pitchLoadForSong(semis, cents) {
+  const sm = Number(semis), ct = Number(cents);
+  pitchSemis = Number.isFinite(sm) ? Math.max(SEMI_MIN, Math.min(SEMI_MAX, Math.round(sm / SEMI_STEP) * SEMI_STEP)) : 0;
+  pitchCents = Number.isFinite(ct) ? Math.max(-50, Math.min(50, Math.round(ct))) : 0;
+  updatePitchKnobUI('coarse');
+  updatePitchKnobUI('fine');
+  applyPitchToShifter();
+}
 function setPitch(which, value) {
   if (which === 'coarse') {
     // Snap to nearest half-step in [-3..+3]. This is the only legal grid
@@ -6347,6 +6356,7 @@ function setPitch(which, value) {
   updatePitchKnobUI(which);
   applyPitchToShifter();
   savePitchState();
+  markAutomationDirty();      // SAVE stores the pitch with the song
 }
 
 function renderSemiKnobMarks() {
@@ -13293,15 +13303,14 @@ async function loadAutomationForSong(songBase) {
     }
     automationSections = Array.isArray(d.sections) ? d.sections.slice() : [];
     automationCountIn = !!d.countIn;
+    pitchLoadForSong(d.pitch_semis, d.pitch_cents);
     automationLoop = loopNorm(d.loop);
     savedLoopSpent = false;
     if (automationLoop) { looperExtra = automationLoop.extra; renderLooperExtra(); setLooperCycles(automationLoop.cycles || Infinity); }   // LOOPER shows what the song will do
     if (automationCurrentBase === songBase) songMixApply(d.mix || null, songBase);   // the strips as SAVE left them for this song
     setCachedBeatGrid(songBase, d.beat_grid);
-    automationLastSavedJSON = JSON.stringify({ a: events, s: automationSections, c: automationCountIn, l: automationLoop });
-    // Pitch is no longer per-song — it's a session-only effect. Don't
-    // reset the knobs on song change; the user's current pitch carries
-    // over until they hit RESET.
+    automationLastSavedJSON = JSON.stringify({ a: events, s: automationSections, c: automationCountIn, l: automationLoop, p: [pitchSemis, pitchCents] });
+    // Pitch is per-song again (Bill 2026-12-13): the knobs took this song's saved values above, 0 for a song with none.
   } catch (e) {
     automationEvents = [];
     automationSections = [];
@@ -13337,7 +13346,7 @@ async function saveAutomationForSong(songBase, events) {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     // every strip's settings go with the song too (song-mix.js)
-    body: JSON.stringify({ automation: clean, sections: automationSections, countIn: automationCountIn, loop: automationLoop, mix: songMixStored() }),
+    body: JSON.stringify({ automation: clean, sections: automationSections, countIn: automationCountIn, loop: automationLoop, pitch_semis: pitchSemis, pitch_cents: pitchCents, mix: songMixStored() }),
   });
   if (!r.ok) throw new Error((await r.json()).error || 'save failed');
   const d = await r.json();
@@ -13348,7 +13357,7 @@ async function saveAutomationForSong(songBase, events) {
   automationSections = savedSections;
   automationCountIn = savedCountIn;
   automationLoop = loopNorm(d.loop);
-  automationLastSavedJSON = JSON.stringify({ a: saved, s: savedSections, c: savedCountIn, l: automationLoop });
+  automationLastSavedJSON = JSON.stringify({ a: saved, s: savedSections, c: savedCountIn, l: automationLoop, p: [pitchSemis, pitchCents] });
   songMixSaved();
   automationDirty = false;
   // Fresh-stems graduation: saving an init means levels are set — pull
@@ -13393,7 +13402,7 @@ function refreshAutomationToolbar() {
 // reliably clears when the user undoes their changes manually.
 function markAutomationDirty() {
   const cleanNow = automationEvents.map(({ fired, ...rest }) => rest);
-  const nowJSON = JSON.stringify({ a: cleanNow, s: automationSections, c: automationCountIn, l: automationLoop });
+  const nowJSON = JSON.stringify({ a: cleanNow, s: automationSections, c: automationCountIn, l: automationLoop, p: [pitchSemis, pitchCents] });
   automationDirty = (nowJSON !== automationLastSavedJSON) || songMixDirty();   // or a strip setting changed (song-mix.js)
   refreshAutomationToolbar();
 }

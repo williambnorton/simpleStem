@@ -6608,6 +6608,11 @@ app.put('/api/song/:base/automation', async (req, res) => {
     meta.automation = clean;
     meta.sections   = cleanSections;
     meta.countIn    = countIn;
+    // The pitch knobs go with the song (SEMI in half steps, CENT whole); an older page that sends none leaves the stored pitch alone.
+    if (req.body && 'pitch_semis' in req.body) {
+      meta.pitch_semis = Math.max(-12, Math.min(12, Math.round((Number(req.body.pitch_semis) || 0) * 2) / 2));
+      meta.pitch_cents = Math.max(-50, Math.min(50, Math.round(Number(req.body.pitch_cents) || 0)));
+    }
     // A save that carries no mix (an older page) leaves the stored one alone.
     const mix = cleanSongMix(req.body.mix);
     if (mix) meta.mix = mix;
