@@ -334,9 +334,6 @@
                   <span class="stat-lbl">WiFi</span>
                 </div>
               </div>
-              <div id="analog-clock-digital-wrap" class="meta-stat-pill digital-clock-pill" title="Local time">
-                <span id="analog-clock-digital" class="digital-clock-text">--:--</span>
-              </div>
               <button id="btn-collapse-player" class="control-btn hover-glow" title="Collapse player (show more of the song list)">
                 <i data-lucide="chevrons-up"></i>
               </button>
@@ -592,6 +589,8 @@
               </div>
               <fieldset class="pitch-fix-pane">
                 <legend class="pitch-fix-legend-hidden" aria-hidden="true">Pitch Fix</legend>
+                <div class="pitch-reset-label">PITCH FIX</div>
+                <div class="pitch-knob-row">
                 <div class="pitch-knob-cell" data-knob="fine">
                   <div class="pitch-knob-steppers">
                     <button class="pitch-step-btn" data-knob="fine" data-dir="-1" title="−1 cent">−</button>
@@ -615,10 +614,8 @@
                   <div class="pitch-knob-label">SEMI</div>
                   <div class="pitch-knob-value" id="val-coarse">0</div>
                 </div>
-                <div class="pitch-reset-stack">
-                  <div class="pitch-reset-label">PITCH FIX</div>
-                  <button id="btn-pitch-reset" class="pitch-reset-btn" type="button" title="Zero both knobs — no pitch shift">RESET</button>
                 </div>
+                <button id="btn-pitch-reset" class="pitch-reset-btn" type="button" title="Zero both knobs — no pitch shift">RESET</button>
               </fieldset>
             </div>
           </div>

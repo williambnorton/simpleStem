@@ -5058,7 +5058,7 @@ input:checked + .slider-round:before {
 .version-footer { display: flex; align-items: center; gap: 8px; padding: 4px 0 2px; }
 .version-tag {
   display: inline-flex; align-items: center; gap: 4px;
-  font-size: 0.72rem; color: var(--text-dim); font-variant-numeric: tabular-nums;
+  font-size: 1rem; font-weight: 800; color: var(--text-main); font-variant-numeric: tabular-nums;
 }
 .update-btn {
   display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
@@ -5709,7 +5709,8 @@ body.server-stale .player-active:hover::after {
 
 .pitch-fix-pane {
   display: flex;
-  gap: 18px;
+  flex-direction: column;      /* the name on top, the two knobs, RESET below (Bill 2026-12-13) */
+  gap: 6px;
   align-items: center;
   margin-left: auto;
   margin-right: 8px;
@@ -5754,6 +5755,8 @@ body.server-stale .player-active:hover::after {
 .pitch-reset-stack .pitch-reset-btn {
   margin-left: 0;
 }
+.pitch-knob-row { display: flex; gap: 18px; align-items: center; }
+.pitch-fix-pane > .pitch-reset-btn { margin-left: 0; width: auto; padding: 4px 18px; }
 
 /* -/+ stepper buttons placed above each knob. */
 .pitch-knob-steppers {
@@ -9062,7 +9065,7 @@ body.gig-mode .variant-chip:not(.chip-cached):not(.chip-drumloop) { display: non
 #portals { display: block; width: 100%; min-width: 0; }
 #portals .tb-brand { display: flex; align-items: baseline; gap: 7px; margin-bottom: 6px; }
 #portals .tb-name { font: 800 16px 'Outfit', -apple-system, sans-serif; color: inherit; letter-spacing: .3px; }
-#portals .tb-ver { font: 10px Menlo, monospace; color: #111; }
+#portals .tb-ver { font: 800 15px Menlo, monospace; color: #000; }
 /* System-view pulldown (Bill 2026-10-19). Replaces the 2x2 tab grid
    with a single trigger button that shows the current view in its
    view's color; clicking it drops a short menu of the other three. */
