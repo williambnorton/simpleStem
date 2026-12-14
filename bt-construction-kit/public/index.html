@@ -285,16 +285,6 @@
                   <span class="stat-lbl">MPL Drums</span>
                 </div>
               </div>
-              <!-- DrumJam (Bill 2026-12-01): a drum track from a feel and a tempo, with its own
-                   Start and Stop; no song has to be playing (drum-jam.js). -->
-              <div class="meta-stat-pill hover-glow" id="active-meta-drumjam" onclick="window.drumJam && window.drumJam.toggle()"
-                   title="DRUMJAM: click a feel and a beat, set the tempo, and the drums play on their own clock. Up to three sequences with fills between. Opens the DrumJam tab.">
-                <i data-lucide="drum" class="text-green"></i>
-                <div>
-                  <span class="stat-val">Jam</span>
-                  <span class="stat-lbl">DrumJam</span>
-                </div>
-              </div>
               <!-- Backing-track pill — toggles the pre-mixed stereo m4a
                    from BACKING_TRACKS/ instead of the six-stem mix.
                    Enabled only when the server matched a backing track
@@ -307,31 +297,6 @@
                 <div>
                   <span id="active-backing-value" class="stat-val">--</span>
                   <span class="stat-lbl">Backing</span>
-                </div>
-              </div>
-              <!-- SOURCE pill (Bill 2026-11-01): play the song's original
-                   stereo (<folder>_SOURCE.m4a) on strips 1–2 instead of the
-                   stems — no stems, automation or looper. Click again (or
-                   6 STEMS) to go back to the stems at the same place. -->
-              <div class="meta-stat-pill hover-glow source-mode-btn" id="active-meta-source"
-                   title="SOURCE: play the original stereo recording instead of the stems (left → strip 1, right → strip 2). Click again to go back to the stems.">
-                <i data-lucide="disc-3" class="text-purple"></i>
-                <div>
-                  <span id="active-source-value" class="stat-val">SRC</span>
-                  <span class="stat-lbl">Source</span>
-                </div>
-              </div>
-              <!-- Tall digital clock pill — date + time stacked. Matches the
-                   height of the BPM/Key pills via the .meta-stat-pill class
-                   so the row stays flush. -->
-              <!-- WIFI radio pill (Bill 2026-07-04): gig rigs run offline —
-                   flip the radio off at the venue (XR18 control is Ethernet;
-                   everything the portal needs is in local cache). -->
-              <div id="wifi-pill" class="meta-stat-pill hover-glow" title="Toggle the Mac's Wi-Fi radio. Off at gigs = no network churn; the portal and XR18 (Ethernet) don't need it.">
-                <i data-lucide="wifi"></i>
-                <div>
-                  <span id="wifi-pill-state" class="stat-val">…</span>
-                  <span class="stat-lbl">WiFi</span>
                 </div>
               </div>
               <button id="btn-collapse-player" class="control-btn hover-glow" title="Collapse player (show more of the song list)">
