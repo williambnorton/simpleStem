@@ -1,0 +1,26 @@
+# Mark5
+
+> A band backing-track system for the Mitchell Park Band. It turns songs into separated stems for rehearsal and live use and serves them through a web studio. Also called simpleStem.
+
+Start here to find what is current. Build stamps look like V1.MMDDHHMM and are shown at the top of the portal; `VERSION` holds the release number.
+
+## Keeping the portal up to date
+
+- [CHANGELOG.md](CHANGELOG.md): what changed, newest first, with commit hashes.
+- [docs/manifest.json](docs/manifest.json): every documentation page, its file, group and one-line summary. New, renamed or removed pages are listed here.
+- [docs/00_DOCS_GUIDE.md](docs/00_DOCS_GUIDE.md): how these documents are written and kept.
+
+## Guides
+
+- [README.md](README.md): the front page.
+- [USER_GUIDE.md](USER_GUIDE.md): the bandmate's guide.
+- [docs/03_PLAYER_REFERENCE.md](docs/03_PLAYER_REFERENCE.md): every control in the player.
+- [docs/04_GIGS_AND_SETLISTS.md](docs/04_GIGS_AND_SETLISTS.md): gigs and setlists.
+- [docs/08_GIG_DAY_RUNBOOK.md](docs/08_GIG_DAY_RUNBOOK.md): gig-day checklist.
+- [docs/09_TROUBLESHOOTING.md](docs/09_TROUBLESHOOTING.md): symptoms and fixes.
+
+## Reference
+
+- [ARCHITECTURE.md](ARCHITECTURE.md): the design, for developers.
+- [docs/16_SYSTEM_ARCHITECTURE.md](docs/16_SYSTEM_ARCHITECTURE.md): the whole rig in one picture.
+- [CLAUDE.md](CLAUDE.md): rules for an AI working in this repository.

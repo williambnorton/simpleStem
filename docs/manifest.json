@@ -1,0 +1,161 @@
+{
+ "schema": 1,
+ "pages": [
+  {
+   "slug": "readme",
+   "group": "Start",
+   "file": "README.md",
+   "summary": "Front page: what Mark5 is and how to start it."
+  },
+  {
+   "slug": "changelog",
+   "group": "Start",
+   "file": "CHANGELOG.md",
+   "summary": "What changed, newest first, with commit hashes."
+  },
+  {
+   "slug": "user-guide",
+   "group": "Guides",
+   "file": "USER_GUIDE.md",
+   "summary": "The bandmate guide: player, mixer, gigs, library, gig day."
+  },
+  {
+   "slug": "getting-started",
+   "group": "Guides",
+   "file": "docs/02_GETTING_STARTED.md",
+   "summary": "First launch, adding a song, playing it in each mode."
+  },
+  {
+   "slug": "player",
+   "group": "Guides",
+   "file": "docs/03_PLAYER_REFERENCE.md",
+   "summary": "Every control in the player, region by region."
+  },
+  {
+   "slug": "gigs",
+   "group": "Guides",
+   "file": "docs/04_GIGS_AND_SETLISTS.md",
+   "summary": "Gigs, setlists, the Gig Builder."
+  },
+  {
+   "slug": "library",
+   "group": "Guides",
+   "file": "docs/05_LIBRARY.md",
+   "summary": "The library table, search, sorting, analytics."
+  },
+  {
+   "slug": "shortcuts",
+   "group": "Guides",
+   "file": "SHORTCUTS.md",
+   "summary": "Keyboard shortcut cheat sheet."
+  },
+  {
+   "slug": "librarian",
+   "group": "Guides",
+   "file": "docs/07_LIBRARIAN.md",
+   "summary": "The Mac mini: dashboard, auto-update, commands."
+  },
+  {
+   "slug": "gig-day",
+   "group": "Guides",
+   "file": "docs/08_GIG_DAY_RUNBOOK.md",
+   "summary": "Pre-gig checklist, during the gig, audio first aid."
+  },
+  {
+   "slug": "troubleshooting",
+   "group": "Guides",
+   "file": "docs/09_TROUBLESHOOTING.md",
+   "summary": "Symptoms and fixes."
+  },
+  {
+   "slug": "overview",
+   "group": "Reference",
+   "file": "docs/01_OVERVIEW.md",
+   "summary": "What Mark5 is and who does what."
+  },
+  {
+   "slug": "architecture",
+   "group": "Reference",
+   "file": "ARCHITECTURE.md",
+   "summary": "The design, data contracts and code map for developers."
+  },
+  {
+   "slug": "system",
+   "group": "Reference",
+   "file": "docs/16_SYSTEM_ARCHITECTURE.md",
+   "summary": "The whole rig in one picture."
+  },
+  {
+   "slug": "project",
+   "group": "Reference",
+   "file": "PROJECT.md",
+   "summary": "Project status and plan."
+  },
+  {
+   "slug": "mpl-language",
+   "group": "Reference",
+   "file": "docs/18_MPL_LANGUAGE.md",
+   "summary": "The MIDI Programming Language."
+  },
+  {
+   "slug": "mpl-library",
+   "group": "Reference",
+   "file": "docs/19_MPL_LIBRARY.md",
+   "summary": "The MPL pattern library."
+  },
+  {
+   "slug": "synths-amps",
+   "group": "Reference",
+   "file": "docs/20_SYNTHS_TO_AMPS.md",
+   "summary": "Software instruments routed to the amps."
+  },
+  {
+   "slug": "click-track",
+   "group": "Reference",
+   "file": "docs/12_CLICK_TRACK.md",
+   "summary": "The click track."
+  },
+  {
+   "slug": "loop-overdub",
+   "group": "Reference",
+   "file": "docs/11_LOOP_OVERDUB.md",
+   "summary": "The overdub looper."
+  },
+  {
+   "slug": "xr18",
+   "group": "Reference",
+   "file": "docs/14_XR18_CONTROL.md",
+   "summary": "Controlling the XR18 mixer."
+  },
+  {
+   "slug": "sound-desktop",
+   "group": "Reference",
+   "file": "docs/13_SOUND_DESKTOP.md",
+   "summary": "The sound desktop."
+  },
+  {
+   "slug": "eavfa",
+   "group": "Reference",
+   "file": "docs/17_EAVFA_OBJECT_MODEL.md",
+   "summary": "The object model."
+  },
+  {
+   "slug": "audio-wedge",
+   "group": "Reference",
+   "file": "docs/10_AUDIO_WEDGE_DEEP_DIVE.md",
+   "summary": "The CoreAudio and XR18 USB wedge, with recovery ladder."
+  },
+  {
+   "slug": "desk-test",
+   "group": "Reference",
+   "file": "docs/15_DESK_METHOD_TEST_PLAN.md",
+   "summary": "The desk method test plan."
+  },
+  {
+   "slug": "docs-guide",
+   "group": "Reference",
+   "file": "docs/00_DOCS_GUIDE.md",
+   "summary": "How these documents are written and kept."
+  }
+ ]
+}

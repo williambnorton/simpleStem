@@ -380,6 +380,15 @@ field. This is NOT YET WIRED — see the roadmap.
 
 ## Conventions
 
+- **Documents move with the code, and the code is pushed once Bill says it works**
+  (Bill 2026-12-16). A change a user can see gets, in the same commit, a
+  `CHANGELOG.md` entry and an edit to the guide page that describes it; a new,
+  renamed or removed page goes into `docs/manifest.json`. A Claude thread builds
+  the Mark5 project portal from those files, so they must be true. How to write
+  them: `docs/00_DOCS_GUIDE.md`. When Bill says a change works, push it
+  (`git push origin HEAD:main` from the Performer); a session that cannot push
+  gives him the paste block.
+
 - **Every documentation update also updates `README.html`** (Bill
   2026-10-11). `bt-construction-kit/public/README.html` is the project's
   active infographic: an explanation of how the system works with live

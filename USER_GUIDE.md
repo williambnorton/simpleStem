@@ -2,7 +2,7 @@
 
 > **Name.** Mark5 is the name of the app; it was called simpleStem until November 2026. The repository, the Drive folder and the file names keep the old name (`~/simpleStem-code`, `ClaudeDrive/simpleStem`).
 
-*Updated 2026-08-28. Covers portal build V1.0828 and later.*
+*Updated 2026-12-14. The Pitch Fix and LOOPER paragraphs cover portal build V1.12131936 and later; the rest was last checked 2026-08-28.*
 
 This guide is for the band. Part 1 is for anyone driving the portal at
 rehearsal or on stage. Part 2 is for the operator who runs the machines
@@ -132,13 +132,21 @@ the playhead in both directions.
 **Pitch Fix** has two knobs. **SEMI** transposes up to 3 half-steps
 either way in half-step stops; tempo moves with pitch by design, which
 keeps the audio path glitch-free. **FINE** trims 50 cents either way in
-1-cent steps for tuning to a recording. RESET zeroes both, and a song
-change also resets pitch.
+1-cent steps for tuning to a recording. RESET zeroes both. **SAVE** keeps
+the pitch with the song: each song opens at the pitch you saved, or at 0 if
+you never saved one. The pane name, PITCH FIX, is on top, the two knobs sit
+side by side and RESET is underneath.
 
 **LOOPER** repeats the section the playhead is in, seamlessly, for
 practice. Next to it, the **click** button plays a click at song BPM
 during the current section and **count-in** plays four beats before the
 section starts. Both act on the current section only.
+
+**SAVE also keeps the loop.** If LOOPER is set to a section (or several
+sections) when you save, the song opens with LOOPER on and a green frame
+round that section, waiting. Press Play: the song starts, enters the loop,
+plays it the saved number of cycles (or until you turn LOOPER off), then goes
+on to the end. Pressing LOOPER while it waits removes the saved loop.
 
 ## The Stem Mixer
 

@@ -32,8 +32,6 @@ pills.
   the six stems. Tooltip: *"Left-click: play backing-track m4a instead of
   stems."* Enabled only when a backing track is matched to the song.
   Mutually exclusive with the drum pill.
-- **Digital clock pill** — local date and time, sized to match the other
-  pills so you can keep an eye on set timing.
 - **Collapse player (chevrons-up)** — *"Collapse player (show more of the
   song list)."* Shrinks the whole player to just the title/BPM/key line.
 
@@ -318,7 +316,17 @@ The LOOPER card sits next to the transport:
   greyed out at 1: the loop is never zero times. + goes back up. When the
   last cycle reaches the end of the section the LOOPER switches itself off and
   the song plays on into the next section. Can be changed while looping (the
-  dashboard then shows CYCLE n / N). It is not kept: a new page load starts at ∞.
+  dashboard then shows CYCLE n / N). **SAVE** keeps the count with the song
+  (see **Saved loop**); a song with no saved loop starts at ∞.
+- **Saved loop** — when you SAVE with the LOOPER set, the song keeps which
+  sections are looped and the cycles. The next time the song opens, the
+  LOOPER button is on and the green frame is round the saved section, with the
+  label "saved loop … waiting for it". Play starts the song,
+  enters the loop when the playhead reaches it, runs the saved cycles (all of
+  them, or until you turn LOOPER off when the count is ∞), then the song plays
+  on to the end. If you rewind to before the loop, it engages again. Pressing
+  LOOPER while the saved loop waits removes it from the song; the count running
+  out does not.
 - **LOOPER dashboard** — a strip under the LOOPER card while the LOOPER is
   on: **CYCLE** (which time round is playing), **THIS CYCLE** (how far into
   it, and how long one cycle is) and **LOOPING FOR** (how long the loop has
@@ -352,8 +360,11 @@ The LOOPER card sits next to the transport:
 - **SEMI** — half-step pitch, **quantized to ½-step increments from −3 to
   +3** (13 stops). Drag, scroll, use the −/+ steppers, or arrow keys —
   every input snaps to the half-step grid. Double-click resets to 0.
-- **RESET** — *"Zero both knobs — no pitch shift."* Pitch also resets when
-  you load a different song.
+- **RESET** — *"Zero both knobs — no pitch shift."*
+- **Layout** — the name **PITCH FIX** is on top, **CENT** and **SEMI** side
+  by side under it, **RESET** at the bottom.
+- **Saved with the song** — SAVE keeps SEMI and CENT. Loading a song sets the
+  knobs to its saved values, or to 0 if none were saved.
 
 The combined value drives every stem's playback rate, so tempo and pitch
 move together by design. The ±3 cap is deliberate: it covers the band's
