@@ -8,7 +8,7 @@ What changed in Mark5, newest first, in the words a bandmate would use. Each ent
 
 ## 2026-12-17
 
-- **Rename a song from the header.** Double-click the title or artist at the top of the player, type a new name, press Enter: the song's folder, its `_SOURCE`/`_MPL` files, the cache copies, setlists, gigs, grade, singer and drum favorites all take the new name. Letters, digits, spaces and hyphens only; an existing name is refused; a failed step is undone. (pending commit)
+- **Rename a song from the header.** Double-click the title or artist at the top of the player, type a new name, press Enter: the song's folder, its `_SOURCE`/`_MPL` files, the cache copies, setlists, gigs, grade, singer and drum favorites all take the new name. Letters, digits, spaces and hyphens only; an existing name is refused; a failed step is undone. (`8201a7d`)
 - **Browser tab title.** The tab shows the loaded song's title with the first-and-only marker (`· only`, `· #2 of 2`); the build stamp is no longer in it. (`4ccb522`)
 - **Readiness spelling.** The readiness save route accepts InTheCan / Rehearse / tbd, the spelling the library and the gig and practice filters already use; before, it only accepted three other names that nothing in the page sent. (`4ccb522`)
 - **Setlist HumanRightsRallyDec26.** Song 16 points at the Sympathy For The Devil lyric video that is in the library (24 of 24 cached). Data only, no commit.
