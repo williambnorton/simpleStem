@@ -1,6 +1,6 @@
-# simpleStem documentation
+# Mark5 documentation
 
-The complete user documentation for simpleStem — the band's backing-track
+The complete user documentation for Mark5 — the band's backing-track
 system. Start with the Overview if you're new; jump straight to the Gig Day
 Runbook if the van leaves in an hour.
 
@@ -8,16 +8,17 @@ Runbook if the van leaves in an hour.
 
 | Doc | What it covers |
 |---|---|
-| [01_OVERVIEW.md](01_OVERVIEW.md) | What simpleStem is, the two-machine architecture in plain words, and what each bandmate can do with it. |
+| [01_OVERVIEW.md](01_OVERVIEW.md) | What Mark5 is, the two-machine architecture in plain words, and what each bandmate can do with it. |
 | [02_GETTING_STARTED.md](02_GETTING_STARTED.md) | First launch on the Performer laptop, adding a song from YouTube, what happens during ingest, and playing your first song in each of the three playback modes. |
 | [03_PLAYER_REFERENCE.md](03_PLAYER_REFERENCE.md) | Every control in the player, region by region — pills, visualizer, sections, action bar, transport, LOOPER, pitch knobs, the stem mixer console, and the XR18 banner buttons. |
 | [04_GIGS_AND_SETLISTS.md](04_GIGS_AND_SETLISTS.md) | The Gig → Setlist → Song hierarchy, the gig picker and all nine pseudo-gigs, gig management, the Gig Builder, manual setlists, ghost-add, and auto-advance. |
-| [05_LIBRARY.md](05_LIBRARY.md) | The library table column by column: stars, tags, singer pulldown, drum chip, the ⋯ action menu (re-fetch, Re-stem in Logic, delete), search syntax, sorting, grid view, and Library Analytics. |
+| [05_LIBRARY.md](05_LIBRARY.md) | The library table column by column: stars, grade and singer letters, drum chip, the ⋯ action menu (re-fetch, delete), search syntax, sorting, grid view, and Library Analytics. |
 | [06_KEYBOARD_SHORTCUTS.md](06_KEYBOARD_SHORTCUTS.md) | The complete shortcut cheat sheet, organized by category, plus the meta combos and Keyboard Maestro notes. Press `?` in the portal for the live version. |
 | [07_LIBRARIAN.md](07_LIBRARIAN.md) | The Mac mini's role, a tour of the `/librarian` dashboard (Living Pipeline, health table, daemons), auto-update behavior, and `librarian.sh` commands. |
 | [08_GIG_DAY_RUNBOOK.md](08_GIG_DAY_RUNBOOK.md) | The pre-gig checklist (Flash Cache, offline test, XR18 hookup, sound check), during-gig operations, and the audio failure first-aid ladder. |
 | [09_TROUBLESHOOTING.md](09_TROUBLESHOOTING.md) | Symptom-indexed fixes: songs that won't load, the SERVER NOT RESPONDING banner, missing stems, failed renders, Drive sync friction, and the two-machine git rules. |
 - **10_AUDIO_WEDGE_DEEP_DIVE.md** — cited research report on the CoreAudio/XR18 USB wedge: failure chain, recovery ladder, ranked fixes.
+- **00_DOCS_GUIDE.md** — how these documents are written and kept up to date with the code (changelog, manifest, push rule).
 - **11_LOOP_OVERDUB.md** — the overdub looper: rig setup (BlackHole/Logic LOOP bus), take workflow, latency trim, session storage.
 
 Screenshots referenced throughout live in [`images/`](images/) and are being
@@ -52,7 +53,7 @@ gig picker, library row, meta pills row, visualizer, action bar, transport
 row, LOOPER card, pitch knobs, Stem Mixer Console, mixer header, XR18 state
 badge. The player reference names every one of them by its on-screen label.
 
-## 12-19 (added later; this index had lapsed)
+## 12-18 (added later; this index had lapsed)
 
 | Doc | Covers |
 |---|---|
@@ -63,4 +64,5 @@ badge. The player reference names every one of them by its on-screen label.
 | `16_SYSTEM_ARCHITECTURE.md` | the two-machine picture |
 | `17_EAVFA_OBJECT_MODEL.md` | object model |
 | `18_MPL_LANGUAGE.md` | MPL syntax, EBNF, semantics |
-| `19_FOUR_MODES.md` | the visual tour: Performer, Librarian, MIDI and Desktop modes, one annotated screenshot each (`images/mode_*.png`) |
+| `19_MPL_LIBRARY.md` | MPL song files, the MPL Player panel, INPUT ROUTING, MPL strips, kit-piece MPL |
+| `20_SYNTHS_TO_AMPS.md` | Logic synth tracks and their amps |
