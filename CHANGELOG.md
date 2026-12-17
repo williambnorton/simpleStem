@@ -4,12 +4,12 @@ What changed in Mark5, newest first, in the words a bandmate would use. Each ent
 (`git show <hash>`). Older history is in `git log`. The rules for keeping this file are in
 [docs/00_DOCS_GUIDE.md](docs/00_DOCS_GUIDE.md).
 
-*Updated 2026-12-16. Entries through commit 31fa303; the first four lines below are in portal build V1.12131936 and later.*
+*Updated 2026-12-17. Entries through commit 4ccb522; the first four lines below are in portal build V1.12131936 and later.*
 
 ## 2026-12-17
 
-- **Browser tab title.** The tab shows the loaded song's title with the first-and-only marker (`· only`, `· #2 of 2`); the build stamp is no longer in it. (pending commit)
-- **Readiness spelling.** The readiness save route accepts InTheCan / Rehearse / tbd, the spelling the library and the gig and practice filters already use; before, it only accepted three other names that nothing in the page sent. (pending commit)
+- **Browser tab title.** The tab shows the loaded song's title with the first-and-only marker (`· only`, `· #2 of 2`); the build stamp is no longer in it. (`4ccb522`)
+- **Readiness spelling.** The readiness save route accepts InTheCan / Rehearse / tbd, the spelling the library and the gig and practice filters already use; before, it only accepted three other names that nothing in the page sent. (`4ccb522`)
 - **Setlist HumanRightsRallyDec26.** Song 16 points at the Sympathy For The Devil lyric video that is in the library (24 of 24 cached). Data only, no commit.
 
 ## 2026-12-16
