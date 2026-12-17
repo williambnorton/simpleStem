@@ -10,6 +10,10 @@ What changed in Mark5, newest first, in the words a bandmate would use. Each ent
 
 - **The four modes, in pictures.** New page docs/21_FOUR_MODES.md: one screenshot each of Performer, Librarian, MIDI and Desktop, with what each room is for and where its deep-dive doc is. The Overview front picture is filled in with the Performer view. (`618d8db`)
 
+## 2026-12-16
+
+- **Regression pass fixes.** The help script parses again (it had stopped loading on every page); every form control has a name; the master volume rail no longer overhangs the window on screens 2200 px and wider; `/api/health` names the calls behind `driveSyncViolations`; four documentation screenshots were added (looper, mixer, library, Librarian). The docs and the regression spec no longer mention the removed top-row tiles. (`65097c9`, `b0f4966`, `d3a53c9`, `182afc8`, `3554a4d`)
+
 ## 2026-12-14
 
 - **Top row.** The tiles are BPM, KEY, DRUM, MPL DRUMS and BACKING. The WiFi, SOURCE, DRUMJAM, 6 STEMS and date/time tiles are gone. (`31fa303`, `1563cc5`, `90da296`)
