@@ -3,6 +3,8 @@
 > Updated 2026-11-23: the app is called Mark5; ingest no longer renders stems (Demucs is gone). A new
 > song is fetched, queued for Logic Pro stemming and playable as the original stereo until that run.
 > Tests I3, I4 and I6 below are reworded for that.
+>
+> Updated 2026-12-16: the 6 STEMS, WiFi, SOURCE, DrumJam and date/time tiles were removed from the top row on 2026-12-14. SRC1, SRC2, SRC3, SRC6, SYS3 and DJ10 are reworded for the five tiles that are left (BPM, KEY, DRUM, MPL DRUMS, BACKING). Added HLP1 and LAY1.
 
 When Bill says **"REGRESSION TEST"**, Claude runs this end-to-end suite
 against the Performer and Librarian using computer-use / Claude-in-Chrome,
@@ -121,12 +123,12 @@ operator's only mode indicator at a dark gig.
 
 | ID | Test | Pass criterion |
 |---|---|---|
-| SRC1 | 6 STEMS pill present | renders in the meta row |
-| SRC2 | Stems mode indication | playing stems → stems pill `mode-active` + blinking `mode-playing` |
-| SRC3 | Drum engage indication | drum pill blinks; stems pill goes quiet |
+| SRC1 | Top-row tiles | the meta row has exactly BPM, KEY, DRUM, MPL DRUMS and BACKING; no 6 STEMS, WiFi, SOURCE, DrumJam or date/time tile (removed 2026-12-14) |
+| SRC2 | Stems mode indication | playing stems → neither the DRUM nor the BACKING tile is `mode-active` |
+| SRC3 | Drum engage indication | the DRUM tile is `mode-active` and blinks |
 | SRC4 | Transport controls drum | Play pauses/resumes the DRUM element; stems untouched |
 | SRC5 | Stop on drum | pause + rewind to 0; drum stays engaged and armed |
-| SRC6 | Return to stems | 6 STEMS pill click disengages drum/backing, rehydrates 6 stems, persists mode 'stems' |
+| SRC6 | Return to stems | a second click on the engaged DRUM or BACKING tile disengages it, rehydrates the 6 stems, persists mode 'stems' (there is no 6 STEMS tile) |
 | SRC7 | Single-lane visualizer | drum/backing engaged → ONE waveform lane, not six copies |
 | SRC8 | Backing parity | SRC3–SRC6 hold for the backing track when the song has one |
 
@@ -207,7 +209,7 @@ Test with a sacrificial folder (ZZ_TEST_DELETE_ME pattern), never a real song.
 |---|---|---|
 | SYS1 | Restart round-trip | POST /api/restart → server back < 30s on the correct build (this IS old R3) |
 | SYS2 | Snapshot | POST fires 200 (visible feedback is a known gap) |
-| SYS3 | WIFI pill | GET /api/system/wifi returns device + state; pill mirrors it. Radio FLIP is operator-only — automation must not cut its own control channel |
+| SYS3 | Wi-Fi state | GET /api/system/wifi returns device + state (the pill was removed 2026-12-14). Radio FLIP is operator-only — automation must not cut its own control channel |
 | SYS4 | Caffeinate service | perf-caffeinate pid alive while performer.sh runs |
 | SYS5 | Diagnostics stay async (added 2026-08-14) | `/api/debug/logs` answers < 5 s AND `/api/health` stays < 100 ms during it. Its first version's sync Drive reads blocked the event loop and hung page loads (2026-08-10) |
 | SYS6 | Consent-gated prune (added 2026-08-14) | `/api/cache/prune-pending` reports null or an armed plan; `prune-execute` with no plan removes 0 files; a synthetic `showPruneDialog` plan renders stats + countdown, and DEFER deletes nothing. The cache must never delete without the 30 s dialog |
@@ -300,7 +302,7 @@ Test with a sacrificial folder (ZZ_TEST_DELETE_ME pattern), never a real song.
 | DJ7 | Built-in sound and the Logic hint | a fresh DrumJam (no saved setup) is on Built-in: one click on a beat gives signal at the mixer's analyser and sends no MIDI; with Logic chosen while Logic has been quiet for over 30 s the message line says "If you hear nothing…"; back on Built-in the hint goes |
 | DJ8 | Stop and memory | Stop posts `/api/midi/cancel` and nothing more is sent; `performer.drumJam.v1` holds the setup; Space in the window plays the song and leaves the drums running |
 | DJ9 | The 18 beats | the hierarchy shows 18 beats in 6 groups; a click on Double kick gives kicks on 1, 1-and, 3, 3-and with the snare on 2 and 4; Kick only sends no snare; One drop sends kick and snare together on 3 only; `node drumjam_coverage/score.js` reports basic beat 71.1% and stretches made 66.1% on line C of the whole library, and `node drumjam_coverage/dm.js <cache>/DRUM_MACHINE <Drive>/STEMS` reports 105 of 110 songs, 80 exactly |
-| DJ10 | DrumJam tab | the tab bar has DrumJam; a click on the DrumJam pill makes the tab active with `#drum-jam` first in `#drumjam-tab` (position static, full width) and `#drum-library` under it |
+| DJ10 | DrumJam tab | the tab bar has DrumJam; a click on the DrumJam tab makes the tab active with `#drum-jam` first in `#drumjam-tab` (position static, full width) and `#drum-library` under it |
 | DJ11 | Song grooves | `GET /api/drum-patterns` gives the patterns and the votes; on a row, ▶ DrumJam starts the drums with that row's kick and snare at the song's tempo, the sequence button shows the song's title and Backbeat in the hierarchy takes it back; ▶ Song plays `/api/audio/stems/<song>/drums.m4a` from the row's time and ■ Song stops it; 👍 sends `PUT /api/drum-patterns/vote {id, vote: 1}` and the Liked filter shows the row; a bad id answers 400 |
 | DJ12 | Drum spiral | in the DrumJam tab `#drum-spiral` sits between `#drum-jam` and `#drum-library` with one `path` per drum section (`spiral` of `GET /api/drum-patterns`); a click on an arc loops its bars within a few seconds (`drumSpiral.state().on`), the song's arcs have a white stroke, the details name the section, tempo and loop length; a click on it again stops; → ★ Favorite sends `PUT /api/drum-patterns/favorite {f, kind, on: true}` and a ★ button appears that loops it; → DrumJam starts DrumJam with the song's name and tempo; MPB songs only redraws a smaller spiral; a bad song folder answers 400 |
 | DJ13 | Spiral: play forward, backwards, reverse | nothing chosen, ▶▶ Play forward: the outermost arc (the first of the order) loops, the button is green; each next arc's `T0` is exactly 4 loop lengths after the one before (`drumSpiral.state().on`), and it is the arc after it in the order (inwards, towards the middle: Bill 2026-12-04); ◀◀ Play backwards from nothing chosen starts at the innermost arc and goes to the one before it in the order (outwards); no silence on `drumJam.bus()` across a hand-over; ▶▶ Play forward on the same arc turns the walk round without a restart; ⟲ Reverse: the envelope of the next loop length matches the loop played backwards (0.96 against 0.70 forwards) and the walk goes on, still reversed; ■ Stop stops everything; forward from the innermost arc: 4 passes, then silence and the button unlit; a click on another arc carries the walk on from there, a click on the playing arc stops it |
@@ -332,6 +334,8 @@ Test with a sacrificial folder (ZZ_TEST_DELETE_ME pattern), never a real song.
 | SR1 | Return plays the only match | silent page (loadSong stubbed to record the call): type a search that leaves exactly one song and press Return -> that song is loaded with autoplay true (the preferred variant), the box loses focus; a search that leaves 2+ songs or none, or an empty box: Return does nothing; Shift/Cmd+Return does nothing |
 | MPL4 | A press plays | in the MPL Player, with every strip on its stem, play on a section row switches the strips the song has MPL parts for to MPL; no "No strip is playing its MPL yet" message |
 | DEL2b | Throwaway delete | a made-up STEMS folder + cache folders: DELETE with confirm removes Drive folder, stems cache and loop-session cache; a second DELETE is 404 |
+| HLP1 | Every page script parses | on `/`, `/librarian` and each `public/*.html`: no `SyntaxError` in the console; `help.js` loads (2026-12-16: an unescaped apostrophe stopped it everywhere) |
+| LAY1 | No sideways scroll | at 1280, 1728 and 2306 px wide, `document.documentElement.scrollWidth` equals `clientWidth`, and the master rail's right edge is inside the window (2026-12-16: 14 px over from 2200 px up) |
 
 ## Updates to this spec
 
