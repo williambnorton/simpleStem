@@ -8,6 +8,16 @@ What changed in Mark5, newest first, in the words a bandmate would use. Each ent
 
 ## 2026-12-16
 
+- **Stop MPL.** A red Stop on the MPL banner and in the MPL Player: every loop ends, every strip goes back to its stem, a spoken lyric stops. Row edits are kept. (`182522f`)
+- **MPL with the song stopped.** Press a row's key while the song is paused and the loop plays on its own clock, at the song's speed, from the playhead. (`182522f`)
+- **MPL level follows the master.** A loop now scales with the master slider like the stems do, so it sits in the mix instead of shouting over it. (`182522f`)
+- **Drum spiral: In player.** A section loops in the player on the song's own timeline, drums alone; unmute a strip and it joins in time. Walks move on after the set number of trips. (`182522f`)
+- **Drum machine song clock.** With a drum pattern as the source the timeline, the scrubber and the Drums strip's saved fader moves all follow song time. (`182522f`)
+- **Curation panel.** Adding songs (URL paste, ingest progress, Browse) lives in its own roll-up, out of the way at a gig. System Setlists and the LoopList roll up too; the setlist starts open. (`182522f`)
+- **Setlist autoplay box.** Checked: the next song starts by itself when one ends. Unchecked: it loads and waits for Play. (`182522f`)
+- **SAVE keeps more.** The Show Lyrics state and any stem fader or mute you touched yourself are saved with the song. (`182522f`)
+- **LALAL.AI in the library.** Queue a song for re-stemming from its menu (spends nothing until a run starts), an amber play button and a light orange console mark songs on LALAL stems, and the extras bank gets boost, solo and clear buttons. (`182522f`)
+- **Space bar.** Space plays or pauses even right after clicking a fader or button; only typing in a text box keeps the key. Unnamed controls got names for screen readers. (`182522f`)
 - **The four modes, in pictures.** New page docs/21_FOUR_MODES.md: one screenshot each of Performer, Librarian, MIDI and Desktop, with what each room is for and where its deep-dive doc is. The Overview front picture is filled in with the Performer view. (`618d8db`)
 
 ## 2026-12-16
