@@ -25,6 +25,7 @@
   const labelOf = (n) => (st.label && st.label[n]) || label(n);                // the song's own name for the strip, else the stem's
   const isAlt = (n) => /^(logic|lalal)_(vocals|drums|bass|guitar|piano|other)$/.test(n);       // the other stemmer's version of one of the six
 
+  const solo = {};                  // by extra name; not kept across songs
   const info = {};                  // folder -> { kit, extras } | 'none' | 'asking'
   let folder = null, extras = [], greyed = [], dropped = [], els = {}, nodes = null, probe = null, lvlBuf = null, nudge = {};
 
@@ -59,6 +60,7 @@
 
   function unload() {
     for (const n of Object.keys(els)) { try { els[n].pause(); URL.revokeObjectURL(els[n].src); els[n].removeAttribute('src'); els[n].load(); } catch (e) {} }
+    for (const n of Object.keys(solo)) delete solo[n];
     extras = []; greyed = []; dropped = []; folder = null; probe = null; paint();
   }
   function load(f, names, grey, drop) {
@@ -90,7 +92,12 @@
   }
   function apply() {
     if (!nodes) return;
-    for (const n of extras) if (nodes[n]) nodes[n].fader.gain.value = st.mute[n] ? 0 : vol(n) / UNITY;
+    const stemSolo = typeof mixerState !== 'undefined' && Object.values(mixerState.soloed).some(Boolean);
+    const anySolo = extras.some(n => solo[n]);
+    for (const n of extras) if (nodes[n]) {
+      const off = st.mute[n] || ((anySolo || stemSolo) && !solo[n]);     // a solo anywhere silences what is not soloed
+      nodes[n].fader.gain.value = off ? 0 : vol(n) / UNITY * Math.pow(10, (st.boost[n] || 0) / 20);
+    }
   }
   function route(n) {
     const o = nodes && nodes[n]; if (!o) return;
@@ -117,6 +124,9 @@
       panel.addEventListener('change', (e) => { const f = e.target.closest('.lb-fader'); if (f) rec(f.closest('.kit-strip').dataset.lb, false); });
     }
     const out = (n, k) => `<button class="pos-btn pos-${k} kit-out" data-out="${k}" title="${label(n)} → ${k === 'L' ? 'left main' : k === 'R' ? 'right main' : 'amp ' + k}">${k}</button>`;
+    const boost = (n, db) => `<button type="button" class="boost-btn boost-${db} lb-boost${db >= 20 ? ' boost-extreme' : ''}" data-db="${db}" title="${db >= 20
+      ? `Boost ${label(n)} by +${db} dB (~${db === 20 ? '10x' : '316x'} gain). DIAGNOSTIC: it will clip real signal. Use it to hear faint bleed.`
+      : `Boost ${label(n)} by +${db} dB. Click again to switch it off; one boost at a time.`}">+${db}</button>`;
     panel.innerHTML = `
       <div class="kit-head">
         <span class="kit-title">${extras.some(isAlt) ? 'EXTRA STEMS' : 'LALAL.AI STEMS'}</span>
@@ -138,8 +148,8 @@
             </div>
             <div class="pos-side-right">${out(n, 'P')}${out(n, 'R')}${out(n, 'B')}</div>
           </div>
-          <div class="pos-bottom-row">${out(n, 'D')}</div>
-          <div class="channel-buttons"><button class="mute-btn lb-mute" title="Mute ${label(n)}.">M</button></div>
+          <div class="pos-bottom-row">${boost(n, 5)}${boost(n, 10)}${out(n, 'D')}${boost(n, 20)}${boost(n, 50)}</div>
+          <div class="channel-buttons"><button class="mute-btn lb-mute" title="Mute ${label(n)}.">M</button><button class="solo-btn lb-solo" title="Solo ${label(n)}: everything that is not soloed goes silent, the six stems too.">S</button></div>
         </div>`).join('')}${greyed.map(n => `
         <div class="kit-strip lb-grey" style="opacity:.35;pointer-events:none;" title="${label(n)}: no signal in this song">
           <div class="fader-container"><div class="channel-header"><span class="channel-name">${label(n)}</span></div><div class="fader-value">no signal</div></div>
@@ -153,6 +163,8 @@
       const k = b.dataset.out, r = routes(n); st.routes[n] = r.includes(k) ? r.filter(x => x !== k) : r.concat(k); route(n);
     } else if (b.classList.contains('fader-preset')) { st.vol[n] = +b.dataset.pct / 100; apply(); rec(n, false); }
     else if (b.classList.contains('lb-mute')) { st.mute[n] = !st.mute[n]; apply(); rec(n, true); }
+    else if (b.classList.contains('lb-solo')) { solo[n] = !solo[n]; apply(); try { applyMixerVolumes(); updateClearAllSolosBtn(); } catch (e) {} }
+    else if (b.classList.contains('lb-boost')) { const db = +b.dataset.db; st.boost[n] = st.boost[n] === db ? 0 : db; apply(); }
     else return;
     save(); paint();
   }
@@ -185,6 +197,8 @@
       strip.querySelector('.fader-value').textContent = pct + '%';
       for (const b of strip.querySelectorAll('.fader-preset')) b.classList.toggle('active', +b.dataset.pct === pct);
       strip.querySelector('.lb-mute').classList.toggle('active', !!st.mute[n]);
+      strip.querySelector('.lb-solo').classList.toggle('active', !!solo[n]);
+      for (const b of strip.querySelectorAll('.lb-boost')) b.classList.toggle('latched', st.boost[n] === +b.dataset.db);
     }
   }
 
@@ -200,6 +214,7 @@
       }
     }
     if (!folder || !extras.length) return;
+    if (nodes) apply();                                     // a stem's solo or unsolo changes what the extras do
     if (!nodes || extras.some(n => !nodes[n])) {
       if (typeof audioCtx === 'undefined' || !audioCtx || typeof masterMerger === 'undefined' || !masterMerger) return;
       wire();
@@ -266,6 +281,10 @@
     if (folder && extras.length) build();
     apply(); for (const n of extras) route(n); paint();
   }
+  const soloing = () => !!folder && extras.some(n => solo[n]);
+  const muted = () => !!folder && extras.some(n => st.mute[n]);
+  const clearSolos = () => { const had = soloing(); for (const n of Object.keys(solo)) solo[n] = false; if (had) { apply(); paint(); } return had; };
+  const clearMutes = () => { const had = muted(); for (const n of Object.keys(st.mute)) st.mute[n] = false; if (had) { apply(); save(); paint(); } return had; };
   // THE TIMELINE (Bill 2026-12-11: "all faders should be the same"): an extras strip's fader and M ride the song's timeline as the
   // six stems do (INIT, fade events, mute; app.js applyFadeToStem asks this adapter). Its id there is extra_<name>. Level 0 is mute, 10 is 100%.
   const lvlOf = (n) => (st.mute[n] ? 0 : Math.max(0, Math.min(10, Math.round(vol(n) * 100) / 10)));
@@ -285,7 +304,7 @@
       apply(); paint();
     },
   };
-  window.lalalBank = { snapshot, put, src: (n) => (nodes && nodes[n] ? nodes[n].src : null), kitAllowed, el: (n) => els[n], state: () => ({ folder, extras: extras.slice(), greyed: greyed.slice(), dropped: dropped.slice(), vol: Object.assign({}, st.vol), info: info[folder] || null }), set: (n, v) => { st.vol[n] = v; apply(); paint(); } };
+  window.lalalBank = { snapshot, put, src: (n) => (nodes && nodes[n] ? nodes[n].src : null), gain: (n) => (nodes && nodes[n] ? nodes[n].fader.gain.value : null), soloing, muted, clearSolos, clearMutes, kitAllowed, el: (n) => els[n], state: () => ({ folder, extras: extras.slice(), greyed: greyed.slice(), dropped: dropped.slice(), vol: Object.assign({}, st.vol), info: info[folder] || null }), set: (n, v) => { st.vol[n] = v; apply(); paint(); } };
   requestAnimationFrame(levels);
   setInterval(() => { try { tick(); } catch (e) { console.warn('[lalal-bank]', e); } }, 100);
 })();

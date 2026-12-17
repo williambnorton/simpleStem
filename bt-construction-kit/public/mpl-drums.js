@@ -479,13 +479,26 @@ function mplDrumsLevel(chan, own, ignoreMute) {
     if (chan === 'drums' ? stemSolo && !ms.soloed.drums && !kitSolo : (stemSolo || kitSolo) && !ms.soloed[chan]) return 0;
   }
   const mine = (own == null ? chan === 'drums' : own) && mplFaderOn(chan);   // an MPL strip: its own MPL fader
-  return Math.max(0, +(mine ? mplVol[chan] : ms.volumes[chan]) || 0) / 0.8;
+  // The master slider scales the stems (stripGain = fader x master) and so scales the notes too (Bill 2026-12-04: "MPL playing
+  // comes out way louder than the snare channel, like it is 100% and ignoring the volumes"): 80% on the fader at master 100%
+  // plays the velocities as written.
+  return Math.max(0, +(mine ? mplVol[chan] : ms.volumes[chan]) || 0) / 0.8 * Math.min(1, currentMasterVolume);
 }
 /* where the song is and how fast it runs. The section looper plays from buffers on the audio
    clock and the stems' own playheads only trail it, so there the looper's clock is the one to read. */
+let mplFree = null;   // the clock that runs while the song is stopped and a row of the MPL Player loops on top
 function mplDrumsClock() {
   const ae = mplDrumsMaster();
-  if (!isPlaying || !ae) return null;
+  if (!ae) return null;
+  if (!isPlaying) {   // Bill 2026-12-04: the MPL Player is playable with the song stopped, from the playhead, at the song's own speed
+    if (!(mplDrums && mplLive.ov.length && mplDrumsStripOk())) { mplFree = null; return null; }
+    if (!mplFree) mplFree = { t0: performance.now(), p0: ae.currentTime || 0 };
+    const pos = mplFree.p0 + (performance.now() - mplFree.t0) / 1000;
+    const busy = mplLive.ov.some(o => o.b1 === Infinity) || Object.values(mplDrums.overlays || {}).some(pt => (pt.events || []).some(e => e.t + (e.len || 0) > pos - 0.05));
+    if (!busy) { mplFree = null; mplLive.ov.length = 0; return null; }   // the last loop has ended its cycle: the clock stops with it
+    return { pos, rate: 1, a: 0, L: 0, free: true };
+  }
+  mplFree = null;
   if (!mplDrumsActive && audioCtx && sectionLooperRange && Object.keys(loopBufferSources || {}).length) {
     const a = sectionLooperRange.startT, L = sectionLooperRange.endT - a, rate = loopPlaybackRate || 1;
     if (L > 0) {
@@ -523,7 +536,7 @@ function mplDrumsTick() {
   }
   for (const p of kp) targets.push({ id: 'k.' + p, strip: 'drums', kit: p, level: mplDrumsLevel('drums', null, true), part: mplExact.stems[p].part });
   for (const s of ovs) targets.push({ id: 'ov.' + s, strip: s, level: mplDrumsLevel(s, true), part: mplDrums.overlays[s], ov: true });   // heard with the stem, at the strip's level
-  const live = targets.filter(t => t.level > 0);
+  const live = targets.filter(t => t.level > 0 && (!c || !c.free || t.ov));   // with the song stopped only the loops on top sound
   if (!c || !live.length) { if (F.tag) mplDrumsCancel(); return; }
   const now = performance.now();
   let expect = F.pos0 + (now - F.perf0) * F.rate / 1000;
@@ -630,7 +643,7 @@ function mplDrumsWhere() {
 function mplDrumsBannerPaint() {
   const b = document.getElementById('mpl-drums-banner');
   if (!b) return;
-  const sends = mplSendsOn(), pl = mplPartsOn(), on = mplDrumsActive || mplDrumsStrip || sends.length > 0 || pl.length > 0;
+  const sends = mplSendsOn(), pl = mplPartsOn(), loops = mplLive.ov.filter(o => o.b1 === Infinity).length, on = mplDrumsActive || mplDrumsStrip || sends.length > 0 || pl.length > 0 || loops > 0;
   b.classList.toggle('show', on);
   if (!on || !mplDrums) return;
   const what = (mplDrums.name || 'the drum MPL') + (mplDrums.grade ? ' (grade ' + mplDrums.grade + ')' : '');
@@ -647,6 +660,7 @@ function mplDrumsBannerPaint() {
     if (both.length) bits.push(nm(both) + ' along with the ' + (both.length > 1 ? 'stems' : 'stem'));
     parts.push('MPL ' + (parts.length ? 'also plays' : 'plays') + ' ' + bits.join(' · ') + (pl.some(c => mplDrumsLevel(c, true) <= 0) ? ' (a part is SILENT: its fader is muted, down, or another strip is soloed)' : ''));
   }
+  if (loops) parts.push('MPL Player: ' + loops + (loops > 1 ? ' loops' : ' loop') + ' playing on top');
   parts.push(mplDrumsWhere(), mplDrumsF.sent + ' notes sent');
   if (mplDrumsStrip) parts.push(mplDrumsStripBoth ? 'click MPL+ to turn the MPL off' : 'press MPL again for the drum stem'); else if (mplDrumsActive) parts.push('click the 6 STEMS pill to return');
   else if (pl.length && !sends.length) parts.push(pl.every(c => mplParts[c] === 'both') ? 'click MPL to turn it off' : 'press MPL again for the stem');
@@ -852,10 +866,56 @@ function mplPartToggle(chan, both) {
 function mplPartOff(chan) {
   if (!mplParts[chan]) return;
   mplParts[chan] = false;
+  if (chan === 'vocals') mplLyricSpeakStop();
   mplDrumsCancelOne(chan);
   mplDrumsStemMute(false, chan);                            // the stem is back
   mplDrumsPillPaint(); mplDrumsBannerPaint();
 }
+
+/* SPOKEN LYRICS (Bill 2026-12-08): with the Vocals fader's MPL button on, each lyric line is spoken in the Mac's own voice
+   as it fires, whether or not the lyrics are shown. Plain speech: the voice does not follow the MPL notes (Bill 2026-12-08:
+   "forget the following the MPL in tone"). fireLyricLine calls this; a 'replace' line cuts the one before it, an 'append' line
+   queues behind it. Level follows the Vocals fader, M and S like the MPL part does. Only a voice installed on this Mac is used
+   (localService), so it works with no internet; with none, nothing is said. Silent while the song is stopped. */
+function mplLyricVoice() {
+  const vs = (window.speechSynthesis && window.speechSynthesis.getVoices()) || [];
+  const loc = vs.filter(v => v.localService);
+  const lang = (navigator.language || 'en-US').toLowerCase();
+  return loc.find(v => v.default && v.lang.toLowerCase().startsWith(lang.slice(0, 2))) || loc.find(v => v.lang.toLowerCase() === lang) || loc.find(v => v.lang.toLowerCase().startsWith(lang.slice(0, 2))) || null;
+}
+function mplLyricSpeak(text, mode) {
+  try {
+    const ss = window.speechSynthesis;
+    if (!ss || !mplParts.vocals || !isPlaying) return;
+    const vol = Math.min(1, mplDrumsLevel('vocals')), voice = mplLyricVoice();
+    if (!(vol > 0) || !voice) return;
+    if (mode === 'replace') ss.cancel();
+    const u = new SpeechSynthesisUtterance(String(text));
+    u.voice = voice; u.lang = voice.lang; u.volume = vol;
+    ss.speak(u);
+  } catch (e) {}
+}
+function mplLyricSpeakStop() { try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {} }
+setInterval(() => { try { const ss = window.speechSynthesis; if (ss && (ss.speaking || ss.pending) && (!isPlaying || !mplParts.vocals)) ss.cancel(); } catch (e) {} }, 500);
+
+/* STOP MPL (Bill 2026-12-08: "there is no way to stop the MPL playing now"): everything that plays MPL stops at once and its
+   strip goes back to its stem: the MPL Drums pill, the Drums strip's MPL, every strip's MPL part, the D sends, the kit pieces' own
+   transcriptions, every loop on top (MPL Player panel), the spoken lyric, and the notes already on their way. Edits to the rows
+   (M, S, levels, dropped rows) are left as they are: that is what Reset in the MPL Player panel is for. */
+function mplStopAll() {
+  try { if (mplDrumsActive) disengageMplDrums(); } catch (e) {}
+  try { mplDrumsStripOff(); } catch (e) {}
+  for (const c of mplPartsOn()) { try { mplPartOff(c); } catch (e) {} }
+  for (const c of mplSendsOn()) { try { mplSendOff(c); } catch (e) {} }
+  for (const p of Object.keys(mplKitMpl)) { try { mplKitPieceSet(p, 'off'); } catch (e) {} }
+  try { if (mplLive.ov.length) { mplLive.ov.length = 0; if (mplDrums && mplDrums.bank) mplDrumsRebuild(mplDrums.bank, false); } } catch (e) {}
+  try { mplGate = null; } catch (e) {}
+  try { mplDrumsCancel(); } catch (e) {}
+  try { mplLyricSpeakStop(); } catch (e) {}
+  try { mplDrumsPillPaint(); mplDrumsBannerPaint(); } catch (e) {}
+  try { showToast('MPL stopped: every strip is back on its stem'); } catch (e) {}
+}
+document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#mpl-stop-all')) mplStopAll(); });
 
 /* INPUT ROUTING — the MPL | STEM switch under OUTPUT ROUTING and INSTRUMENT ROUTING: every strip at once.
      MPL  — each strip whose MPL this song has plays it in place of its stem, exactly as its own MPL

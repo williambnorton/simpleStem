@@ -1085,6 +1085,7 @@ function currentPlaybackTime() {
   // is the active source, ITS element drives the playhead — the stems are
   // paused and would pin the needle at the old position.
   try {
+    if (typeof window.drumClockActive === 'function' && window.drumClockActive()) return window.drumClockSec();   // the drum machine's song clock (app.js)
     const src = (typeof window.activeSourceEl === 'function') ? window.activeSourceEl() : null;
     if (src && src.src) {
       if (!src.paused) return Math.max(0, (src.currentTime || 0) - offsetSec);
@@ -1116,8 +1117,10 @@ function seekAllAudioTo(seconds) {
   // Seek the active non-stems source too (drum machine / backing track),
   // so clicking the waveform scrubs whatever is actually sounding.
   try {
+    const drumClk = typeof window.drumClockActive === 'function' && window.drumClockActive();
+    if (drumClk) window.drumClockSeek(seconds);          // the loop keeps going; the song clock moves
     const src = (typeof window.activeSourceEl === 'function') ? window.activeSourceEl() : null;
-    if (src && src.src) {
+    if (!drumClk && src && src.src) {
       src.currentTime = Math.max(0, Math.min(seconds, src.duration || seconds));
     }
   } catch (e) {}

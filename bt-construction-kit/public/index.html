@@ -47,31 +47,18 @@
         <div class="search-box glass-input">
           <i data-lucide="search" class="search-icon"></i>
           <input type="text" id="song-search" placeholder="Search title, artist, key, BPM, or 'stems'" title="Search title, artist, key, BPM, or 'stems'. Return plays the song when only one is left." autocomplete="off">
-          <button id="clear-search" class="btn-icon" style="display: none;"><i data-lucide="x"></i></button>
-        </div>
-        <div class="search-box glass-input">
-          <i data-lucide="link" class="search-icon"></i>
-          <input type="text" id="yt-url" placeholder="Paste YouTube URL + Enter to ingest" title="Paste a YouTube video, playlist, or chaptered album URL and press Enter to add" autocomplete="off">
+          <button id="clear-search" class="btn-icon" title="Clear search" aria-label="Clear search" style="display: none;"><i data-lucide="x"></i></button>
         </div>
         <button id="btn-enqueue" class="add-yt-btn" style="display:none;" aria-hidden="true"><i data-lucide="plus"></i> Add</button>
-        <!-- Ingest tracker — shows status for URLs you just submitted.
-             pasted → librarian → queued → fetching → done.
-             Auto-polls every 4 s while a submission is active. Stays
-             visible until the song lands in the library, then fades. -->
-        <div id="ingest-tracker" class="ingest-tracker"></div>
-        <!-- Ingest events log (Bill 2026-10-19). Timestamped rows pulled
-             from /api/activity, filtered to category='ingest', so you can
-             SEE when a URL has moved through the pipeline. -->
-        <div id="ingest-events-log" class="ingest-events-log"></div>
       </div>
       <!-- Hidden filter controls preserve their IDs so legacy event listeners
            (filterLibrary etc.) don't crash. -->
       <div class="filter-controls" style="display:none;">
-        <button id="btn-filter-all" class="filter-btn active"></button>
-        <button id="btn-filter-stems" class="filter-btn"></button>
-        <button id="btn-filter-m4a" class="filter-btn"></button>
-        <select id="filter-key"><option value=""></option></select>
-        <select id="filter-bpm"><option value=""></option></select>
+        <button id="btn-filter-all" class="filter-btn active" aria-label="Show all songs" title="Show all songs"></button>
+        <button id="btn-filter-stems" class="filter-btn" aria-label="Show stem songs only" title="Show stem songs only"></button>
+        <button id="btn-filter-m4a" class="filter-btn" aria-label="Show stereo (m4a) songs only" title="Show stereo (m4a) songs only"></button>
+        <select id="filter-key" aria-label="Filter by key" title="Filter by key"><option value=""></option></select>
+        <select id="filter-bpm" aria-label="Filter by tempo" title="Filter by tempo"><option value=""></option></select>
       </div>
 
       <!-- Gig rollup — the unit you actually plan for. A gig contains 1-4
@@ -100,20 +87,14 @@
                views + the drop-down of the user's own setlists. The ONLY
                thing the operator sees up here. -->
           <div class="setlist-switcher-panel">
-            <input type="search" id="switcher-song-search" class="switcher-search"
-                   placeholder="Search a song in the library…"
-                   title="Jumps to the Library tab and filters the song list to matching rows.">
-            <!-- Jam (Bill 2026-10-31): opens the YouTube backing-track finder
-                 (jam.html) in its own tab. -->
-            <button type="button" id="jam-open-btn" class="jam-open-btn" title="Open a browser window showing YouTube backing tracks. Click one to preview it (Mac sound out); Play in Mark5 plays it as-is on strips 1–2, where Output Routing can send it to all six amps.">🎧 Browse for audio content</button>
             <div id="switcher-radio-grid" class="switcher-radio-grid" role="radiogroup" aria-label="Pick a setlist"></div>
             <select id="switcher-setlist-pick" class="switcher-setlist-pick" title="Your own setlists. Pick one to list it below (the last three picked stay listed, collapsed), or choose New setlist… to name and create one."></select>
           </div>
           <!-- Hidden gig controls kept for JS lookups; see note above. -->
           <div class="gig-side-controls hidden-gig-apparatus">
-            <select id="gig-picker" class="glass-select"></select>
+            <select id="gig-picker" class="glass-select" aria-label="Choose a gig or smart list" title="Choose a gig or smart list"></select>
             <button id="gig-rename-btn" class="btn-icon"><i data-lucide="pencil"></i></button>
-            <button id="gig-new-btn" class="btn-icon"><i data-lucide="plus"></i></button>
+            <button id="gig-new-btn" class="btn-icon" aria-label="New gig" title="New gig"><i data-lucide="plus"></i></button>
             <button id="gig-dup-btn" class="btn-icon"><i data-lucide="copy"></i></button>
             <button id="gig-del-btn" class="btn-icon" disabled><i data-lucide="trash-2"></i></button>
           </div>
@@ -144,6 +125,31 @@
 
       <!-- LoopList (Bill 2026-11-29): the ten most-looped sections, always in view. -->
       <div id="loop-bank" class="loop-bank"></div>
+
+      <!-- CURATION PANEL (Bill 2026-12-10): "Curation is a separate activity unrelated to live performance so I do not
+           want it cluttering the screen." Adding songs (paste a YouTube URL, its ingest progress, browse for audio
+           content) lives here, rolled up by default. The ids are unchanged, so the code that drives them still finds them. -->
+      <section class="curation-panel" id="curation-bank">
+        <div class="switcher-separator" title="Click to roll Curation up or down. Adding songs to the library; not needed during a performance."><span><i class="roll-caret">▾</i> Curation</span></div>
+        <div class="curation-body sidebar-inputs">
+        <div class="search-box glass-input">
+          <i data-lucide="link" class="search-icon"></i>
+          <input type="text" id="yt-url" placeholder="Paste YouTube URL + Enter to ingest" title="Paste a YouTube video, playlist, or chaptered album URL and press Enter to add" autocomplete="off">
+        </div>
+        <!-- Ingest tracker — shows status for URLs you just submitted.
+             pasted → librarian → queued → fetching → done.
+             Auto-polls every 4 s while a submission is active. Stays
+             visible until the song lands in the library, then fades. -->
+        <div id="ingest-tracker" class="ingest-tracker"></div>
+        <!-- Ingest events log (Bill 2026-10-19). Timestamped rows pulled
+             from /api/activity, filtered to category='ingest', so you can
+             SEE when a URL has moved through the pipeline. -->
+        <div id="ingest-events-log" class="ingest-events-log"></div>
+            <!-- Jam (Bill 2026-10-31): opens the YouTube backing-track finder
+                 (jam.html) in its own tab. -->
+            <button type="button" id="jam-open-btn" class="jam-open-btn" title="Open a browser window showing YouTube backing tracks. Click one to preview it (Mac sound out); Play in Mark5 plays it as-is on strips 1–2, where Output Routing can send it to all six amps.">🎧 Browse for audio content</button>
+        </div>
+      </section>
 
       <!-- Settings launcher (Bill 2026-10-19). The old Library Analytics
            rollup lived here crowding the sidebar during a gig. Moved
@@ -225,6 +231,7 @@
                    out — or, in red, why none are. -->
               <div id="mpl-drums-banner" class="drum-machine-banner mpl-drums-banner">
                 <i data-lucide="drum"></i> <span id="mpl-drums-banner-text">MPL Drums</span>
+                <button id="mpl-stop-all" type="button" style="margin-left:10px;padding:2px 10px;border:1px solid currentColor;border-radius:5px;background:transparent;color:inherit;font:600 12px system-ui,sans-serif;cursor:pointer" title="Stop the MPL: every loop, the drum MPL, every strip's MPL part and send go back to the stems, and any spoken lyric stops.">&#9632; Stop MPL</button>
               </div>
             </div>
             <div class="track-meta-right">
@@ -356,7 +363,7 @@
               <div class="player-timeline-container">
                 <div class="timeline-bar-wrapper">
                   <div id="timeline-tooltip" class="timeline-thumb-time">00:00</div>
-                  <input type="range" id="player-timeline" class="timeline-slider" value="0" min="0" max="100" step="0.1">
+                  <input type="range" id="player-timeline" class="timeline-slider" aria-label="Song position" value="0" min="0" max="100" step="0.1">
                   <div id="timeline-progress" class="timeline-fill"></div>
                 </div>
               </div>
@@ -469,7 +476,7 @@
               </div>
               <div class="speed-slider-wrapper">
                 <i data-lucide="turtle" class="speed-icon text-cyan"></i>
-                <input type="range" id="speed-slider" class="speed-slider" min="0.5" max="1.5" step="0.05" value="1">
+                <input type="range" id="speed-slider" class="speed-slider" aria-label="Playback speed" min="0.5" max="1.5" step="0.05" value="1">
                 <i data-lucide="rabbit" class="speed-icon text-green"></i>
               </div>
               <div class="speed-presets">
@@ -744,7 +751,7 @@ Use this button only when the Mac-side audio daemon is wedged (rare). The full r
                 <div class="fader-container">
                   <div class="channel-header"><span class="channel-icon text-pink"><i data-lucide="mic"></i></span><span class="channel-name">Vocals</span></div>
                   <div class="fader-track">
-                    <input type="range" id="fader-vocals" class="vertical-slider" min="0" max="1" step="0.01" value="0.8">
+                    <input type="range" id="fader-vocals" aria-label="Vocals level" class="vertical-slider" min="0" max="1" step="0.01" value="0.8">
                   </div>
                   <div class="fader-value" id="val-vocals">80%</div>
                   <div class="channel-buttons">
@@ -761,7 +768,7 @@ Use this button only when the Mac-side audio daemon is wedged (rare). The full r
                 <div class="fader-container">
                   <div class="channel-header"><span class="channel-icon text-green"><i data-lucide="drum"></i></span><span class="channel-name">Drums</span></div>
                   <div class="fader-track">
-                    <input type="range" id="fader-drums" class="vertical-slider" min="0" max="1" step="0.01" value="0.8">
+                    <input type="range" id="fader-drums" aria-label="Drums level" class="vertical-slider" min="0" max="1" step="0.01" value="0.8">
                   </div>
                   <div class="fader-value" id="val-drums">80%</div>
                   <div class="channel-buttons">
@@ -783,7 +790,7 @@ Use this button only when the Mac-side audio daemon is wedged (rare). The full r
                 <div class="fader-container">
                   <div class="channel-header"><span class="channel-icon text-blue"><i data-lucide="audio-waveform"></i></span><span class="channel-name">Bass</span></div>
                   <div class="fader-track">
-                    <input type="range" id="fader-bass" class="vertical-slider" min="0" max="1" step="0.01" value="0.8">
+                    <input type="range" id="fader-bass" aria-label="Bass level" class="vertical-slider" min="0" max="1" step="0.01" value="0.8">
                   </div>
                   <div class="fader-value" id="val-bass">80%</div>
                   <div class="channel-buttons">
@@ -801,7 +808,7 @@ Use this button only when the Mac-side audio daemon is wedged (rare). The full r
                 <div class="fader-container">
                   <div class="channel-header"><span class="channel-icon text-yellow"><i data-lucide="guitar"></i></span><span class="channel-name">Guitar</span></div>
                   <div class="fader-track">
-                    <input type="range" id="fader-guitar" class="vertical-slider" min="0" max="1" step="0.01" value="0.8">
+                    <input type="range" id="fader-guitar" aria-label="Guitar level" class="vertical-slider" min="0" max="1" step="0.01" value="0.8">
                   </div>
                   <div class="fader-value" id="val-guitar">80%</div>
                   <div class="channel-buttons">
@@ -819,7 +826,7 @@ Use this button only when the Mac-side audio daemon is wedged (rare). The full r
                 <div class="fader-container">
                   <div class="channel-header"><span class="channel-icon text-purple"><i data-lucide="piano"></i></span><span class="channel-name">Piano</span></div>
                   <div class="fader-track">
-                    <input type="range" id="fader-piano" class="vertical-slider" min="0" max="1" step="0.01" value="0.8">
+                    <input type="range" id="fader-piano" aria-label="Piano level" class="vertical-slider" min="0" max="1" step="0.01" value="0.8">
                   </div>
                   <div class="fader-value" id="val-piano">80%</div>
                   <div class="channel-buttons">
@@ -837,7 +844,7 @@ Use this button only when the Mac-side audio daemon is wedged (rare). The full r
                 <div class="fader-container">
                   <div class="channel-header other-click-header"><button id="click-trim-minus" class="strip-click-trim strip-click-trim-minus hover-glow" title="Click timing: shift every click 5ms EARLIER. ±60ms range. Persists per machine.">−</button><button id="btn-click-toggle" class="strip-click-btn hover-glow" title="CLICK TRACK on/off from the playhead. Toggling drops a 'click track on' / 'click track off' action into the song at the playhead, so the click replays with the song. Click audio plays on the DRUMS strip — the Drum fader/mute/solo/routing apply."><i data-lucide="alarm-clock"></i></button><span class="channel-name">?</span><button id="btn-count-in-toggle" class="strip-click-btn hover-glow" title="COUNT-IN: extend the click track to 4 beats BEFORE each click-track-on point (and before the song's first downbeat at song start), so the band comes in together. Saved per song."><i data-lucide="hash"></i></button><button id="click-trim-plus" class="strip-click-trim strip-click-trim-plus hover-glow" title="Click timing: shift every click 5ms LATER. ±60ms range. Persists per machine.">+</button></div>
                   <div class="fader-track">
-                    <input type="range" id="fader-other" class="vertical-slider" min="0" max="1" step="0.01" value="0.8">
+                    <input type="range" id="fader-other" aria-label="Other level" class="vertical-slider" min="0" max="1" step="0.01" value="0.8">
                   </div>
                   <div class="fader-value" id="val-other">80%</div>
                   <div class="channel-buttons">
@@ -1332,7 +1339,7 @@ Use this button only when the Mac-side audio daemon is wedged (rare). The full r
   <script src="app.js"></script>
   <script src="mpl-core.js?v=20261123b"></script>
   <script src="mac-kit.js?v=20261202a"></script>
-  <script src="mpl-drums.js?v=20261202a"></script>
+  <script src="mpl-drums.js?v=20261208d"></script>
   <script src="lalal-bank.js?v=20261211b"></script>
   <script src="strip-sources.js?v=20261207a"></script>
   <script src="kit-drums.js?v=20261211d"></script>
@@ -1340,10 +1347,10 @@ Use this button only when the Mac-side audio daemon is wedged (rare). The full r
   <script src="no-signal.js?v=20261211a"></script>
   <script src="clip-pad.js?v=20261130d"></script>
   <script src="drum-feel.js?v=20261201b"></script>
-  <script src="mpl-player.js?v=20261202b"></script>
+  <script src="mpl-player.js?v=20261208a"></script>
   <script src="drum-jam.js?v=20261202a"></script>
   <script src="drum-library.js?v=20261201a"></script>
-  <script src="drum-spiral.js?v=20261204c"></script>
+  <script src="drum-spiral.js?v=20261204d"></script>
   <script src="spiral-mpl.js?v=20261204c"></script>
   <script src="mic_listener.js"></script>
   

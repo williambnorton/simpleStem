@@ -6,13 +6,15 @@
 //   - MPL: which strips and pieces are switched to MPL, the MPL fader levels and MPL tracks
 // A song that has never been saved starts from the default setup (songMixDefault). The stems' levels and mutes
 // also live on the timeline (INIT and the fade markers), which goes on steering them while
-// the song plays; that is why they do not count towards the unsaved-changes dot here.
+// the song plays; so they count towards the unsaved-changes dot only once you move one yourself (mixStemsTouched).
 //
 // LOOPER (Bill 2026-11-30): "during a loop, I may drop instruments as part of play, not to be
 // permanent to the song." The strips are noted when the LOOPER goes on and put back when it
 // goes off; while it is on, the dot and SAVE see the strips as they were before the loop.
 const MIX_STEMS = ['vocals', 'drums', 'bass', 'guitar', 'piano', 'other'];
 let mixBase = null;         // the song the baseline belongs to
+let mixBaselineFull = null; // the same, with the stems' levels and mutes too (only compared once you have moved one)
+let mixStemsTouched = false; // you moved a stem fader or mute yourself since the song loaded or saved (the timeline's own moves do not count)
 let mixBaseline = null;     // the saved (or as-loaded) settings the unsaved dot compares with; null: not settled yet
 let mixPendingMpl = null;   // { base, mpl }: saved MPL switches waiting for the song's MPL (and a first click)
 let mixWasDirty = false;
@@ -87,7 +89,7 @@ function songMixSnapshot() {
     };
     mpl.pieces[id] = pend ? pend.pieces[id] : mplKitPieceMode(id);
   }
-  return { v: 1, stems, kit: { on: !!kit.on, pieces }, output: { mode: swirlAll ? 'normal' : outputMode, flipped: !!outputFlipped }, extras: mixExtrasSnap(), mpl };
+  return { v: 1, stems, kit: { on: !!kit.on, pieces }, output: { mode: swirlAll ? 'normal' : outputMode, flipped: !!outputFlipped }, extras: mixExtrasSnap(), mpl, lyrics: { show: !lyricsState.playbackOff } };
 }
 // What the unsaved dot looks at: everything but the stems' levels and mutes (the timeline's).
 function mixDirtyView(m) {
@@ -103,9 +105,16 @@ function mixDirtyView(m) {
 // What belongs to the song right now: the strips, or during a loop the strips from before it.
 function songMixStored() { return mixLoopSnap || songMixSnapshot(); }
 function songMixDirty() {
-  return mixBaseline !== null && mixBase === automationCurrentBase && mixDirtyView(songMixStored()) !== mixBaseline;
+  if (mixBaseline === null || mixBase !== automationCurrentBase) return false;
+  const m = songMixStored();
+  return mixDirtyView(m) !== mixBaseline || (mixStemsTouched && JSON.stringify(m) !== mixBaselineFull);
 }
-function songMixSaved() { mixBaseline = mixDirtyView(songMixStored()); mixWasDirty = false; }
+// A hand on the stem faders or the mute buttons (2026-12-09): "all fader state should be saved with the song, both first
+// and second row". The timeline steers these two while the song plays, so only your own (trusted) clicks and drags count.
+document.addEventListener('input', (e) => { if (e.isTrusted && e.target.closest && e.target.closest('#mixer-container')) mixStemsTouched = true; }, true);
+document.addEventListener('click', (e) => { if (e.isTrusted && e.target.closest && e.target.closest('#mixer-container')) mixStemsTouched = true; }, true);
+function mixBaselineSet() { const m = songMixStored(); mixBaseline = mixDirtyView(m); mixBaselineFull = JSON.stringify(m); mixStemsTouched = false; }
+function songMixSaved() { mixBaselineSet(); mixWasDirty = false; }
 function songMixLoopStart() { if (!mixLoopSnap) mixLoopSnap = songMixSnapshot(); }
 function songMixLoopEnd() {
   const m = mixLoopSnap;
@@ -128,19 +137,22 @@ function songMixDefault() {
   for (const p of KIT_PIECES) { m.kit.pieces[p.id].mute = false; m.kit.pieces[p.id].solo = false; m.kit.pieces[p.id].label = ''; }
   m.extras = {};
   m.output = { mode: 'normal', flipped: false };
+  m.lyrics = { show: false };
   return m;
 }
+function lyricsShowSet(show) { lyricsState.playbackOff = !show; _renderLyricDisplay(); }
 // A song has loaded: `mix` is what SAVE stored for it, or null.
 function songMixApply(mix, base) {
-  mixBase = base; mixBaseline = null; mixPendingMpl = null; mixWasDirty = false;
+  mixBase = base; mixBaseline = null; mixStemsTouched = false; mixPendingMpl = null; mixWasDirty = false;
   for (const s of MIX_STEMS) delete mixLabels[s];           // the strip names are the song's: another song starts from the stems' names
   mixLabelPaint();
   mixFresh = null;
-  if (!mix || mix.v !== 1) { mixPut(songMixDefault()); mixFresh = base; return; }      // never saved: the default setup
+  if (!mix || mix.v !== 1) { mixPut(songMixDefault()); mixFresh = base; lyricsShowSet(false); return; }      // never saved: the default setup
   mixPut(mix);
+  lyricsShowSet(!!(mix.lyrics && mix.lyrics.show));            // the Show/Hide Lyrics button as SAVE left it
   // the MPL switches go on once the song's MPL has loaded (songMixMplTry)
   mixPendingMpl = { base, mpl: mix.mpl };
-  mixBaseline = mixDirtyView(songMixSnapshot());
+  mixBaselineSet();
 }
 // Set the strips from a mix: everything but the MPL switches.
 function mixPut(mix) {
@@ -212,7 +224,7 @@ function songMixMplTry() {
   if (!window.__hadUserGesture || mplDrumsF.lastFolder !== p.base || mplDrumsF.loading) return;
   mixPendingMpl = null;
   mixMplSet(p.mpl);
-  mixBaseline = mixDirtyView(songMixStored());              // a switch this song has no MPL for is not a change of yours
+  mixBaselineSet();                                         // a switch this song has no MPL for is not a change of yours
 }
 setInterval(() => {
   try {
@@ -227,7 +239,7 @@ setInterval(() => {
         mplFaderPaint();
       }
       mixFresh = null;
-      mixBaseline = mixDirtyView(songMixStored());
+      mixBaselineSet();
       return;
     }
     const d = songMixDirty();

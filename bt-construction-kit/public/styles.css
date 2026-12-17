@@ -6098,7 +6098,7 @@ body.server-stale .player-active:hover::after {
    setlist is the one playing, the row glows green and the play icon flips
    to pause (toggles the master player play/pause). */
 .gig-setlist-transport {
-  display: flex; align-items: center; gap: 4px;
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px;
   margin-bottom: 6px;
   padding: 4px 2px;
   border-radius: 6px;
@@ -6117,12 +6117,18 @@ body.server-stale .player-active:hover::after {
    they're easier to hit and visually anchor the strip. ⏮ and ⏭ stay
    compact since they're secondary skip buttons. */
 .gig-setlist-transport .ss-tr-play,
-.gig-setlist-transport .ss-tr-stop { width: 44px; }
+.gig-setlist-transport .ss-tr-stop { width: 34px; }
+.gig-setlist-transport .ss-tr-prev,
+.gig-setlist-transport .ss-tr-next { width: 22px; }
+.gig-setlist-transport .ss-tr-prev { margin-left: auto; }     /* the buttons sit in the middle, the autoplay box hugs the right edge */
+.ss-tr-auto { margin-left: auto; padding-left: 8px; display: inline-flex; align-items: center; gap: 2px; font-size: 10px; color: var(--text-muted); cursor: pointer; white-space: nowrap; user-select: none; }
+.ss-tr-auto input { margin: 0; width: 12px; height: 12px; cursor: pointer; }
+.ss-tr-info { flex: 0 0 100%; display: flex; justify-content: center; align-items: center; gap: 8px; }
+.gig-setlist-transport:not(.playing) .ss-tr-info { display: none; }
 .gig-setlist-transport .ss-tr i { width: 13px; height: 13px; }
 .gig-setlist-transport .ss-tr:hover { color: var(--text-main); border-color: var(--border-active); }
 .gig-setlist-transport.playing .ss-tr-play { background: var(--color-green); color: #fff; border-color: #2e8b57; }
 .gig-setlist-transport .ss-tr-pos {
-  margin-left: auto;
   font-size: 0.7rem; color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -6134,8 +6140,6 @@ body.server-stale .player-active:hover::after {
 .ss-tr-remain {
   font: 700 11px 'SF Mono', Menlo, monospace;
   color: #00e676;
-  margin-left: 6px;
-  min-width: 58px;
 }
 .sls-row.playing {
   border: 3px solid #00e676 !important;
@@ -6296,6 +6300,7 @@ body.server-stale .player-active:hover::after {
 .sls-row .sls-del {
   background: transparent; border: none; color: var(--text-dim); cursor: pointer;
   padding: 0 4px; font-size: 14px;
+  min-width: 26px; min-height: 26px;   /* a finger-sized target: the old 16 px one sat between rows that are dragged */
 }
 .sls-row .sls-del:hover { color: var(--color-red); }
 .sls-row.sls-drag { opacity: 0.4; }
@@ -7435,7 +7440,7 @@ body.gig-mode .variant-chip:not(.chip-cached):not(.chip-drumloop) { display: non
   box-shadow: 0 0 14px rgba(46, 204, 113, 0.75), inset 0 0 12px rgba(46, 204, 113, 0.4);
 }
 /* LOOPER on: the same frame round the LOOPER pane and round the LoopList button of the loop that is on (paintLooperBorders) */
-.looper-card.looper-on, .loop-seam-panel.looper-on, .loop-bank-btn.loop-playing {
+.looper-card.looper-on, .loop-seam-panel.looper-on, .looper-dash.looper-on, .loop-bank-btn.loop-playing {
   outline: 5px solid #2ecc71; outline-offset: -5px;
   box-shadow: 0 0 14px rgba(46, 204, 113, 0.75), inset 0 0 12px rgba(46, 204, 113, 0.4);
 }
@@ -9324,6 +9329,46 @@ body.gig-mode .variant-chip:not(.chip-cached):not(.chip-drumloop) { display: non
 /* playlist entries whose video is not in the library: out of sight, counted in one line under the list (2026-11-27) */
 .sls-row.sls-unfetched { display: none; }
 .sls-unfetched-note { margin: 4px 6px 2px; font-size: 10.5px; font-style: italic; color: var(--text-dim); cursor: help; }
+
+/* LALAL.AI stems in use: light orange console (beats the mint of .xr18-connected) */
+.mixer-console.stems-lalal,
+.mixer-console.xr18-connected.stems-lalal {
+  background: #ffe2c2 !important;          /* light orange */
+  border-color: #d9822b !important;
+}
+
+/* Premium LALAL.AI stems in use: the back of the play badge in the library row is filled amber */
+.song-row .play-row-btn.lalal-stems,
+.song-row.active .play-row-btn.lalal-stems {
+  background: #ffc46b !important;
+  color: #5a2d00 !important;
+  border-color: #d9822b !important;
+}
+
+/* UNSOLO / UNMUTE (Bill 2026-12-04: hard to see while active, on the light green / orange console): while there is something to
+   clear they are solid, with dark / white text and a ring; idle ones stay dim. */
+.clear-solos-btn:not(.idle) {
+  background: #f1c40f; color: #3a2c00; border-color: #a07f00;
+  box-shadow: 0 0 0 2px rgba(241, 196, 15, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+.clear-solos-btn:not(.idle):hover { background: #ffd83a; }
+.clear-mutes-btn:not(.idle) {
+  background: #e74c3c; color: #fff; border-color: #a93226;
+  box-shadow: 0 0 0 2px rgba(231, 76, 60, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+.clear-mutes-btn:not(.idle):hover { background: #ff6352; }
+
+/* Roll up (Bill 2026-12-10): System Setlists and the LoopList fold to their header line like a setlist does. */
+.switcher-separator { cursor: pointer; user-select: none; }
+.switcher-separator .roll-caret { display: inline-block; font-style: normal; transition: transform 0.18s ease; }
+#switcher-radio-grid[data-rolled="true"] .switcher-cell,
+#loop-bank[data-rolled="true"] .loop-bank-btn,
+#loop-bank[data-rolled="true"] .loop-bank-empty,
+#curation-bank[data-rolled="true"] .curation-body { display: none; }
+#switcher-radio-grid[data-rolled="true"] .roll-caret,
+#loop-bank[data-rolled="true"] .roll-caret,
+#curation-bank[data-rolled="true"] .roll-caret { transform: rotate(-90deg); }
+#curation-bank { margin: 4px 0; }
 
 /* a song with no INIT: the INIT button asks for attention (2026-12-10) */
 #midi-btn-init-state.needs-init { outline: 2px solid #e0a030; outline-offset: 1px; }

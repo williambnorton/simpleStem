@@ -1530,7 +1530,7 @@ async function renderLoopBank() {
   } catch (e) {}
   loops = loops.filter(l => findMergedForBase(l.base)).sort((a, b) => loopPlayedSec(b) - loopPlayedSec(a)).slice(0, 20);      // Bill 2026-12-02: "I want 20 loops"
   prefetchSetlistStems(loops.map(l => l.base));      // a LoopList button then starts from memory
-  bank.innerHTML = '<div class="switcher-separator"><span>LoopList</span></div>' +
+  bank.innerHTML = '<div class="switcher-separator" title="Click to roll the LoopList up or down"><span><i class="roll-caret">▾</i> LoopList</span></div>' +
     (loops.length ? '' : '<div class="loop-bank-empty">No loops counted yet. Switch the LOOPER on while a song plays.</div>');
   for (const l of loops) {
     const song = findMergedForBase(l.base).title || '';
@@ -1605,6 +1605,58 @@ async function armLooperWhenPlaying(base, loop) {
     }
   }, 50);
 }
+// THE DRUM SPIRAL IN THE PLAYER (Bill 2026-12-04): "the loop that is playing forces the browser to the song and the loop playing
+// in the song in the visualizer. so I could go up and unmute or add solo the bass line, it would fit because all instruments
+// share the same timeline". The song loads in the player, the LOOPER takes t..t1 (the spiral's four bars), and every strip but
+// Drums is muted: the meters, the visualizer and the strips' buttons all work, and a strip unmuted joins in time. The mutes
+// are the LOOPER's, not the song's: they go back when the LOOPER goes off (song-mix.js). Resolves true once it is looping.
+async function spiralPlayerLoop(base, t, t1) {
+  const token = ++loopArmToken;
+  try { initAudioCtx(); } catch (e) {}
+  const m = findMergedForBase(base); if (!m) return false;
+  try { ensurePlayerVisible(); } catch (e) {}
+  if (sectionLooperActive) toggleSectionLooper();                    // off: the strips come back as the song has them
+  // Only the Drums strip may ever sound (Bill 2026-12-04: "i heard other stems creeping in just before playing"):
+  // the other strips are muted BEFORE the song plays, so a song that has to load loads paused, is muted, then plays.
+  if (!window.spiralSavedMutes) window.spiralSavedMutes = { base, muted: Object.assign({}, mixerState.muted) };
+  const click = (id) => { const b = document.getElementById(id); if (b) b.click(); };
+  const soloOnlyDrums = () => { for (const chan of CHANNELS) { if (chan === 'drums') { if (mixerState.muted.drums) click('mute-drums'); } else if (!mixerState.muted[chan]) click('mute-' + chan); } };
+  const same = currentSong && currentSong.folderName === base;
+  if (same) { soloOnlyDrums(); if (isPlaying) seekAllAudioTo(t + 0.02); else { seekAllAudioTo(t + 0.02); await togglePlayPause(); } }
+  else {
+    loadSong(setlistPlayVariant(m), { autoplay: false, resumeAt: t + 0.02 });
+    const tl = Date.now();
+    while (!(currentSong && currentSong.folderName === base && document.getElementById('mute-bass') && !_clickInProgress)) {
+      if (token !== loopArmToken || Date.now() - tl > 15000) return false;
+      await new Promise(r => setTimeout(r, 50));
+    }
+    await automationLoading;
+    if (token !== loopArmToken) return false;
+    soloOnlyDrums();
+    if (!isPlaying) await togglePlayPause();
+  }
+  const t0 = Date.now();
+  for (;;) {
+    if (token !== loopArmToken) return false;                        // another arc, or another LoopList button, took over
+    if (Date.now() - t0 > 15000) return false;
+    if (!_clickInProgress && isPlaying && automationCurrentBase === base && (window.songBeatGrid || Date.now() - t0 > 8000)) break;
+    await new Promise(r => setTimeout(r, 50));
+  }
+  const at = currentPlayheadSec();
+  if (at < t - 1 || at > t1 - 0.1) seekAllAudioTo(t + 0.02);
+  toggleSectionLooper({ startT: t, endT: t1, color: null, firstIdx: 0, sections: 1 });
+  if (!sectionLooperActive) return false;
+  soloOnlyDrums();
+  return true;
+}
+// The spiral's Stop: the LOOPER off (the strips come back) and the song paused.
+async function spiralPlayerStop() {
+  loopArmToken++;
+  if (sectionLooperActive) toggleSectionLooper();
+  const sv = window.spiralSavedMutes; window.spiralSavedMutes = null;
+  if (sv && currentSong && currentSong.folderName === sv.base) for (const chan of CHANNELS) { if (!!mixerState.muted[chan] !== !!sv.muted[chan]) { const bt = document.getElementById('mute-' + chan); if (bt) bt.click(); } }
+  if (isPlaying) { try { await togglePlayPause(); } catch (e) {} }
+}
 // Each whole trip round the LOOPER's section is counted for the LoopList.
 function noteLoopCycles(n) {
   const r = sectionLooperRange;
@@ -1667,7 +1719,8 @@ function renderSetlistSwitcher(gigs, manualSetlists, playlistSetlists) {
     if (b.kind === 'separator') {
       const sep = document.createElement('div');
       sep.className = 'switcher-separator';
-      sep.innerHTML = '<span>System setlists</span>';
+      sep.innerHTML = '<span><i class="roll-caret">▾</i> System setlists</span>';
+      sep.title = 'Click to roll the system setlists up or down';
       grid.appendChild(sep);
       continue;
     }
@@ -1708,9 +1761,23 @@ function renderSetlistSwitcher(gigs, manualSetlists, playlistSetlists) {
   }
 }
 
+// ROLL UP (Bill 2026-12-10): System Setlists, the LoopList and Curation roll up and down like a setlist. They start rolled
+// up every time the page opens (the setlist is the one that starts unrolled); a click opens one for the session.
+function wireRollUp(el) {
+  if (!el || el.dataset.rollWired) return;
+  el.dataset.rollWired = '1';
+  el.dataset.rolled = 'true';
+  el.addEventListener('click', (e) => {
+    if (!e.target.closest('.switcher-separator')) return;
+    el.dataset.rolled = el.dataset.rolled === 'true' ? 'false' : 'true';
+  });
+}
 function wireSwitcherOnce() {
   if (_switcherWired) return;
   _switcherWired = true;
+  wireRollUp(document.getElementById('switcher-radio-grid'));
+  wireRollUp(document.getElementById('loop-bank'));
+  wireRollUp(document.getElementById('curation-bank'));
 
   // Search box: jump the user to the Library tab and inject their query
   // into the real song-search input, reusing all existing library filtering.
@@ -1829,8 +1896,8 @@ async function loadActiveGig(slug) {
         activeSetlistIdx = savedIdxSyn;
       }
       activeSetlistIdx = Math.min(activeSetlistIdx, activeGig.setlists.length - 1);
-      // The user's own setlists start as collapsed bars; a built-in view opens.
-      openSetlistIdxs = slug === MANUAL_SETLISTS_GIG_SLUG ? new Set() : new Set([activeSetlistIdx]);
+      // The setlist starts unrolled (Bill 2026-12-10), the user's own ones too.
+      openSetlistIdxs = new Set([activeSetlistIdx]);
       try { localStorage.setItem(GIG_ACTIVE_SLUG_KEY, slug); } catch (e) {}
       renderGigSidebar();
       // Cache-first contract: kick off the stem prefetcher on EVERY gig
@@ -1971,7 +2038,12 @@ function playGigSetlistFromStart(setlistIdx) {
   advanceGigSetlistPlayback();
 }
 
-function advanceGigSetlistPlayback() {
+// SETLIST AUTOPLAY (Bill 2026-12-10): when a song ends, the next one in the setlist is loaded and, with autoplay on,
+// started. With it off the next song is only loaded and waits for Play. A click on a row, the transport buttons and
+// the first Play always start the song; the box governs the automatic move at the end of a song.
+const SETLIST_AUTOPLAY_KEY = 'simpleStem.setlistAutoplay';
+let setlistAutoplay = (() => { try { return localStorage.getItem(SETLIST_AUTOPLAY_KEY) !== '0'; } catch (e) { return true; } })();
+function advanceGigSetlistPlayback(opts) {
   if (gigPlayingSetlistIdx == null) return;
   const sl = activeGig && activeGig.setlists[gigPlayingSetlistIdx];
   if (!sl) { stopGigSetlistPlayback(); return; }
@@ -1980,7 +2052,7 @@ function advanceGigSetlistPlayback() {
     stopGigSetlistPlayback();
     return;
   }
-  loadGigSetlistSong(gigPlayingSetlistIdx, nextIdx);
+  loadGigSetlistSong(gigPlayingSetlistIdx, nextIdx, { autoplay: (opts && opts.auto) ? setlistAutoplay : true });
 }
 
 function gigSetlistJump(setlistIdx, delta) {
@@ -2020,7 +2092,7 @@ function gigSetlistPrev(setlistIdx) {
   gigSetlistJump(setlistIdx, -1);
 }
 
-function loadGigSetlistSong(setlistIdx, songIdx) {
+function loadGigSetlistSong(setlistIdx, songIdx, opts) {
   const sl = activeGig.setlists[setlistIdx];
   const entry = sl && sl.songs[songIdx];
   if (!entry) { stopGigSetlistPlayback(); return; }
@@ -2042,7 +2114,7 @@ function loadGigSetlistSong(setlistIdx, songIdx) {
     localStorage.setItem(LAST_SONG_BASE_KEY, entry.song_base);
   } catch (e) {}
   ensurePlayerVisible();
-  loadSong(setlistPlayVariant(merged), { autoplay: true });
+  loadSong(setlistPlayVariant(merged), { autoplay: !(opts && opts.autoplay === false) });
   renderGigSidebar();
 }
 
@@ -2460,9 +2532,16 @@ function renderOneGigSetlist(sl, idx) {
     <button class="ss-tr ss-tr-stop" title="Stop"><i data-lucide="square"></i></button>
     <button class="ss-tr ss-tr-play" title="Play this setlist from the start"><i data-lucide="${isPlayingThisSetlist ? 'pause' : 'play'}"></i></button>
     <button class="ss-tr ss-tr-next" title="Next song"><i data-lucide="skip-forward"></i></button>
-    <span class="ss-tr-remain" title="Time remaining in this set: rest of the current song from the playhead + every song after it">${isPlayingThisSetlist ? '' : ''}</span>
-    <span class="ss-tr-pos">${isPlayingThisSetlist && gigPlayingSongIdx != null ? `${gigPlayingSongIdx + 1} / ${sl.songs.length}` : ''}</span>
+    <label class="ss-tr-auto" title="Checked: when a song ends, the next song in the setlist starts playing by itself. Unchecked: the next song is loaded and waits for Play."><input type="checkbox" class="ss-tr-auto-cb"${setlistAutoplay ? ' checked' : ''}><span>autoplay</span></label>
+    <span class="ss-tr-info"><span class="ss-tr-remain" title="Time remaining in this set: rest of the current song from the playhead + every song after it">${isPlayingThisSetlist ? '' : ''}</span>
+    <span class="ss-tr-pos">${isPlayingThisSetlist && gigPlayingSongIdx != null ? `${gigPlayingSongIdx + 1} / ${sl.songs.length}` : ''}</span></span>
   `;
+  transport.querySelector('.ss-tr-auto').addEventListener('click', e => e.stopPropagation());
+  transport.querySelector('.ss-tr-auto-cb').addEventListener('change', e => {
+    setlistAutoplay = !!e.target.checked;
+    try { localStorage.setItem(SETLIST_AUTOPLAY_KEY, setlistAutoplay ? '1' : '0'); } catch (err) {}
+    document.querySelectorAll('.ss-tr-auto-cb').forEach(cb => { cb.checked = setlistAutoplay; });     // every open setlist shows the same box
+  });
   transport.querySelector('.ss-tr-play').addEventListener('click', e => {
     e.stopPropagation();
     if (isPlayingThisSetlist) togglePlayPause();
@@ -3838,6 +3917,21 @@ async function fetchIngestTitle(videoId, url) {
     renderIngestTracker();
   } catch (e) {}
 }
+// Light orange console when any stem in use is LALAL.AI's (stems_from.json); the usual light green otherwise.
+async function tintMixerForLalal(song) {
+  const wrap = document.getElementById('mixer-container');
+  if (!wrap) return;
+  const base = song && (song.folderName || song.base);
+  wrap.classList.remove('stems-lalal');
+  if (!base) return;
+  const get = (f) => fetch('/api/audio/stems/' + encodeURIComponent(base) + '/' + f, { cache: 'no-store' })
+    .then(r => (r.ok && /json/.test(r.headers.get('content-type') || '') ? r.json() : null)).catch(() => null);
+  const [sf, bank] = await Promise.all([get('stems_from.json'), get('lalal_bank.json')]);
+  const lalal = (sf && Object.values(sf.stems || sf).some(v => v === 'lalal')) || (bank && bank.stemmer === 'lalal');
+  const cur = currentSong && (currentSong.folderName || currentSong.base);
+  if (lalal && cur === base) wrap.classList.add('stems-lalal');
+}
+
 function loadSongByBase(base, autoplay) {
   const v = (songLibrary || []).find(s => s && s.type === 'stems' && s.folderName === base);
   if (!v) { showToast('That song isn\'t in the library list yet — try again in a moment.'); return false; }
@@ -4796,6 +4890,7 @@ function renderLibrary() {
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
     checkbox.className = 'song-checkbox';
+    checkbox.setAttribute('aria-label', 'Select ' + (merged.title || 'song') + (merged.artist ? ' by ' + merged.artist : ''));
     const stemsVarForBatch = merged.variants.find(v => v.type === 'stems');
     const songBaseForBatch = stemsVarForBatch && stemsVarForBatch.folderName;
     // Checkbox is pure batch-select marker.
@@ -4837,7 +4932,7 @@ function renderLibrary() {
     // Orange ring on the play circle: song has pasted lyrics.
     const hasLyrics = !!(stemsVarForStar && stemsVarForStar.lyrics && String(stemsVarForStar.lyrics).trim());
     titleCell.innerHTML = `
-      <button class="play-row-btn${hasLyrics ? ' has-lyrics' : ''}" title="${hasLyrics ? 'Play stems — lyrics pasted' : 'Play stems'}"><i data-lucide="play"></i></button>
+      <button class="play-row-btn${hasLyrics ? ' has-lyrics' : ''}${stemsVarForStar && stemsVarForStar.lalal ? ' lalal-stems' : ''}" title="${(hasLyrics ? 'Play stems — lyrics pasted' : 'Play stems') + (stemsVarForStar && stemsVarForStar.lalal ? ' · Premium LALAL.AI stems' : '')}"><i data-lucide="play"></i></button>
       ${favStarHTML}
       <span>${escapeHtml(merged.title)}${isFav ? ' <span class="song-fav-inline" title="Favorite">★</span>' : ''}${freshPillHTML}</span>
     `;
@@ -5483,6 +5578,14 @@ async function openSongMenu(base, merged) {
       </div>
 
       <div class="song-modal-section">
+        <label class="song-modal-label">Re-stem with LALAL.AI — queue this song (spends nothing until a LALAL.AI run is started):</label>
+        <div class="song-modal-url-row">
+          <button class="btn-secondary song-lalal-btn">Queue LALAL.AI stems</button>
+        </div>
+        <div class="song-lalal-note song-modal-note"></div>
+      </div>
+
+      <div class="song-modal-section">
         <details><summary>All metadata</summary>
           <div class="song-modal-artifacts">stems: ${escapeHtml(stemsList)}<br>kit pieces: ${escapeHtml(kitList)}<br>original stereo (SOURCE): ${escapeHtml(srcSize)}</div>
           <table class="song-modal-table">${metaRows}</table>
@@ -5525,6 +5628,25 @@ async function openSongMenu(base, merged) {
       note.textContent = d.note || 'Queued. The Librarian (mini) downloads it; the song then waits for Logic Pro stemming and keeps its present stems until then.';
       fetchLibrary();
     } catch (e) { note.textContent = `Error: ${e.message}`; }
+  });
+
+  // Queue for LALAL.AI re-stemming (Bill 2026-12-04). Files a request only; the run that spends minutes is started separately.
+  const lalalBtn = overlay.querySelector('.song-lalal-btn');
+  const lalalNote = overlay.querySelector('.song-lalal-note');
+  const lalalShow = (d) => {
+    lalalNote.textContent = d.note || (d.done ? 'A LALAL.AI set is on file (STEMMERS/lalal/).' : d.queued ? 'Queued for LALAL.AI stems.' : d.ready ? '' : 'Not available: the song needs its source and stems in the cache.');
+    lalalBtn.disabled = !!(d.done || d.queued || !d.ready);
+  };
+  fetch(`/api/song/${encodeURIComponent(base)}/lalal`).then(r => r.json()).then(lalalShow).catch(() => {});
+  lalalBtn.addEventListener('click', async () => {
+    lalalBtn.disabled = true;
+    try {
+      const r = await fetch(`/api/song/${encodeURIComponent(base)}/lalal-queue`, { method: 'POST' });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'failed');
+      lalalShow(d);
+      showToast('Queued for LALAL.AI stems');
+    } catch (e) { lalalNote.textContent = `Error: ${e.message}`; lalalBtn.disabled = false; }
   });
 
   // Delete — two-click confirm: first click arms it, second click within 4s
@@ -7315,6 +7437,7 @@ function formatTimeMMSS(secs) {
 }
 
 function activeDurationSec() {
+  if (drumMachineActive) return songDurationSec();      // the song's length, not the loop's
   const src = (typeof activeSourceEl === 'function') ? activeSourceEl() : null;
   if (src && isFinite(src.duration) && src.duration > 0) return src.duration;
   for (const ch of CHANNELS) {
@@ -9451,6 +9574,7 @@ function loadSong(song, opts) {
     els.trackType.textContent = 'STEMS';
     els.trackType.className = 'badge';
     els.mixerContainer.style.display = 'block';
+    tintMixerForLalal(song);
 
     document.querySelectorAll('.channel-strip').forEach(c => c.style.display = 'grid');
 
@@ -9869,7 +9993,7 @@ function handleMasterTrackEnded() {
 
     // Gig setlist auto-advance: if we're in setlist-playback mode, jump to
     // the next song in that setlist.
-    if (gigPlayingSetlistIdx != null) advanceGigSetlistPlayback();
+    if (gigPlayingSetlistIdx != null) advanceGigSetlistPlayback({ auto: true });
   }
 }
 
@@ -10141,14 +10265,53 @@ let drumMachineUrl   = null;     // currently-selected URL (set by refresh)
 let drumMachineFile  = null;     // currently-selected filename
 let drumMachineAlternates = [];  // alternates for the right-click menu
 
+// DRUM MACHINE SONG CLOCK (Bill 2026-12-10). The pattern is a short loop that wraps every few seconds, so its own
+// currentTime says nothing about where the song is. While the drum machine is the source this clock counts song time
+// from the start (it runs while the loop plays, holds on pause, goes back to 0 on stop or ⏮). The timeline lane, the
+// dispatcher that replays the Drums strip's saved fader and mute moves, the recording of new ones, ⏭ Skip and the
+// scrubber all read it, in place of the stems' time. It counts in media time, so the speed and pitch knobs apply.
+const drumClock = { pos: 0, t0: 0, running: false };
+function drumClockSec() {
+  if (!drumClock.running) return drumClock.pos;
+  const rate = (drumMachineEl && drumMachineEl.playbackRate) || 1;
+  return drumClock.pos + ((performance.now() - drumClock.t0) / 1000) * rate;
+}
+function drumClockPlay()  { if (drumClock.running) return; drumClock.t0 = performance.now(); drumClock.running = true; }
+function drumClockPause() { if (!drumClock.running) return; drumClock.pos = drumClockSec(); drumClock.running = false; }
+// Put the clock at `sec` (0 = the top) and make the saved events ahead of it fire again.
+function drumClockSeek(sec) {
+  const t = Math.max(0, +sec || 0);
+  drumClock.pos = t; drumClock.t0 = performance.now();
+  automationLastTime = t;
+  automationEvents.forEach(e => { e.fired = e.t < t; });
+  drumClockPaint(t);
+  if (typeof renderAutomationLane === 'function') renderAutomationLane();
+}
+// The scrubber and the time readout follow the clock (the stems' sync loop does this when the stems play).
+function drumClockPaint(t) {
+  try {
+    const dur = songDurationSec();
+    if (dur > 0) {
+      const vw = getViewWindow(dur);
+      const pct = Math.max(0, Math.min(100, ((t - vw.s) / vw.span) * 100)) || 0;
+      els.timeline.value = pct; els.timelineFill.style.width = `${pct}%`;
+    }
+    els.timeCurrent.textContent = formatTime(t);
+  } catch (e) {}
+}
+setInterval(() => { if (drumMachineActive && drumClock.running) drumClockPaint(drumClockSec()); }, 100);
+window.drumClockActive = () => !!drumMachineActive;
+window.drumClockSec = drumClockSec;
+window.drumClockSeek = drumClockSeek;
+
 function ensureDrumMachineEl() {
   if (drumMachineEl) return drumMachineEl;
   drumMachineEl = new Audio();
   drumMachineEl.preload = 'auto';
   drumMachineEl.loop = true;
   drumMachineEl.crossOrigin = 'anonymous';
-  drumMachineEl.addEventListener('play',  () => { try { updateModePills(); updateTransportIcon(); } catch (e) {} });
-  drumMachineEl.addEventListener('pause', () => { try { updateModePills(); updateTransportIcon(); } catch (e) {} });
+  drumMachineEl.addEventListener('play',  () => { drumClockPlay(); try { updateModePills(); updateTransportIcon(); } catch (e) {} });
+  drumMachineEl.addEventListener('pause', () => { drumClockPause(); try { updateModePills(); updateTransportIcon(); } catch (e) {} });
   // Wire into the master bus AFTER the user gesture creates audioCtx.
   // wireDrumMachineIntoMaster is called from togglePlayPause's gesture
   // path AND from engageDrumMachine, whichever fires first.
@@ -10159,12 +10322,14 @@ function wireDrumMachineIntoMaster() {
   if (!audioCtx || !masterGainNode || !drumMachineEl || drumMachineSrc) return;
   try {
     drumMachineSrc = audioCtx.createMediaElementSource(drumMachineEl);
-    // Route THROUGH the analyser so the visualizer reads the drum signal.
-    // Previously this went straight to masterGainNode, bypassing the
-    // analyser, which is why the canvas stayed flat while drums played.
-    // analyserNode → masterGainNode is already wired in initAudioCtx.
-    if (analyserNode) drumMachineSrc.connect(analyserNode);
-    else              drumMachineSrc.connect(masterGainNode);
+    // Bill 2026-12-10: the drum machine plays THROUGH the Drums strip, the same input the song's drums stem uses, so the
+    // strip's fader, M, S, Dark/Bright, boost and speaker routing steer it, and the strip's meter lights. The strip ends
+    // in masterMerger → analyser → master, so the visualizer still reads the drum signal. The stems are stopped while the
+    // drum machine is the source, so nothing doubles up. Without a Drums strip it falls back to the analyser as before.
+    const strip = stripNodes && stripNodes.drums;
+    if (strip && (strip.preFader || strip.stripGain)) drumMachineSrc.connect(strip.preFader || strip.stripGain);
+    else if (analyserNode) drumMachineSrc.connect(analyserNode);
+    else                   drumMachineSrc.connect(masterGainNode);
   } catch (e) { console.warn('[drum-machine] wireToMaster failed:', e); }
 }
 
@@ -10254,16 +10419,12 @@ function engageDrumMachine() {
   try { if (els.buffering) els.buffering.style.display = 'none'; } catch (e) {}
   el.src = drumMachineUrl;
   el.currentTime = 0;
-  el.play().catch(e => console.warn('[drum-machine] play failed:', e));
   drumMachineActive = true;
-  // Show the drum pattern's waveform — it's now the only thing sounding.
-  // Beat-grid hint: the pattern's own BPM from its <bpm>@<pattern> filename,
-  // falling back to the song's practice BPM.
-  if (typeof window.setWaveformStems === 'function') {
-    const m = /(?:^|[\/])(\d{2,3})@[^\/]*$/.exec(decodeURIComponent(drumMachineUrl || ''));
-    window.songBpmHint = (m && Number(m[1])) || Number(currentSong && currentSong.practiceBpm) || null;
-    window.setWaveformStems({ __m4a__: drumMachineUrl });
-  }
+  drumClock.running = false; drumClock.pos = 0;      // the song clock starts at the top; the play event below starts it
+  automationLastTime = 0; automationEvents.forEach(e => { e.fired = false; });
+  el.play().catch(e => console.warn('[drum-machine] play failed:', e));
+  // The waveform stays the SONG's (it used to switch to the pattern's few seconds): the timeline, the sections and the
+  // saved Drums moves line up on song time, and the playhead follows the song clock.
   // Sync rate to current pitch/speed knobs immediately so the drum loop
   // doesn't start at 1.0x and then jump when the next knob change fires.
   try { applyRateToDrumMachine(); } catch (e) {}
@@ -10288,6 +10449,7 @@ function disengageDrumMachine() {
   try { drumMachineEl && drumMachineEl.pause(); } catch (e) {}
   if (drumMachineEl) drumMachineEl.currentTime = 0;
   drumMachineActive = false;
+  drumClock.running = false; drumClock.pos = 0;
   refreshWaveformForSong(currentSong);   // back to the stems waveform
   const pill = document.getElementById('active-meta-drum');
   if (pill) pill.classList.remove('active');
@@ -11214,6 +11376,11 @@ function snapPlayheadTime(t, mods) {
 window.snapPlayheadTime = snapPlayheadTime;
 function seekAudio(e) {
   let pct = parseFloat(e.target.value);
+  if (drumMachineActive) {                              // the scrubber moves the drum machine's song clock
+    const dur = songDurationSec();
+    if (dur > 0) { const vw = getViewWindow(dur); drumClockSeek(snapPlayheadTime(vw.s + (pct / 100) * vw.span)); }
+    return;
+  }
   const activeElements = Object.values(audioElements).filter(ae => audioHasSrc(ae));
   if (activeElements.length === 0) return;
 
@@ -11255,10 +11422,10 @@ window.addEventListener('viz-window-changed', () => {
 // nothing to skip past).
 function skipToNextSection() {
   const active = Object.values(audioElements).filter(ae => audioHasSrc(ae));
-  if (!active.length) return;
+  if (!active.length && !drumMachineActive) return;
   const sections = (automationSections || []).slice().sort((a, b) => a.t - b.t);
   if (!sections.length) return;
-  const now = active[0].currentTime || 0;
+  const now = drumMachineActive ? drumClockSec() : (active[0].currentTime || 0);
   const next = sections.find(s => s.t > now + 0.25);
   const target = next ? next.t : null;     // null = no boundary after now → end-of-song
   const label = next ? `skip → ${formatTime(target)}` : 'skip → end of song';
@@ -11291,6 +11458,7 @@ function endSongNow() {
 // in lockstep and skips automation events whose t lies in the jumped-over
 // window so they don't all fire at once on landing.
 function performSectionSkip(targetSec) {
+  if (drumMachineActive) { drumClockSeek(targetSec); return; }      // the drum machine's song clock jumps; the loop keeps going
   const active = Object.values(audioElements).filter(ae => audioHasSrc(ae));
   if (!active.length) return;
   looperMoveTo(targetSec);
@@ -11343,11 +11511,12 @@ function updateClearAllSolosBtn() {
   const btn = document.getElementById('btn-clear-all-solos');
   if (!btn) return;
   const anyActive = (mixerState && mixerState.soloed && Object.values(mixerState.soloed).some(Boolean))
-    || (typeof kitSoloing === 'function' && kitSoloing());      // a soloed drum kit piece is a solo too (kit-drums.js)
+    || (typeof kitSoloing === 'function' && kitSoloing())      // a soloed drum kit piece is a solo too (kit-drums.js)
+    || (window.lalalBank && window.lalalBank.soloing());       // and a soloed LALAL.AI stem of the lower bank (lalal-bank.js)
   btn.classList.toggle('idle', !anyActive);                     // always in the mixer header (Bill 2026-12-01), dim while nothing is soloed
   btn.title = 'Click to drop every solo at once';
   const um = document.getElementById('btn-clear-all-mutes');
-  if (um) um.classList.toggle('idle', !(CHANNELS.some(c => mixerState.muted[c]) || (typeof kitMuted === 'function' && kitMuted())));
+  if (um) um.classList.toggle('idle', !(CHANNELS.some(c => mixerState.muted[c]) || (typeof kitMuted === 'function' && kitMuted()) || (window.lalalBank && window.lalalBank.muted())));
 }
 
 function applyMixerVolumes() {
@@ -11370,7 +11539,7 @@ function applyMixerVolumes() {
   }
 
   // A soloed drum kit piece is a solo like a stem's: every stem that is not soloed is silent (kit-drums.js).
-  const isSoloActive = Object.values(mixerState.soloed).some(Boolean) || (typeof kitSoloing === 'function' && kitSoloing());
+  const isSoloActive = Object.values(mixerState.soloed).some(Boolean) || (typeof kitSoloing === 'function' && kitSoloing()) || !!(window.lalalBank && window.lalalBank.soloing());
 
   Object.keys(audioElements).forEach(chan => {
     const ae = audioElements[chan];
@@ -11443,13 +11612,11 @@ const LYRIC_LOOK_AHEAD_SEC = 1.0;
 // band knows the songs, the overlay is just visual noise covering the mixer.
 const LYRICS_PLAYBACK_OFF_KEY = 'simpleStem.lyricsPlaybackOff';
 function loadLyricsPlaybackOffPref() {
-  try { return localStorage.getItem(LYRICS_PLAYBACK_OFF_KEY) === '1'; }
-  catch (e) { return false; }
+  return true;   // default OFF until the song's own flag loads
 }
-function saveLyricsPlaybackOffPref(off) {
-  try { localStorage.setItem(LYRICS_PLAYBACK_OFF_KEY, off ? '1' : '0'); }
-  catch (e) {}
-}
+// Per-song (2026-12-09): the overlay on/off flag is part of the song's saved mix (song-mix.js, `lyrics.show`), so SAVE
+// stores it and the song comes up as it was left (missing = off). The unsaved dot lights when it changes. The old global
+// localStorage key is no longer read or written.
 let lyricsState = {
   fetching:     false,    // genius fetch in flight
   cachedLines:  [],       // flat array of next-to-drop lines for the song
@@ -11514,7 +11681,6 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('#midi-btn-lyrics-show')) {
     console.log('[lyric] delegated click hit (Show/Hide)');
     lyricsState.playbackOff = !lyricsState.playbackOff;
-    saveLyricsPlaybackOffPref(lyricsState.playbackOff);
     _renderLyricDisplay();
     return;
   }
@@ -11907,6 +12073,7 @@ function fireLyricLine(e) {
     lyricsState.activeLines.push({ text, addedAt: now });
   }
   _renderLyricDisplay();
+  if (typeof mplLyricSpeak === 'function') mplLyricSpeak(text, e.mode);   // the vocal MPL button speaks the line
 }
 
 // Scrub-sync: called from the visualizer's seekAllAudioTo whenever the
@@ -11926,6 +12093,7 @@ function fireLyricLine(e) {
 //     gives the operator the full LYRIC_LINE_LIFETIME_MS to read it before
 //     it fades — same as any freshly-fired line during playback.
 function syncLyricsToPlayhead(t) {
+  if (typeof mplLyricSpeakStop === 'function') mplLyricSpeakStop();   // a scrub: whatever was being spoken is behind us
   if (typeof automationEvents === 'undefined' || !Array.isArray(automationEvents)) return;
   const target = Number(t) || 0;
   const events = automationEvents
@@ -12077,7 +12245,6 @@ function _ensureLyricsDisplay() {
   ov.addEventListener('click', () => {
     if (lyricsHasPlacedActions()) {
       lyricsState.playbackOff = true;
-      saveLyricsPlaybackOffPref(true);
       _renderLyricDisplay();
     }
   });
@@ -12825,6 +12992,7 @@ function setupEventListeners() {
     const src = (typeof activeSourceEl === 'function') && activeSourceEl();
     if (src) {
       try { src.pause(); src.currentTime = 0; } catch (e) {}
+      if (drumMachineActive) drumClockSeek(0);          // stop puts the drum machine's song clock back at the top
       updateModePills(); updateTransportIcon();
       return;
     }
@@ -12839,6 +13007,7 @@ function setupEventListeners() {
         countInInProgress = false;
         if (els.btnPlay) els.btnPlay.disabled = false;
       }
+      if (drumMachineActive) { try { drumMachineEl.currentTime = 0; } catch (e) {} drumClockSeek(0); }     // ⏮ on the drum machine: the loop and the song clock go back to the top
       Object.keys(audioElements || {}).forEach(chan => {
         const ae = audioElements[chan];
         if (audioHasSrc(ae)) { try { ae.currentTime = 0; } catch (e) {} }
@@ -13026,6 +13195,7 @@ function setupEventListeners() {
         if (b) b.classList.remove('active');
       });
       if (typeof kitClearSolos === 'function' && kitClearSolos()) cleared++;   // the drum kit pieces' solos too
+      if (window.lalalBank && window.lalalBank.clearSolos()) cleared++;         // the LALAL.AI lower bank's too
       if (cleared) {
         applyMixerVolumes();
         saveMixerState();
@@ -13058,6 +13228,7 @@ function setupEventListeners() {
     clearMutesBtn.addEventListener('click', () => {
       CHANNELS.forEach(chan => { if (mixerState.muted[chan]) { const b = document.getElementById(`mute-${chan}`); if (b) b.click(); } });   // as a click on each M: heard, kept, and on the timeline
       if (typeof kitClearMutes === 'function') kitClearMutes();                                                                           // the drum kit pieces' mutes too
+      if (window.lalalBank) window.lalalBank.clearMutes();                                                                                // the LALAL.AI lower bank's too
       updateClearAllSolosBtn();
     });
   }
@@ -13524,7 +13695,7 @@ function eventSummary(e) {
   if (e.type === 'cc')      return `MIDI CC ${e.controller}=${e.value} ch${e.channel} → ${e.device || '?'}`;
   if (e.type === 'mute')    return `MUTE ${e.stem}`;
   if (e.type === 'unmute')  return `UNMUTE ${e.stem}`;
-  if (e.type === 'fade')    return `FADE ${e.stem} ${e.from}→${e.to} over ${e.duration}s`;
+  if (e.type === 'fade')    return (typeof e.level === 'number') ? `FADER ${e.stem} to level ${e.level} (of 10)` : `FADE ${e.stem} ${e.from}→${e.to} over ${e.duration}s`;
   if (e.type === 'skip-section') return 'SKIP to next section';
   if (e.type === 'click-on')  return 'CLICK TRACK ON from here (audible on the Drums strip)';
   if (e.type === 'count-start') return 'COUNT-IN: four clicks before this spot; played from the top, the song starts at the count-in';
@@ -13967,6 +14138,8 @@ function paintLooperBorders() {
   const card = document.querySelector('.looper-card'), seam = document.getElementById('loop-seam-panel');
   if (card) card.classList.toggle('looper-on', on);
   if (seam) seam.classList.toggle('looper-on', on);        // "The Looper Seam should be highlighted in looper"
+  const dash = document.getElementById('looper-dash');
+  if (dash) dash.classList.toggle('looper-on', on);        // the cycle / time pane too (Bill 2026-12-04: a border round each looper pane)
   const near = (b, s, e) => Math.abs(+b.dataset.startT - s) < 0.6 && Math.abs(+b.dataset.endT - e) < 0.6;
   document.querySelectorAll('.loop-bank-btn').forEach(b => {
     b.classList.toggle('loop-playing', on && b.dataset.base === base && (near(b, r.startT, r.endT) || near(b, r.origStartT, r.origEndT)));
@@ -14108,12 +14281,14 @@ function savedLoopTick() {
   try { toggleSectionLooper(); } finally { looperIdxHint = null; }
 }
 setInterval(savedLoopTick, 50);
-function toggleSectionLooper() {
+function toggleSectionLooper(forcedRange) {          // forcedRange: the drum spiral's loop (drum-spiral.js), in place of the song's section here
   const btn = document.getElementById('btn-section-looper');
   const label = document.getElementById('looper-section-text');
   if (!sectionLooperActive) {
     const t = currentPlayheadSec();
-    const rawRange = looperRawRange(t);
+    // the LOOPER button passes its click event here: only a real range (startT and endT numbers) counts
+    const forced = forcedRange && Number.isFinite(forcedRange.startT) && Number.isFinite(forcedRange.endT) ? forcedRange : null;
+    const rawRange = forced || looperRawRange(t);
     if (!rawRange) {
       if (label) label.textContent = 'no section here';
       return;
@@ -15108,6 +15283,7 @@ function deleteSelectedMarker() {
 }
 
 function currentPlayheadSec() {
+  if (drumMachineActive) return drumClockSec();      // the drum machine's song clock
   try {
     const tracks = Object.keys(audioElements || {}).filter(k => audioHasSrc(audioElements[k]));
     if (tracks.length) return audioElements[tracks[0]].currentTime || 0;
@@ -15424,6 +15600,7 @@ function recordStemToggleAtPlayhead(stem) {
 // button presses while a song is loaded.
 function recordFadeEvent(stem, level, atTime) {
   if (!automationCurrentBase) return;
+  if (drumMachineActive && stem !== 'drums') return;   // the other stems are silent while the drum machine plays: only the Drums strip rides the timeline
   // Recording lock during section LOOPER: while a section is looping the
   // playhead is pinned to startT (the underlying MediaElement is silenced),
   // so any fader move while looping would land EVERY event at the loop
@@ -15466,18 +15643,30 @@ function recordFadeEvent(stem, level, atTime) {
   fireAutomationEvent(ev).catch(()=>{});
 }
 
+// A focused button or checkbox clicks itself on the space key's release; the keydown above already did the work.
+window.addEventListener('keyup', (e) => {
+  if ((e.key === ' ' || e.code === 'Space') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    const t = e.target;
+    if (t && (t.tagName === 'BUTTON' || (t.tagName === 'INPUT' && ['range', 'checkbox', 'radio', 'button'].includes(t.type)))) e.preventDefault();
+  }
+}, true);
 function setupStemHotkeys() {
   const stemMap = { v: 'vocals', d: 'drums', b: 'bass', g: 'guitar', p: 'piano', o: 'other' };
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     // Don't fire when typing in an input/select/textarea/contenteditable.
     const tgt = e.target;
-    if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'SELECT' ||
-                tgt.tagName === 'TEXTAREA' || tgt.isContentEditable)) return;
+    const isSpace = e.key === ' ' || e.code === 'Space';
+    // Space still starts/stops after a click on a fader, the autoplay box or a button (Bill 2026-12-10); only a box you
+    // type words or numbers into, a menu or a text area keeps the key.
+    const typing = tgt && (tgt.tagName === 'SELECT' || tgt.tagName === 'TEXTAREA' || tgt.isContentEditable ||
+      (tgt.tagName === 'INPUT' && !['range', 'checkbox', 'radio', 'button'].includes(tgt.type)));
+    if (typing) return;
     // Spacebar — transport play/pause. Works regardless of whether a song
     // is loaded yet; the play button handles the no-song case itself.
-    if (e.key === ' ' || e.code === 'Space') {
+    if (isSpace) {
       e.preventDefault();
+      if (e.repeat) return;                  // a held key does not flip it again and again
       const btn = document.getElementById('btn-play-pause');
       if (btn) btn.click();
       return;
@@ -16867,12 +17056,19 @@ function setupMidiUI() {
   automationDispatchTimer = setInterval(() => {
     if (!automationEvents.length) return;
     let masterAe = null;
+    let now, drumOnly = false;
+    if (drumMachineActive && drumMachineEl) {
+      // The drum machine is the source: the song clock drives the dispatcher, and only the Drums strip's moves fire.
+      if (!drumClock.running) return;
+      now = drumClockSec(); drumOnly = true;
+    } else {
     try {
       const tracks = Object.keys(audioElements || {}).filter(k => audioHasSrc(audioElements[k]));
       if (tracks.length) masterAe = audioElements[tracks[0]];
     } catch (e) {}
     if (!masterAe || masterAe.paused) return;
-    const now = masterAe.currentTime;
+    now = masterAe.currentTime;
+    }
     if (now + 0.05 < automationLastTime) {
       automationEvents.forEach(e => { if (e.t >= now) e.fired = false; });
       automationApplyStemsAt(now);        // the strips as the timeline has them at this spot, not as the last run left them
@@ -16880,6 +17076,7 @@ function setupMidiUI() {
     }
     let anyFired = false;
     for (const e of automationEvents) {
+      if (drumOnly && !((e.type === 'fade' || e.type === 'mute' || e.type === 'unmute') && e.stem === 'drums') && !(e.type === 'init' && e.state && e.state.drums != null)) continue;
       // Normal forward sweep: events whose time falls inside (lastTime, now].
       // Plus init-block semantics: any t === 0 event fires on the FIRST tick
       // after play begins (lastTime is still 0, now has just advanced past
@@ -16892,7 +17089,8 @@ function setupMidiUI() {
       const inWindow  = effectiveT > automationLastTime && effectiveT <= now;
       const atZeroNow = e.t === 0 && automationLastTime === 0 && now > 0;
       if (!e.fired && (inWindow || atZeroNow)) {
-        fireAutomationEvent(e).catch(err => console.warn('[automation] fire failed:', err));
+        if (drumOnly && e.type === 'init') applyFadeToStem('drums', e.state.drums);     // the saved start level of the Drums strip
+        else fireAutomationEvent(e).catch(err => console.warn('[automation] fire failed:', err));
         e.fired = true;
         anyFired = true;
       }

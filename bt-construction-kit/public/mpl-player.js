@@ -228,7 +228,7 @@
       else { if (off) mplLive.off.add(id); else mplLive.off.delete(id); rebuild(m); }
     };
     if (mplLive.off.has(id)) { flip(false); return; }                           // dropped out: back at its next cycle
-    if (passAt(passes(m, id).song, posIn(m))) {                                 // the song is playing it
+    if (c && passAt(passes(m, id).song, posIn(m))) {                            // the song is playing it (with the song stopped nothing is playing it: the row loops, below)
       const strip = stripOf(slot);
       if (strip && !heard(strip)) { try { if (strip === 'drums') mplDrumsStripOn(false); else mplPartOn(strip, false); } catch (e) {} return; }   // the stem was playing: the MPL takes over
       if (!strip && !STRIPS.some(heard)) {                                       // every strip is still on its stem: the strips the song has MPL parts for go to MPL, and it plays (Bill 2026-12-01: no message)
@@ -244,6 +244,13 @@
     const from = beatAt(m, pos + (c ? margin(rate) : 0));
     mplLive.ov.push({ id, b0: Math.max(0, Math.ceil(from / m.bpb - 1e-6) * m.bpb), b1: Infinity });
     if (!rebuild(m)) mplLive.ov.pop();
+  }
+  function stopAll() {                                       // Bill 2026-12-08: a Stop for everything the MPL is playing (rows keep their edits)
+    const m = song();
+    S.pendState.clear(); S.pendDir.clear();
+    try { mplStopAll(); } catch (e) {}
+    if (m) rebuild(m);
+    S.note = 'Every MPL stopped: the loops, and every strip is back on its stem. Your row edits are kept (Reset clears them).';
   }
   function resetAll() {
     const m = song(); if (!m) return;
@@ -498,6 +505,9 @@
     el.keys = mk('button', btnCss); el.keys.type = 'button';
     el.keys.title = 'Lit: the keys 0-9 and A-Z start and stop the rows that carry them, and the Performer\'s own number and letter shortcuts are paused (Space still plays and pauses).';
     el.keys.addEventListener('click', () => { S.keys = !S.keys; el.keys.blur(); paint(); });
+    el.stop = mk('button', btnCss + ';border-color:#e57373;color:#ffb4ab;font-weight:600', '\u25A0 Stop'); el.stop.type = 'button';
+    el.stop.title = 'Stop the MPL: every loop and every strip playing MPL goes back to its stem, and a spoken lyric stops. Row edits are kept.';
+    el.stop.addEventListener('click', () => { stopAll(); paint(); });
     el.reset = mk('button', btnCss, 'Reset'); el.reset.type = 'button';
     el.reset.title = 'Stop every loop, bring every dropped row back, and clear M, S, backwards and the levels.';
     el.reset.addEventListener('click', () => { resetAll(); paint(); });
@@ -519,7 +529,7 @@
     el.desBtn = mk('button', btnCss, '🎛 DrumJam'); el.desBtn.type = 'button';
     el.desBtn.title = 'Opens a window of its own with this MPL Player on the left and DrumJam on the right: a drum track from a feel and a tempo, with its own Start and Stop.';
     el.desBtn.addEventListener('click', () => { if (window.drumJam) window.drumJam.toggle(); });
-    el.bar.append(el.keys, el.reset, el.hint, el.aiBar, el.bulb, el.wheelBtn, el.desBtn, el.editBtn, el.save);
+    el.bar.append(el.keys, el.stop, el.reset, el.hint, el.aiBar, el.bulb, el.wheelBtn, el.desBtn, el.editBtn, el.save);
     el.wheel = mk('div', 'display:none;flex-direction:column;gap:6px');
     el.wrow = mk('div', 'display:flex;gap:6px');
     el.wcv = {};

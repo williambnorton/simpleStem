@@ -62,7 +62,7 @@
   const box = mk('div', 'display:flex;flex-direction:column;gap:10px;padding:12px 14px;background:#15131c;color:#e6e6e6;border:1px solid #4b3b6b;border-radius:10px;font:13px/1.35 system-ui,sans-serif');
   box.id = 'drum-spiral'; host.insertBefore(box, document.getElementById('drum-library'));
   const S = { all: null, songs: [], favs: [], mpb: false, text: '', sel: null, on: null, busy: false, note: '', gen: 0, drawn: '', auto: 0, rev: false, passes: 4, timer: 0, turn: 0, tail: [],
-    bass: false, vol: { drums: 1, bass: 1 }, tone: 0, secs: 3, order: 'tempo', rank: new Map(), genres: new Set(), decades: new Set() };    // sel: { f, k }; on: { f, k, buf, bbuf, src, bsrc, T0 }; auto: 1 forward, -1 backwards
+    inPlayer: true, bass: false, vol: { drums: 1, bass: 1 }, tone: 0, secs: 3, order: 'tempo', rank: new Map(), genres: new Set(), decades: new Set() };    // sel: { f, k }; on: { f, k, buf, bbuf, src, bsrc, T0 }; auto: 1 forward, -1 backwards
   const AHEAD = 0.25;                                        // s before the loop's edge that the next section is set up
   const ROW = 'display:flex;flex-wrap:wrap;align-items:center;gap:8px';
   const head = mk('div', ROW), head2 = mk('div', ROW), head3 = mk('div', ROW), body = mk('div', 'display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start');
@@ -81,6 +81,7 @@
   const secSet = (n) => { S.secs = Math.max(1, Math.min(5, n)); paint(); };
   const secBox = stepper('How many sections every song has on the spiral: its biggest kinds of section first. 1 to 5; a song with fewer kinds shows what it has.', () => secSet(S.secs - 1), () => secSet(S.secs + 1));
   const revBtn = btn('⟲ Reverse', 'Play the loop backwards, like a record turning the other way. A switch: it stays on for every section until you press it again.', () => flip());
+  const playerBtn = btn('In player', 'On: a section plays in the player, on the song\'s own timeline, drums alone with the other strips muted: its meters and visualizer work and a strip you unmute joins in time. Off: the spiral plays the drums on its own, with Reverse, Bass, levels and tone.', () => { const o = S.on; if (o) { S.auto = 0; stop(); } S.inPlayer = !S.inPlayer; paint(); });
   const bassBtn = btn('Bass', 'Add the song\'s bass stem for the same bars, in step with the drums. It plays where the Bass strip is routed. A switch: it stays on for every section.', () => bassSet());
   const level = (stem, name) => {
     const w = mk('label', 'display:inline-flex;align-items:center;gap:5px;font:12px system-ui,sans-serif;color:#b9b2cc'), r = mk('input', 'width:92px;accent-color:#c084fc'), v = mk('span', 'min-width:34px;color:#e6defa');
@@ -95,7 +96,7 @@
   ORDERS.forEach(([id, txt, tip], i) => { orderBtns[id] = btn(txt, tip, () => { S.order = id; if (id === 'shuffle') { S.rank = new Map((S.all || []).map(x => [x.f, Math.random()])); S.drawn = ''; } paint(); }, i ? SEG + (i === ORDERS.length - 1 ? ';border-radius:0 6px 6px 0' : '') : ';border-radius:6px 0 0 6px'); orderBox.appendChild(orderBtns[id]); });
   const toneDial = makeToneDial('Drum spiral', () => S.tone, (t) => { S.tone = t; for (const o of Object.values(outs)) o.tone.gain.setTargetAtTime(toneDb(t), audioCtx.currentTime, 0.02); });
   toneDial.style.cssText = 'width:auto;margin:0;color:#b9b2cc';
-  head.append(mk('div', 'font:700 15px system-ui,sans-serif;letter-spacing:.06em;color:#e6defa;margin-right:8px', 'DRUM SPIRAL'), transport, passBox, revBtn, bassBtn, level('drums', 'Drums'), level('bass', 'Bass'), toneDial);
+  head.append(mk('div', 'font:700 15px system-ui,sans-serif;letter-spacing:.06em;color:#e6defa;margin-right:8px', 'DRUM SPIRAL'), transport, passBox, playerBtn, revBtn, bassBtn, level('drums', 'Drums'), level('bass', 'Bass'), toneDial);
   head2.append(secBox, mk('span', 'font:12px system-ui,sans-serif;color:#b9b2cc', 'Order'), orderBox, mpbBtn, find);
   // filters: genre buttons add up, decade buttons add up, a song has to pass both
   const GENRES = ['Blues', 'Rock', 'Hard Rock', 'Jazzy', 'Unknown genre'], DECADES = [1960, 1970, 1980, 1990, 2000, 2010, 2020];
@@ -165,12 +166,49 @@
     for (const src of [o.src, o.bsrc]) if (src) { try { src.stop(when); } catch (e) {} S.tail.push(src); }
     o.src = o.bsrc = null; if (S.tail.length > 8) S.tail.splice(0, S.tail.length - 8);
   }
-  function stop() {
-    const o = S.on; S.on = null; S.gen++; S.turn++; S.busy = false; clearTimeout(S.timer);
+  function stop(keepPlayer) {
+    const o = S.on; S.on = null; S.gen++; S.turn++; S.busy = false; clearTimeout(S.timer); clearInterval(S.timer);
+    if (o && o.player && !keepPlayer && typeof spiralPlayerStop === 'function') spiralPlayerStop();      // the LOOPER off and the song paused
     for (const src of [o && o.src, o && o.bsrc, ...S.tail]) if (src) { try { src.stop(); src.disconnect(); } catch (e) {} }
     S.tail = [];
   }
+  /* IN THE PLAYER (Bill 2026-12-04): the loop plays in the player, which loads the song and loops these bars on the song's own
+     timeline with every strip but Drums muted (app.js spiralPlayerLoop): its meters and visualizer work and a strip unmuted joins
+     in time. The spiral's own drum sound, Reverse, Bass, the levels and the tone dial belong to the other way, "In player" off. */
+  async function playInPlayer(f, k) {
+    const s = songOf(f), x = s && s.sec[k];
+    if (!x || typeof spiralPlayerLoop !== 'function' || !findMergedForBase(f)) return false;
+    const again = S.on && S.on.f === f && S.on.k === k;
+    stop(!again); S.sel = { f, k }; S.note = '';
+    if (again) { S.auto = 0; paint(); return true; }
+    const gen = S.gen; S.busy = true; paint();
+    try { window.drumJam.stop(); } catch (e) {}
+    let ok = false;
+    try { ok = await spiralPlayerLoop(f, x.t, x.t1); } catch (e) { S.note = 'The player did not loop it: ' + ((e && e.message) || e); }
+    if (gen !== S.gen) return true;
+    S.busy = false;
+    if (!ok) { S.auto = 0; if (!S.note) S.note = 'The player could not loop this section.'; paint(); return true; }
+    const o = S.on = { f, k, player: true, buf: { duration: x.t1 - x.t }, T0: 0, cyc0: looperDash ? looperDash.cycle : 1 };
+    armPlayer(o); paint();
+    return true;
+  }
+  // A walk in the player: after S.passes trips round the LOOPER, the next arc takes over (the LOOPER counts the trips).
+  function armPlayer(o) {
+    clearInterval(S.timer); clearTimeout(S.timer);
+    if (!S.auto) return;
+    const turn = ++S.turn;
+    S.timer = setInterval(() => {
+      if (turn !== S.turn || S.on !== o) { clearInterval(S.timer); return; }
+      if (!looperDash || looperDash.cycle < o.cyc0 + S.passes) return;
+      clearInterval(S.timer);
+      const nx = step(o.f, o.k, S.auto);
+      if (!nx) { S.auto = 0; stop(); paint(); return; }                // the end of the spiral
+      const keep = S.auto; S.on = null;
+      playInPlayer(nx.f, nx.k).then(() => { S.auto = keep; if (S.on && S.on.player) armPlayer(S.on); paint(); });
+    }, 120);
+  }
   async function play(f, k) {
+    if (S.inPlayer && await playInPlayer(f, k)) return;
     const s = songOf(f); if (!s || !s.sec[k]) return;
     const again = S.on && S.on.f === f && S.on.k === k;
     stop(); S.sel = { f, k }; S.note = '';
@@ -211,6 +249,7 @@
   }
   function arm() {
     clearTimeout(S.timer);
+    if (S.on && S.on.player) { armPlayer(S.on); return; }
     const turn = ++S.turn, o = S.on; if (!o || !S.auto) return;
     const nx = step(o.f, o.k, S.auto);
     if (nx) { loops(songOf(nx.f), 'drums').catch(() => {}); bassOf(songOf(nx.f)); }      // its loops are cut while this one plays
@@ -240,6 +279,7 @@
     if (S.auto === dir && (S.on || S.busy)) { S.auto = 0; arm(); paint(); return; }      // the lit one again: the walk ends, the section loops on
     S.auto = dir; S.note = '';
     const o = S.on;
+    if (o && o.player) { o.cyc0 = looperDash ? looperDash.cycle : 1; armPlayer(o); paint(); return; }
     if (o) {                                                 // a section is looping: the pass it is in counts as its first
       const D = o.buf.duration, t = audioCtx.currentTime;
       if (t > o.T0) o.T0 += Math.floor((t - o.T0) / D) * D;
@@ -329,7 +369,7 @@
   }
   function paint() {
     const sounding = !!(S.on || S.busy);
-    lit(mpbBtn, S.mpb); lit(fwdBtn, sounding && S.auto === 1, '#2ecc71'); lit(backBtn, sounding && S.auto === -1, '#2ecc71'); lit(revBtn, S.rev); lit(bassBtn, S.bass);
+    lit(mpbBtn, S.mpb); lit(fwdBtn, sounding && S.auto === 1, '#2ecc71'); lit(backBtn, sounding && S.auto === -1, '#2ecc71'); lit(revBtn, S.rev); lit(bassBtn, S.bass); lit(playerBtn, S.inPlayer, '#2ecc71');
     lit(goBtn, true, sounding ? '#ff5252' : '#2ecc71'); goBtn.textContent = S.busy ? 'Loading…' : sounding ? '■ Stop' : '▶ Loop';
     passBox.lbl.textContent = S.passes + '×'; secBox.lbl.textContent = S.secs + (S.secs === 1 ? ' section' : ' sections'); secBox.lbl.style.minWidth = '70px';
     for (const [id] of ORDERS) lit(orderBtns[id], S.order === id);
