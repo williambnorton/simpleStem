@@ -1618,11 +1618,13 @@ async function spiralPlayerLoop(base, t, t1) {
   if (sectionLooperActive) toggleSectionLooper();                    // off: the strips come back as the song has them
   // Only the Drums strip may ever sound (Bill 2026-12-04: "i heard other stems creeping in just before playing"):
   // the other strips are muted BEFORE the song plays, so a song that has to load loads paused, is muted, then plays.
-  if (!window.spiralSavedMutes) window.spiralSavedMutes = { base, muted: Object.assign({}, mixerState.muted) };
+  // The mute snapshot belongs to ONE song: a walk that crosses songs re-snapshots after the new song's own
+  // mix has applied, so Stop always restores the mutes of the song that is actually loaded (bug 4, 2026-12-16).
+  const snapMutes = () => { if (!window.spiralSavedMutes || window.spiralSavedMutes.base !== base) window.spiralSavedMutes = { base, muted: Object.assign({}, mixerState.muted) }; };
   const click = (id) => { const b = document.getElementById(id); if (b) b.click(); };
   const soloOnlyDrums = () => { for (const chan of CHANNELS) { if (chan === 'drums') { if (mixerState.muted.drums) click('mute-drums'); } else if (!mixerState.muted[chan]) click('mute-' + chan); } };
   const same = currentSong && currentSong.folderName === base;
-  if (same) { soloOnlyDrums(); if (isPlaying) seekAllAudioTo(t + 0.02); else { seekAllAudioTo(t + 0.02); await togglePlayPause(); } }
+  if (same) { snapMutes(); soloOnlyDrums(); if (isPlaying) seekAllAudioTo(t + 0.02); else { seekAllAudioTo(t + 0.02); await togglePlayPause(); } }
   else {
     loadSong(setlistPlayVariant(m), { autoplay: false, resumeAt: t + 0.02 });
     const tl = Date.now();
@@ -1632,6 +1634,7 @@ async function spiralPlayerLoop(base, t, t1) {
     }
     await automationLoading;
     if (token !== loopArmToken) return false;
+    snapMutes();
     soloOnlyDrums();
     if (!isPlaying) await togglePlayPause();
   }
@@ -1779,27 +1782,9 @@ function wireSwitcherOnce() {
   wireRollUp(document.getElementById('loop-bank'));
   wireRollUp(document.getElementById('curation-bank'));
 
-  // Search box: jump the user to the Library tab and inject their query
-  // into the real song-search input, reusing all existing library filtering.
-  const search = document.getElementById('switcher-song-search');
-  if (search) {
-    const applySearch = () => {
-      const q = search.value || '';
-      const libSearch = document.getElementById('song-search');
-      if (libSearch) {
-        libSearch.value = q;
-        libSearch.dispatchEvent(new Event('input', { bubbles: true }));
-      }
-      if (q.trim()) {
-        const libTabBtn = document.querySelector('[data-tab="library"]');
-        if (libTabBtn) libTabBtn.click();
-      }
-    };
-    search.addEventListener('input', applySearch);
-    search.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); applySearch(); playOnlySearchMatch(); }
-    });
-  }
+  // The sidebar search box left with the Curation panel rework (2026-12-10);
+  // its wiring went with it (bug 7, 2026-12-16). The library search box at
+  // the top is the one search; playOnlySearchMatch still serves its Return.
 
   // Drop-down of the user's own setlists: pick one to list it below, or
   // "New setlist…" to name and create one.
@@ -3917,19 +3902,16 @@ async function fetchIngestTitle(videoId, url) {
     renderIngestTracker();
   } catch (e) {}
 }
-// Light orange console when any stem in use is LALAL.AI's (stems_from.json); the usual light green otherwise.
-async function tintMixerForLalal(song) {
+// Light orange console when any stem in use is LALAL.AI's; light green otherwise. The library row already
+// carries `lalal` (the server reads stems_from.json / lalal_bank.json in the budgeted library scan), so this
+// asks no endpoint at all: it works offline and costs nothing per song load (bug 3, 2026-12-16).
+function tintMixerForLalal(song) {
   const wrap = document.getElementById('mixer-container');
   if (!wrap) return;
   const base = song && (song.folderName || song.base);
-  wrap.classList.remove('stems-lalal');
-  if (!base) return;
-  const get = (f) => fetch('/api/audio/stems/' + encodeURIComponent(base) + '/' + f, { cache: 'no-store' })
-    .then(r => (r.ok && /json/.test(r.headers.get('content-type') || '') ? r.json() : null)).catch(() => null);
-  const [sf, bank] = await Promise.all([get('stems_from.json'), get('lalal_bank.json')]);
-  const lalal = (sf && Object.values(sf.stems || sf).some(v => v === 'lalal')) || (bank && bank.stemmer === 'lalal');
-  const cur = currentSong && (currentSong.folderName || currentSong.base);
-  if (lalal && cur === base) wrap.classList.add('stems-lalal');
+  const m = base && typeof findMergedForBase === 'function' ? findMergedForBase(base) : null;
+  const sv = m && m.variants ? m.variants.find(v => v.type === 'stems') : null;
+  wrap.classList.toggle('stems-lalal', !!(sv && sv.lalal));
 }
 
 function loadSongByBase(base, autoplay) {
@@ -5578,7 +5560,7 @@ async function openSongMenu(base, merged) {
       </div>
 
       <div class="song-modal-section">
-        <label class="song-modal-label">Re-stem with LALAL.AI — queue this song (spends nothing until a LALAL.AI run is started):</label>
+        <label class="song-modal-label">Re-stem with LALAL.AI: queue this song (spends nothing until a LALAL.AI run is started):</label>
         <div class="song-modal-url-row">
           <button class="btn-secondary song-lalal-btn">Queue LALAL.AI stems</button>
         </div>

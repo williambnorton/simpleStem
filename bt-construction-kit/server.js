@@ -9072,32 +9072,51 @@ app.post('/api/song/:base/refetch', (req, res) => {
 // `stemmers/lalal_library.py run` takes first when Bill starts a run with a minutes limit. The result is a
 // candidate set in STEMMERS/lalal/<song>/; nothing in STEMS/ or the cache changes.
 const STEMMERS_DIR = `${SIMPLE_STEM_ROOT}/STEMMERS`;
-function lalalState(b) {
-  const done = fs.existsSync(path.join(STEMMERS_DIR, 'lalal', b, 'stemmer.json'));
-  const queued = fs.existsSync(path.join(STEMMERS_DIR, 'queue', `${b}.txt`));
+// Drive is asked with a raced stat, never a sync call: offline the two
+// checks degrade (done/queued read as false, driveTimeout says so) and the
+// song still answers inside the budget. The cache checks are local disk.
+async function lalalState(b) {
+  const existsBounded = async (p) => {
+    try { await driveRace(fsp.stat(p)); return true; }
+    catch (e) { if (isDriveTimeout(e)) throw e; return false; }
+  };
+  let done = false, queued = false, driveTimeout = false;
+  try {
+    [done, queued] = await Promise.all([
+      existsBounded(path.join(STEMMERS_DIR, 'lalal', b, 'stemmer.json')),
+      existsBounded(path.join(STEMMERS_DIR, 'queue', `${b}.txt`)),
+    ]);
+  } catch (e) { if (!isDriveTimeout(e)) throw e; driveTimeout = true; }
   const src = fs.existsSync(path.join(AUDIO_CACHE_DIR, 'SONG_SOURCES', `${b}_SOURCE.m4a`)) ||
               fs.existsSync(path.join(AUDIO_CACHE_STEMS, b, `${b}_SOURCE.m4a`));
   const stems = fs.existsSync(path.join(AUDIO_CACHE_STEMS, b, 'drums.m4a'));
-  return { done, queued, ready: src && stems };
+  return { done, queued, ready: src && stems, ...(driveTimeout ? { driveTimeout: true } : {}) };
 }
-app.get('/api/song/:base/lalal', (req, res) => {
+app.get('/api/song/:base/lalal', async (req, res) => {
   const s = safeSongDir(req.params.base);
   if (!s) return res.status(400).json({ error: 'bad song id' });
-  res.json(lalalState(s.b));
+  try { res.json(await lalalState(s.b)); }
+  catch (e) { res.status(500).json({ error: e.message }); }
 });
-app.post('/api/song/:base/lalal-queue', (req, res) => {
+app.post('/api/song/:base/lalal-queue', async (req, res) => {
   const s = safeSongDir(req.params.base);
   if (!s) return res.status(400).json({ error: 'bad song id' });
-  const st = lalalState(s.b);
-  if (st.done) return res.json({ ok: true, ...st, note: 'This song already has a LALAL.AI set in STEMMERS/lalal/.' });
-  if (st.queued) return res.json({ ok: true, ...st, note: 'Already queued.' });
-  if (!st.ready) return res.status(409).json({ error: 'The song needs its source and its stems in the cache before LALAL.AI can be asked.' });
   try {
-    fs.mkdirSync(path.join(STEMMERS_DIR, 'queue'), { recursive: true });
-    fs.writeFileSync(path.join(STEMMERS_DIR, 'queue', `${s.b}.txt`), `song: ${s.b}\nasked: ${new Date().toISOString()}\nfrom: song library\n`);
+    const st = await lalalState(s.b);
+    if (st.driveTimeout) return res.status(503).json({ error: 'Drive is not answering; try again when it is back. Nothing was queued.' });
+    if (st.done) return res.json({ ok: true, ...st, note: 'This song already has a LALAL.AI set in STEMMERS/lalal/.' });
+    if (st.queued) return res.json({ ok: true, ...st, note: 'Already queued.' });
+    if (!st.ready) return res.status(409).json({ error: 'The song needs its source and its stems in the cache before LALAL.AI can be asked.' });
+    // The write is a Drive write: raced on the write budget, loud on timeout.
+    await driveRace(fsp.mkdir(path.join(STEMMERS_DIR, 'queue'), { recursive: true }), 5000);
+    await driveRace(fsp.writeFile(path.join(STEMMERS_DIR, 'queue', `${s.b}.txt`),
+      `song: ${s.b}\nasked: ${new Date().toISOString()}\nfrom: song library\n`), 5000);
     console.log(`[lalal-queue] ${s.b}: queued for LALAL.AI stems (nothing spent)`);
     res.json({ ok: true, ...st, queued: true, note: 'Queued. Nothing is spent until a LALAL.AI run is started with a minutes limit.' });
-  } catch (e) { res.status(500).json({ error: e.message }); }
+  } catch (e) {
+    if (isDriveTimeout(e)) return res.status(503).json({ error: 'Drive did not answer inside the write budget; nothing was queued.' });
+    res.status(500).json({ error: e.message });
+  }
 });
 
 // Open the song's Logic Pro project in a FRESH Logic instance. macOS by

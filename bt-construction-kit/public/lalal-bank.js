@@ -92,7 +92,8 @@
   }
   function apply() {
     if (!nodes) return;
-    const stemSolo = typeof mixerState !== 'undefined' && Object.values(mixerState.soloed).some(Boolean);
+    const stemSolo = (typeof mixerState !== 'undefined' && Object.values(mixerState.soloed).some(Boolean))
+      || (typeof kitSoloing === 'function' && kitSoloing());        // a soloed kit piece is a solo too (bug 5, 2026-12-16)
     const anySolo = extras.some(n => solo[n]);
     for (const n of extras) if (nodes[n]) {
       const off = st.mute[n] || ((anySolo || stemSolo) && !solo[n]);     // a solo anywhere silences what is not soloed
