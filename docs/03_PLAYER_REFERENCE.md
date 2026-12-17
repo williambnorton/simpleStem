@@ -537,6 +537,9 @@ real level (corrected 2026-11-23; it used to show the square curve only).
 - **Brand chip** (top of the sidebar) — `simpleStem` plus the
   **Performer · Librarian** view toggle (Cmd+Shift+U) and the build stamp
   (`V1.MMDDHHMM`). An **Update** button appears when newer code is on disk.
+- **Browser tab title** — the loaded song's title ("Mark5" when none, "Mark5 Librarian" on the
+  Librarian) plus a marker: **· only** when it is the one open Mark5 tab, **· #1 of 2**, **· #2 of 2** and so on
+  when several are open, oldest first. The build stamp is on the page, not in the tab title.
 - **Tab bar** below the player: **Library · Setlist · Loop Library · Clip
   Library**. The Setlist tab hosts the AI Setlist Builder (describe the gig
   in prose, query chatbots, save the result as a manual setlist); the Loop

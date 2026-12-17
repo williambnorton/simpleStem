@@ -6,6 +6,12 @@ What changed in Mark5, newest first, in the words a bandmate would use. Each ent
 
 *Updated 2026-12-16. Entries through commit 31fa303; the first four lines below are in portal build V1.12131936 and later.*
 
+## 2026-12-17
+
+- **Browser tab title.** The tab shows the loaded song's title with the first-and-only marker (`· only`, `· #2 of 2`); the build stamp is no longer in it. (pending commit)
+- **Readiness spelling.** The readiness save route accepts InTheCan / Rehearse / tbd, the spelling the library and the gig and practice filters already use; before, it only accepted three other names that nothing in the page sent. (pending commit)
+- **Setlist HumanRightsRallyDec26.** Song 16 points at the Sympathy For The Devil lyric video that is in the library (24 of 24 cached). Data only, no commit.
+
 ## 2026-12-16
 
 - **Stop MPL.** A red Stop on the MPL banner and in the MPL Player: every loop ends, every strip goes back to its stem, a spoken lyric stops. Row edits are kept. (`182522f`)

@@ -7403,10 +7403,10 @@ app.post('/api/tags', express.json(), (req, res) => {
   res.json({ ok: true, tags });
 });
 
-// Readiness — radio group "InTheBag" / "Rehearsal" / "TBD".
+// Readiness — "InTheCan" / "Rehearse" / "tbd" (the vocabulary the library and the gig/practice filters use).
 // Persisted to metadata.readiness alongside the existing MPB-synced
 // values. Bill's per-row spec 2026-06-30.
-const READINESS_VALUES = new Set(['InTheBag', 'Rehearsal', 'TBD']);
+const READINESS_VALUES = new Set(['InTheCan', 'Rehearse', 'tbd']);
 app.put('/api/song/:base/readiness', express.json(), (req, res) => {
   const s = safeSongDir(req.params.base);
   if (!s) return res.status(400).json({ error: 'bad song id' });

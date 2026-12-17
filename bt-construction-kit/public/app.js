@@ -9391,6 +9391,7 @@ function loadSong(song, opts) {
 
   // Expose currentSong for the visualizer (beat-grid uses song.practiceBpm).
   window.currentSong = song;
+  refreshTabTitle();
   // Remember which song was last loaded so the next app start can resume.
   const _songBaseForRestore = songBaseOf(song);
   let _prevLastSongBase = null;
@@ -12765,7 +12766,7 @@ async function restartBackend() {
 }
 
 // ── Tab title + "first and only" marker (Bill 2026-11-05) ─────────────────
-// Tab reads "Mark5 V1.110"; on the Librarian "Mark5 Librarian V1.110".
+// Tab reads the loaded song's title ("Mark5" when none; "Mark5 Librarian" on the Librarian).
 // Open simpleStem tabs of this browser (same address) find each other over a
 // BroadcastChannel: alone → "· only"; with others → "· #1 of 2" for the
 // oldest, "· #2 of 2" for the next, and so on. Tabs opened via a different
@@ -12780,7 +12781,8 @@ function refreshTabTitle() {
   const all = [instSelf, ...instPeers.values()].sort((a, b) => a.born - b.born || String(a.id).localeCompare(String(b.id)));
   const n = all.length;
   const rank = all.findIndex(x => x === instSelf) + 1;
-  document.title = n <= 1 ? `${tabTitleBase} · only` : `${tabTitleBase} · #${rank} of ${n}`;
+  const head = (window.currentSong && window.currentSong.title) ? String(window.currentSong.title) : tabTitleBase;
+  document.title = n <= 1 ? `${head} · only` : `${head} · #${rank} of ${n}`;
 }
 if (instChannel) {
   const say = (type) => { try { instChannel.postMessage({ type, id: instSelf.id, born: instSelf.born }); } catch (e) {} };
@@ -12821,9 +12823,9 @@ async function checkVersion() {
       const r = await fetch('/api/identity', { cache: 'no-store' });
       const j = r.ok ? await r.json() : { machine: 'performer' };
       const role = (j.machine === 'librarian') ? 'Librarian' : 'Performer';
-      tabTitleBase = role === 'Librarian' ? `Mark5 Librarian ${stamp}` : `Mark5 ${stamp}`;
+      tabTitleBase = role === 'Librarian' ? 'Mark5 Librarian' : 'Mark5';
     } catch (e) {
-      tabTitleBase = `Mark5 ${stamp}`;
+      tabTitleBase = 'Mark5';
     }
     refreshTabTitle();
     if (els.btnUpdate) {
