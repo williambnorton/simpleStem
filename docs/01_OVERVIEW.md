@@ -14,8 +14,8 @@ on the band's MacBook Pro. It shows the whole song library, organizes songs
 into **gigs** and **setlists**, mixes the six stems live, and — at shows —
 feeds each stem to its own channel on the Behringer XR18 mixer.
 
-![Portal at a glance](images/overview_portal.png)
-*SCREENSHOT: the portal with the gig sidebar, player, and library visible*
+![Portal at a glance: the Performer view with the gig sidebar on the left, the loaded song and Stem Mixer Console in the center, and the library below](images/mode_performer.png)
+*The Performer view: gig sidebar, player, stem mixer, library. The other three modes are in [21_FOUR_MODES.md](21_FOUR_MODES.md).*
 
 ## Two machines, one library
 

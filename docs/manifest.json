@@ -26,6 +26,12 @@
    "summary": "First launch, adding a song, playing it in each mode."
   },
   {
+   "slug": "four-modes",
+   "group": "Guides",
+   "file": "docs/21_FOUR_MODES.md",
+   "summary": "The four modes in pictures: Performer, Librarian, MIDI, Desktop."
+  },
+  {
    "slug": "player",
    "group": "Guides",
    "file": "docs/03_PLAYER_REFERENCE.md",

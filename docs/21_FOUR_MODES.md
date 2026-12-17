@@ -1,5 +1,7 @@
 # The four modes: one portal, four rooms
 
+*Updated 2026-12-16. Covers portal build V1.12131809 and later.*
+
 The buttons under the Mark5 logo switch the portal between four views.
 Same server, same library, same Drive. Each mode is a different room for
 a different job. This page is the visual tour; each section links to the

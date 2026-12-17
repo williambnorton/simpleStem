@@ -6,6 +6,10 @@ What changed in Mark5, newest first, in the words a bandmate would use. Each ent
 
 *Updated 2026-12-16. Entries through commit 31fa303; the first four lines below are in portal build V1.12131936 and later.*
 
+## 2026-12-16
+
+- **The four modes, in pictures.** New page docs/21_FOUR_MODES.md: one screenshot each of Performer, Librarian, MIDI and Desktop, with what each room is for and where its deep-dive doc is. The Overview front picture is filled in with the Performer view. (`618d8db`)
+
 ## 2026-12-14
 
 - **Top row.** The tiles are BPM, KEY, DRUM, MPL DRUMS and BACKING. The WiFi, SOURCE, DRUMJAM, 6 STEMS and date/time tiles are gone. (`31fa303`, `1563cc5`, `90da296`)
