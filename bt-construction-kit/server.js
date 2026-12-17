@@ -4264,6 +4264,123 @@ app.delete('/api/song/:base', async (req, res) => {
   res.json({ ok: true, deleted: s.b, ghostRowCleared: !onDrive });
 });
 
+// ── Rename a song from the player's title (Bill 2026-12-17) ──────────────
+// POST /api/song/:base/rename  { title, artist }
+// The folder becomes <Title>_<Artist> (spaces → underscores). Text is checked here as well as in the
+// page: letters, digits, single spaces and hyphens only, so no slash, backslash, colon, asterisk, quote,
+// question mark, angle bracket, pipe, dot or control character can reach a file name. The rename never
+// merges: a folder that already exists is refused. Every step is journaled; if one fails the earlier
+// steps are undone. Renamed: the STEMS folder, its <old>_* files (_SOURCE.m4a, _MPL.json, _MPL.mid),
+// AUDIO_SOURCES/<old>.m4a and the .bt-cache copies. Re-pointed: GIGS and SETLISTS entries, GRADES.json,
+// the drum spiral's favorites and "f" in DRUM_PATTERNS.json. metadata.json gets the new title and artist.
+const SONG_NAME_PART = /^[\p{L}\p{N}](?:[\p{L}\p{N} -]*[\p{L}\p{N}])?$/u;
+function songNamePart(raw, label) {
+  if (typeof raw !== 'string') return { error: label + ' must be text' };
+  const v = raw.normalize('NFC').replace(/ {2,}/g, ' ').trim();
+  if (!v) return { error: label + ' is empty' };
+  if (v.length > 80) return { error: label + ' is longer than 80 characters' };
+  if (!SONG_NAME_PART.test(v)) {
+    const bad = [...new Set(v.match(/[^\p{L}\p{N} -]/gu) || [])].map(c => (/[\u0000-\u001f\u007f-\u009f]/.test(c) ? 'a control character' : '"' + c + '"'));
+    return { error: label + ': only letters, digits, spaces and hyphens are allowed' + (bad.length ? ' (not ' + bad.join(', ') + ')' : ' (no leading or trailing hyphen)') };
+  }
+  return { v };
+}
+let songRenameBusy = false;
+app.post('/api/song/:base/rename', express.json(), async (req, res) => {
+  const s = safeSongDir(req.params.base);
+  if (!s || s.b !== req.params.base || s.b.startsWith('.') || s.b.startsWith('_')) return res.status(400).json({ error: 'bad song id' });
+  const t = songNamePart(req.body && req.body.title, 'Title'), a = songNamePart(req.body && req.body.artist, 'Artist');
+  if (t.error) return res.status(400).json({ error: t.error, field: 'title' });
+  if (a.error) return res.status(400).json({ error: a.error, field: 'artist' });
+  const nb = (t.v + '_' + a.v).replace(/ /g, '_');
+  if (nb.length > 170 || !/^[\p{L}\p{N}][\p{L}\p{N}_-]*$/u.test(nb)) return res.status(400).json({ error: 'The combined name is too long or not valid (170 characters at most)' });
+  if (songRenameBusy) return res.status(409).json({ error: 'another rename is still running' });
+  songRenameBusy = true;
+  const undo = [];       // functions that put one step back, newest last
+  const old = s.b, newDir = path.join(STEMS_DIR, nb);
+  try {
+    let names;
+    try { names = await driveRace(fsp.readdir(STEMS_DIR), 15000); }
+    catch (e) { return res.status(503).json({ error: 'Drive did not answer, nothing was changed. Try again when Drive is up.' }); }
+    if (!names.includes(old)) return res.status(404).json({ error: 'no such song' });
+    const sameFolder = nb === old;
+    if (!sameFolder && names.some(n => n !== old && n.toLowerCase() === nb.toLowerCase())) return res.status(409).json({ error: 'A song folder named ' + nb + ' already exists. Nothing was changed.' });
+    const mp = path.join(sameFolder ? s.dir : newDir, 'metadata.json');
+    const srcExists = await fsp.access(path.join(AUDIO_SOURCES_DIR, old + '.m4a')).then(() => true, () => false);
+    if (!sameFolder && srcExists && await fsp.access(path.join(AUDIO_SOURCES_DIR, nb + '.m4a')).then(() => true, () => false)) return res.status(409).json({ error: 'An audio source named ' + nb + '.m4a already exists. Nothing was changed.' });
+    let metaOld = null;
+    try { metaOld = await driveRace(fsp.readFile(path.join(s.dir, 'metadata.json'), 'utf8'), 5000); JSON.parse(metaOld); }
+    catch (e) { return res.status(e && e.code === 'ENOENT' ? 404 : 503).json({ error: 'The song\'s metadata.json could not be read, nothing was changed.' }); }
+    let repointed = 0;
+    try {
+      if (!sameFolder) {
+        await withDriveBudget(fsp.rename(s.dir, newDir), 20000, 'rename-song');
+        undo.push(() => fsp.rename(newDir, s.dir));
+        for (const f of await driveRace(fsp.readdir(newDir), 10000)) {
+          if (!f.startsWith(old + '_')) continue;
+          const to = nb + f.slice(old.length);
+          await withDriveBudget(fsp.rename(path.join(newDir, f), path.join(newDir, to)), 10000, 'rename-file');
+          undo.push(() => fsp.rename(path.join(newDir, to), path.join(newDir, f)));
+        }
+        if (srcExists) {
+          await withDriveBudget(fsp.rename(path.join(AUDIO_SOURCES_DIR, old + '.m4a'), path.join(AUDIO_SOURCES_DIR, nb + '.m4a')), 10000, 'rename-source');
+          undo.push(() => fsp.rename(path.join(AUDIO_SOURCES_DIR, nb + '.m4a'), path.join(AUDIO_SOURCES_DIR, old + '.m4a')));
+        }
+      }
+      const meta = JSON.parse(metaOld);
+      meta.title = t.v; meta.artist = a.v;
+      await driveRace(fsp.writeFile(mp, JSON.stringify(meta, null, 2) + '\n'), 8000);
+      undo.push(() => fsp.writeFile(mp, metaOld));
+      if (!sameFolder) {
+        repointed = await pruneRepoint(old, nb);
+        undo.push(() => pruneRepoint(nb, old));
+        if (grades.songs && grades.songs[old]) {
+          const prev = grades.songs[old];
+          grades.songs[nb] = prev; delete grades.songs[old]; grades.updated_at = new Date().toISOString(); gradesEdited = true; gradesPersist();
+          undo.push(() => { grades.songs[old] = prev; delete grades.songs[nb]; grades.updated_at = new Date().toISOString(); gradesPersist(); });
+        }
+        await drumVotesLoad();
+        if (drumFavs.some(x => x.f === old)) {
+          const before = drumFavs;
+          drumFavs = drumFavs.map(x => (x.f === old ? { ...x, f: nb } : x));
+          await drumVotesStore();
+          undo.push(() => { drumFavs = before; return drumVotesStore(); });
+        }
+      }
+    } catch (e) {
+      const failed = [];
+      for (const u of undo.reverse()) { try { await u(); } catch (e2) { failed.push(e2.message); } }
+      logActivity('error', 'library', `rename ${old} → ${nb} failed (${e.message}); ${failed.length ? 'UNDO INCOMPLETE: ' + failed.join('; ') : 'everything put back'}`);
+      return res.status(503).json({ error: 'The rename failed (' + e.message + '); ' + (failed.length ? 'some steps could NOT be undone: ' + failed.join('; ') : 'everything was put back as it was') + '.' });
+    }
+    // Best-effort, after the point of no return: derived data and the in-memory library.
+    if (!sameFolder) {
+      const soft = async (fn) => { try { await fn(); } catch (e) {} };
+      await soft(() => fsp.rename(path.join(AUDIO_CACHE_STEMS, old), path.join(AUDIO_CACHE_STEMS, nb)));
+      await soft(() => fsp.rename(path.join(AUDIO_CACHE_SOURCES, old + '.m4a'), path.join(AUDIO_CACHE_SOURCES, nb + '.m4a')));
+      await soft(() => fsp.rename(path.join(AUDIO_CACHE_SONG_SOURCES, old + '_SOURCE.m4a'), path.join(AUDIO_CACHE_SONG_SOURCES, nb + '_SOURCE.m4a')));
+      await soft(() => fsp.rename(path.join(AUDIO_CACHE_LOOPSESS, old), path.join(AUDIO_CACHE_LOOPSESS, nb)));
+      await soft(async () => {
+        const raw = await driveRace(fsp.readFile(DRUM_PATTERNS_PATH, 'utf8'), 8000);
+        const needle = '"f":"' + old + '"';
+        if (!raw.includes(needle)) return;
+        await driveRace(fsp.writeFile(DRUM_PATTERNS_PATH + '.tmp', raw.split(needle).join('"f":"' + nb + '"')), 8000);
+        await driveRace(fsp.rename(DRUM_PATTERNS_PATH + '.tmp', DRUM_PATTERNS_PATH), 8000);
+      });
+      recentSongDeletes.set(old, Date.now());   // a stale CATALOG.json must not bring the old row back
+      _stemsHealthCache.rows = (_stemsHealthCache.rows || []).map(r => (r.base === old ? { ...r, base: nb } : r));
+    }
+    if (libraryCache && libraryCache.data && Array.isArray(libraryCache.data.songs)) {
+      for (const x of libraryCache.data.songs) {
+        if (x.folderName === old) { x.folderName = nb; x.id = 'stem-' + nb; x.title = t.v; x.artist = a.v; }
+      }
+      try { fs.writeFileSync(LIBRARY_CACHE_FILE, JSON.stringify(libraryCache)); } catch (e) {}
+    }
+    logActivity('info', 'library', `song renamed: ${old} → ${nb} (${repointed} setlist/gig entries re-pointed)`);
+    res.json({ ok: true, old, base: nb, title: t.v, artist: a.v, repointed });
+  } finally { songRenameBusy = false; }
+});
+
 // ── Prune the library (Bill 2026-11-01) ──────────────────────────────────
 // public/prune.html: one page to thin the library fast.
 //   GET  /api/prune/candidates → duplicate-version groups (with a suggested

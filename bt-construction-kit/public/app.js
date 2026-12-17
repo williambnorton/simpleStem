@@ -12783,6 +12783,86 @@ if (instChannel) {
   window.addEventListener('pagehide', () => say('bye'));
 }
 
+// ── Rename the song from the header (Bill 2026-12-17) ───────────────────
+// Double-click the title or the artist: two boxes replace them. Enter renames the song's folder and
+// files on the server, Esc cancels. Letters, digits, spaces and hyphens only (the server checks again).
+const SONG_NAME_RE = /^[\p{L}\p{N}](?:[\p{L}\p{N} -]*[\p{L}\p{N}])?$/u;
+function songNameProblem(raw, label) {
+  const v = String(raw).normalize('NFC').replace(/ {2,}/g, ' ').trim();
+  if (!v) return label + ' is empty';
+  if (v.length > 80) return label + ' is longer than 80 characters';
+  if (SONG_NAME_RE.test(v)) return '';
+  const bad = [...new Set(v.match(/[^\p{L}\p{N} -]/gu) || [])].map(c => (/[\u0000-\u001f\u007f-\u009f]/.test(c) ? 'a control character' : '"' + c + '"'));
+  return label + ': letters, digits, spaces and hyphens only' + (bad.length ? ' (not ' + bad.join(' ') + ')' : ' (no hyphen at the start or end)');
+}
+function startSongRename() {
+  const song = currentSong;
+  if (!song || song.type !== 'stems' || !song.folderName) { showToast('Only a song with stems can be renamed.'); return; }
+  if (isPlaying) { showToast('Stop playback before renaming the song.'); return; }
+  if (document.getElementById('song-rename-box') || !els.trackTitle) return;
+  const parts = [els.trackTitle, document.getElementById('active-track-sep'), els.trackArtist];
+  const box = document.createElement('span');
+  box.id = 'song-rename-box';
+  box.className = 'song-rename-box';
+  const mk = (value, label) => {
+    const el = document.createElement('input');
+    el.type = 'text'; el.value = value || ''; el.maxLength = 90; el.spellcheck = false; el.autocomplete = 'off';
+    el.setAttribute('aria-label', label);
+    return el;
+  };
+  const tIn = mk(song.title, 'Song title'), aIn = mk(song.artist, 'Artist');
+  const sep = document.createElement('span'); sep.textContent = ' \u2014 ';
+  const msg = document.createElement('div'); msg.className = 'song-rename-msg';
+  msg.textContent = 'Enter renames the song and its folder. Esc cancels.';
+  box.append(tIn, sep, aIn, msg);
+  parts.forEach(p => { if (p) p.style.display = 'none'; });
+  els.trackTitle.parentElement.appendChild(box);
+  let busy = false;
+  const close = () => { box.remove(); parts.forEach(p => { if (p) p.style.display = ''; }); };
+  const check = () => {
+    const bad = songNameProblem(tIn.value, 'Title') || songNameProblem(aIn.value, 'Artist');
+    tIn.classList.toggle('bad', !!songNameProblem(tIn.value, 'Title'));
+    aIn.classList.toggle('bad', !!songNameProblem(aIn.value, 'Artist'));
+    msg.classList.toggle('bad', !!bad);
+    msg.textContent = bad || 'Enter renames the song and its folder. Esc cancels.';
+    return !bad;
+  };
+  const submit = async () => {
+    if (busy || !check()) return;
+    const title = tIn.value.normalize('NFC').replace(/ {2,}/g, ' ').trim(), artist = aIn.value.normalize('NFC').replace(/ {2,}/g, ' ').trim();
+    if (title === song.title && artist === song.artist) { close(); return; }
+    busy = true; msg.textContent = 'Renaming\u2026'; tIn.disabled = aIn.disabled = true;
+    const old = song.folderName;
+    try {
+      const r = await fetch('/api/song/' + encodeURIComponent(old) + '/rename', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, artist }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) { msg.textContent = j.error || ('The rename failed (' + r.status + ')'); msg.classList.add('bad'); busy = false; tIn.disabled = aIn.disabled = false; return; }
+      close();
+      try { if (localStorage.getItem(LAST_SONG_BASE_KEY) === old) localStorage.setItem(LAST_SONG_BASE_KEY, j.base); } catch (e) {}
+      await fetchLibrary(false);
+      loadSongByBase(j.base, false);
+      showToast('Renamed to "' + j.title + ' \u2014 ' + j.artist + '"' + (j.repointed ? ' (' + j.repointed + ' setlist entries updated)' : ''), 5000);
+    } catch (e) {
+      msg.textContent = 'The rename did not go through: ' + e.message; msg.classList.add('bad'); busy = false; tIn.disabled = aIn.disabled = false;
+    }
+  };
+  box.addEventListener('keydown', (ev) => {
+    ev.stopPropagation();
+    if (ev.key === 'Enter') { ev.preventDefault(); submit(); }
+    else if (ev.key === 'Escape') { ev.preventDefault(); if (!busy) close(); }
+  });
+  box.addEventListener('keyup', (ev) => ev.stopPropagation());
+  box.addEventListener('input', check);
+  box.addEventListener('focusout', () => setTimeout(() => { if (!busy && box.isConnected && !box.contains(document.activeElement)) close(); }, 150));
+  tIn.focus(); tIn.select();
+  check();
+}
+if (els.trackTitle) {
+  els.trackTitle.title = els.trackArtist.title = 'Double-click to rename this song (its folder and files are renamed too)';
+  els.trackTitle.addEventListener('dblclick', startSongRename);
+  if (els.trackArtist) els.trackArtist.addEventListener('dblclick', startSongRename);
+}
+
 async function checkVersion() {
   if (!els.versionRunning) return;
   try {

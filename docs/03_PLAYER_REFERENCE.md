@@ -16,7 +16,13 @@ pills.
 - **☆ star** — favorite toggle for the loaded song. Filled ★ = favorited.
   The same star appears in the library row and the setlist sidebar; all
   three stay in sync.
-- **Title — Artist** — the loaded song.
+- **Title — Artist** — the loaded song. **Double-click** the title or the artist to rename the song: two
+  boxes open, **Enter** applies, **Esc** cancels. Only letters, digits, spaces and hyphens are accepted
+  (a box turns red and says which character is refused), so no slash, colon, asterisk, quote or dot can
+  reach a file name. The song's folder becomes `Title_Artist` (spaces as underscores); its `_SOURCE.m4a`,
+  `_MPL.json` and `_MPL.mid` files, the cache copies, the setlists and gigs that use it, its grade and
+  singer, and its drum-spiral favorites follow. A name that already exists is refused (songs are never
+  merged), and if any step fails the earlier steps are undone. Not while the song is playing.
 - **Drum Machine banner** — appears only while the drum machine is engaged:
   *"Drum Machine playing — press Play to switch back to the song."*
 - **BPM pill** — the song's detected tempo.
