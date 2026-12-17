@@ -12,7 +12,7 @@ into that song's data.
 | Column | What it holds | Interactive? |
 |---|---|---|
 | **Set** | Checkbox for the batch-add flow. | Tick rows, then commit them into the active setlist via the green + on the ghost rows in the sidebar (see [04_GIGS_AND_SETLISTS.md](04_GIGS_AND_SETLISTS.md#batch-adding-songs--the-ghost-add-flow)). |
-| **Song Title** | ☆ star + title. | The star toggles Favorite (syncs with the player and sidebar stars). Clicking the row loads the song. |
+| **Song Title** | ☆ star + title. | The star toggles Favorite (syncs with the player and sidebar stars). Clicking the row loads the song. An amber play button means the song plays on premium LALAL.AI stems; the Stem Mixer Console turns light orange for the same songs. |
 | **Artist** | Artist name. | Sortable. |
 | **Grade** | One character: **A** = InTheCan, **B** = InRehearsal, **C** = TBD, empty = none. | Type the letter in the box; it saves at once. Enter or ↓ moves to the next row, ↑ to the previous. A change on a selected row (Set checkbox) goes to every selected row. Sortable. |
 | **Dur** | mm:ss. | Sortable. |
@@ -51,6 +51,12 @@ The options modal for one song, top to bottom:
   The Librarian downloads the new version and the song goes into the
   Logic Pro stemming queue; it keeps playing its present stems until
   that run replaces them.
+- **Re-stem with LALAL.AI** — **Queue LALAL.AI stems** files a request in
+  `STEMMERS/queue/`. It spends nothing: minutes are only used when a
+  LALAL.AI run is started with a minutes limit, and the result lands as a
+  candidate set in `STEMMERS/lalal/` for stem-by-stem adoption
+  (`adopt.py`). The button is disabled when the song already has a set,
+  is already queued, or its source and stems are not in the cache yet.
 - **All metadata** — an expandable table of everything known about the
   song (BPM, key, singer fields, durations) and, above it, the file
   inventory: stems, kit pieces and the size of the original stereo. URLs are clickable.

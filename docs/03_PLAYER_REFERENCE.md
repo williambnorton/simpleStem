@@ -226,7 +226,10 @@ Right side — managing the timeline as a whole:
   saved leaves the strips as the last song left them. Changing any of
   these lights the **●** dot. The stems' levels and mutes are also on the
   timeline (INIT and the fade markers), which goes on steering them while
-  the song plays.
+  the song plays; once you move a stem fader or mute by hand, SAVE keeps
+  that too (the timeline's own moves never count as yours). SAVE also
+  keeps whether the lyrics overlay is shown (the **Show Lyrics** state);
+  a song that never saved it opens with lyrics hidden.
   **While the LOOPER is on, nothing you change on the strips belongs to
   the song:** the dot stays as it was, SAVE stores the strips from before
   the loop, and when the LOOPER goes off (or you pause) the strips go back
@@ -266,7 +269,9 @@ Left to right:
 
 - **⏮ Go to beginning of song**
 - **■ Stop**
-- **▶ Play / Pause** (Space)
+- **▶ Play / Pause** (Space). Space works right after a click on a fader,
+  a checkbox or a button too; only a box you type words or numbers into, a
+  menu or a text area keeps the key. A held Space does not flip it again.
 - **⏭⏭ Skip to next section** — *"bypass solos / interludes"*
 - **⏭ Next song in the active setlist** (Cmd+])
 - **⟳ Toggle Looping** — plain whole-song loop
