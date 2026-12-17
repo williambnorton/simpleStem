@@ -2363,7 +2363,7 @@ function renderOneGigSetlist(sl, idx) {
   const isActiveSetlist = idx === activeSetlistIdx;
   head.innerHTML = `
     <i data-lucide="list-music" style="width:14px;height:14px;"></i>
-    <input class="gig-setlist-title-input" type="text" value="${escapeHtml(sl.title)}" maxlength="40" />
+    <input class="gig-setlist-title-input" type="text" aria-label="Setlist title" value="${escapeHtml(sl.title)}" maxlength="40" />
     <span class="gig-setlist-count">${sl.songs.length}</span>
     <button class="gig-setlist-del" title="${activeGig && activeGig.synthetic && activeGig.syntheticKind === 'manual' ? 'Delete this setlist for good' : 'Remove this setlist from the gig'}">×</button>
     <i data-lucide="chevron-down" class="gig-setlist-caret" style="width:14px;height:14px;"></i>

@@ -1195,7 +1195,7 @@ Use this button only when the Mac-side audio daemon is wedged (rare). The full r
               </div>
               <div class="sampler-actionseq-bar">
                 <label class="sampler-as-label">Sequence:</label>
-                <select id="sampler-as-picker" class="glass-select"></select>
+                <select id="sampler-as-picker" class="glass-select" aria-label="Sampler action sequence"></select>
                 <button id="sampler-as-new"    class="btn-icon" title="New ActionSequence"><i data-lucide="plus"></i></button>
                 <button id="sampler-as-rename" class="btn-icon" title="Rename ActionSequence"><i data-lucide="pencil"></i></button>
                 <label class="sampler-armed-toggle" title="Armed = this sequence's buttons/auto-fires are active during playback">
@@ -1363,7 +1363,7 @@ Use this button only when the Mac-side audio daemon is wedged (rare). The full r
     <h3>Drop a Play Clip action</h3>
     <div class="midi-row">
       <label>Clip</label>
-      <select id="clip-quick-file"><option value="">(loading…)</option></select>
+      <select id="clip-quick-file" aria-label="Clip file"><option value="">(loading…)</option></select>
     </div>
     <div class="midi-row">
       <label>Anchor</label>
@@ -1417,7 +1417,7 @@ Use this button only when the Mac-side audio daemon is wedged (rare). The full r
     </div>
     <div class="midi-row">
       <label>Device</label>
-      <select id="midi-f-device">
+      <select id="midi-f-device" aria-label="MIDI device">
         <option value="helix">Helix</option>
         <option value="logic">Logic Pro (IAC)</option>
         <option value="xr18">XR18</option>
@@ -1425,7 +1425,7 @@ Use this button only when the Mac-side audio daemon is wedged (rare). The full r
     </div>
     <div class="midi-row">
       <label>Type</label>
-      <select id="midi-f-type">
+      <select id="midi-f-type" aria-label="Event type">
         <optgroup label="MIDI">
           <option value="pc">Program Change</option>
           <option value="cc">Control Change (CC)</option>
@@ -1489,7 +1489,7 @@ Use this button only when the Mac-side audio daemon is wedged (rare). The full r
     </div>
     <div class="midi-row midi-row-clip" style="display:none;">
       <label>Clip</label>
-      <select id="midi-f-clip">
+      <select id="midi-f-clip" aria-label="Clip">
         <option value="">(no clip selected)</option>
       </select>
     </div>
@@ -1505,7 +1505,7 @@ Use this button only when the Mac-side audio daemon is wedged (rare). The full r
     </div>
     <div class="midi-row midi-row-cc-preset" style="display:none;">
       <label>CC quick-pick</label>
-      <select id="midi-f-cc-preset">
+      <select id="midi-f-cc-preset" aria-label="CC quick-pick">
         <option value="">(choose a common CC…)</option>
         <option value="1">1 — Modulation</option>
         <option value="7">7 — Channel Volume</option>
@@ -1523,7 +1523,7 @@ Use this button only when the Mac-side audio daemon is wedged (rare). The full r
     </div>
     <div class="midi-row midi-row-stem" style="display:none;">
       <label>Stem</label>
-      <select id="midi-f-stem">
+      <select id="midi-f-stem" aria-label="Stem">
         <option value="vocals">V — Vocals</option>
         <option value="drums">D — Drums</option>
         <option value="bass">B — Bass</option>

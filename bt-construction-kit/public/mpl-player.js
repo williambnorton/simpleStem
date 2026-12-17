@@ -566,6 +566,7 @@
     el.msg = mk('div', 'font-size:12px;min-height:16px');
     el.gridBar = mk('div', 'display:flex;gap:8px;align-items:center;font-size:12px;color:#b9b2cc');
     el.unit = mk('select', 'background:#221a33;color:#e6defa;border:1px solid #4b3b6b;border-radius:5px;padding:2px 4px;font:12px system-ui,sans-serif');
+    el.unit.title = 'Loop length';
     el.unit.addEventListener('change', () => { S.unit = +el.unit.value || 0; drawGrid(); });
     el.gridNote = mk('span', 'flex:1');
     el.gridBar.append(mk('span', '', 'Loop'), el.unit, el.gridNote);
