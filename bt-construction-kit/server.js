@@ -364,6 +364,7 @@ const CATALOG_LOCAL_MIRROR = path.join(os.homedir(), '.simpleStem-catalog', 'CAT
 // runs), but the counter rides /api/health and the gig test FAILS when
 // it is nonzero: a violation cannot reach a gig unseen.
 let driveSyncViolations = 0;
+const driveSyncViolationLast = [];   // the last few offenders, so /api/health says which call it was
 let _inflightRequests = 0;
 let _lastViolationLog = 0;
 const _violationSeen = new Set();
@@ -389,6 +390,8 @@ const _violationSeen = new Set();
         if (!_violationSeen.has(key) || now - _lastViolationLog > 60000) {
           _violationSeen.add(key);
           _lastViolationLog = now;
+          driveSyncViolationLast.push({ at: new Date().toISOString(), fn: name, path: String(args[0]).slice(0, 120), stack: stack.slice(0, 240) });
+          if (driveSyncViolationLast.length > 5) driveSyncViolationLast.shift();
           console.warn(`[DRIVE-SYNC-VIOLATION] fs.${name}(${String(args[0]).slice(0, 90)}) during a request — offline this wedges the event loop. ${stack}`);
         }
       }
@@ -6279,6 +6282,7 @@ app.get('/api/health', (req, res) => {
     // No-internet mandate: count of sync Drive fs calls observed during
     // request handling since boot. MUST be 0; the gig test fails otherwise.
     driveSyncViolations,
+    driveSyncViolationLast,
   });
 });
 
