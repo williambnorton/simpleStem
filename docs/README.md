@@ -8,6 +8,7 @@ Runbook if the van leaves in an hour.
 
 | Doc | What it covers |
 |---|---|
+| [22_UI_TOUR.md](22_UI_TOUR.md) | The whole portal in screenshots, screen by screen, with a narrative of what each part does. Start here to see what Mark5 looks like. |
 | [01_OVERVIEW.md](01_OVERVIEW.md) | What Mark5 is, the two-machine architecture in plain words, and what each bandmate can do with it. |
 | [02_GETTING_STARTED.md](02_GETTING_STARTED.md) | First launch on the Performer laptop, adding a song from YouTube, what happens during ingest, and playing your first song in each of the three playback modes. |
 | [03_PLAYER_REFERENCE.md](03_PLAYER_REFERENCE.md) | Every control in the player, region by region — pills, visualizer, sections, action bar, transport, LOOPER, pitch knobs, the stem mixer console, and the XR18 banner buttons. |
@@ -21,8 +22,10 @@ Runbook if the van leaves in an hour.
 - **00_DOCS_GUIDE.md** — how these documents are written and kept up to date with the code (changelog, manifest, push rule).
 - **11_LOOP_OVERDUB.md** — the overdub looper: rig setup (BlackHole/Logic LOOP bus), take workflow, latency trim, session storage.
 
-Screenshots referenced throughout live in [`images/`](images/) and are being
-added incrementally; a `SCREENSHOT:` caption marks each planned image.
+Screenshots referenced throughout live in [`images/`](images/) and
+[`screenshots/`](screenshots/); the [UI tour](22_UI_TOUR.md) shows the portal
+screen by screen. A `SCREENSHOT:` caption still marks each planned image that
+has not been captured yet.
 
 For developers and forkers, see [../ARCHITECTURE.md](../ARCHITECTURE.md).
 For the AI coding agent's rules, see [../CLAUDE.md](../CLAUDE.md).

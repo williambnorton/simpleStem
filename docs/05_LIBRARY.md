@@ -63,8 +63,8 @@ The options modal for one song, top to bottom:
 - **Delete permanently (not reversible)** — removes the song's stems,
   metadata, and cached files. Two clicks (button + confirmation).
 
-![Action menu](images/library_action_menu.png)
-*SCREENSHOT: the per-song options modal with the Source URL row visible*
+![Action menu](screenshots/library_action_menu.png)
+*The per-song options modal (⋯) with the Source URL row, the LALAL.AI re-stem queue, all metadata, and the two-click delete.*
 
 ## Search
 

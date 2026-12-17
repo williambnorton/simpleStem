@@ -38,8 +38,8 @@ pills.
 The playback mode implied by the pills (stems / drum / backing) is
 **remembered per song** across sessions.
 
-![Meta pills](images/player_meta_pills.png)
-*SCREENSHOT: close-up of the pill row with the drum pill engaged and its right-click alternates menu open*
+![Meta pills](screenshots/player_meta_pills.png)
+*The pill row with the DRUM pill's alternates hint showing the current pattern (right-click the pill to choose another).*
 
 ## 2. Source variant picker
 
@@ -111,8 +111,8 @@ crosses them. Lane tooltip: *"Drag a divider to move it. Click x or
 right-click a divider to delete. Use + Action below to add an action at
 the playhead."*
 
-![Visualizer and sections](images/player_visualizer_sections.png)
-*SCREENSHOT: visualizer in STEMS mode with section bands, candidate ticks, and two action markers*
+![Visualizer and sections](screenshots/player_visualizer_sections.png)
+*The visualizer in STEMS mode with section bands (VERSE, CHORUS, SOLO, OUTRO) and the actions lane of lyric and other markers.*
 
 ## 4. Action bar
 
@@ -254,8 +254,8 @@ Right side — managing the timeline as a whole:
   kept (Bill 2026-12-07); **Clear Lyrics**, beside Place Lyrics, takes the
   lyrics off the timeline and sends Place Lyrics back to the first line.
 
-![Action bar](images/player_action_bar.png)
-*SCREENSHOT: the action bar with the + Clip picker open*
+![Action bar](screenshots/player_action_bar.png)
+*The action bar with the + CLIP picker ("Drop a Play Clip action") open.*
 
 ## 5. Timeline
 

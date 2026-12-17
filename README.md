@@ -12,6 +12,9 @@ work: a Mac mini (Librarian) ingests and indexes; a MacBook Pro
 (Performer) fetches new songs, makes their stems with Logic Pro's Stem
 Splitter, and serves the portal on stage.
 
+![The Mark5 portal with a song loaded: setlist sidebar, player with section-marked visualizer, LOOPER and PITCH FIX, and the Stem Mixer Console](docs/screenshots/overview_portal.png)
+*The Performer portal with a song loaded. More screens in the [UI tour](docs/22_UI_TOUR.md).*
+
 **See it working:** open `http://localhost:3000/README.html` from a running
 portal for the active infographic, an explanation of every stage with live
 readings laid on top.

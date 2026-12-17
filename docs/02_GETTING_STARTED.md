@@ -48,8 +48,8 @@ library must play end-to-end with no wifi. If the library banner ever warns
 about uncached songs, click its **Flash Cache** button (see the
 [Gig Day Runbook](08_GIG_DAY_RUNBOOK.md)).
 
-![First launch](images/getting_started_first_launch.png)
-*SCREENSHOT: the portal just after boot — idle player ("Select a Song to Begin Construction"), sidebar, library filling in*
+![First launch](screenshots/getting_started_first_launch.png)
+*Before a song is chosen: the idle player ("Select a Song to Begin Construction"), the sidebar, and the Song Library.*
 
 ## Adding a song from YouTube
 
@@ -76,8 +76,8 @@ Desktop (macOS makes a `.webloc` file) and drop it into
 syncs the Drive folder, and it's what the Chrome Quick Action does behind
 the scenes.
 
-![Ingest tracker](images/getting_started_ingest_tracker.png)
-*SCREENSHOT: the sidebar URL box with the ingest tracker showing "rendering" state*
+![Ingest tracker](screenshots/getting_started_ingest_tracker.png)
+*The CURATION drawer: paste a YouTube URL and press Enter to ingest. The ingest tracker appears under the box while a song is processing.*
 
 ## What happens during ingest
 
@@ -119,8 +119,8 @@ visualizer, transport controls, and the six-strip **Stem Mixer Console**.
 
 Press **?** at any time for the keyboard shortcut overlay.
 
-![Loaded song](images/getting_started_player_loaded.png)
-*SCREENSHOT: a song loaded — header pills, visualizer, transport, mixer console*
+![Loaded song](screenshots/getting_started_player_loaded.png)
+*A song loaded: header pills, visualizer, action bar, transport, LOOPER, OVERDUB, PITCH FIX and the Stem Mixer Console.*
 
 ## The three playback modes
 
@@ -146,8 +146,8 @@ Drum machine and backing track are mutually exclusive — engaging one
 disengages the other. **Cmd+.** toggles the drum machine from the keyboard
 and persists the choice.
 
-![Mode pills](images/getting_started_mode_pills.png)
-*SCREENSHOT: the header pill row — BPM, Key, Drum pill engaged (green), Backing pill, clock*
+![Mode pills](screenshots/getting_started_mode_pills.png)
+*The header pill row: BPM, KEY, DRUM, MPL DRUMS and BACKING.*
 
 ## Where to go next
 

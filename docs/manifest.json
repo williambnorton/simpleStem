@@ -14,6 +14,12 @@
    "summary": "What changed, newest first, with commit hashes."
   },
   {
+   "slug": "ui-tour",
+   "group": "Start",
+   "file": "docs/22_UI_TOUR.md",
+   "summary": "The portal in screenshots, screen by screen, with what each part does."
+  },
+  {
    "slug": "user-guide",
    "group": "Guides",
    "file": "USER_GUIDE.md",
