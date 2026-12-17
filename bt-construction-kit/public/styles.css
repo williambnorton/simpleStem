@@ -1449,7 +1449,7 @@ select {
    ============================================================ */
 @media (min-width: 2200px) {
   .app-container {
-    grid-template-columns: 330px minmax(0, 1fr) 96px !important;
+    grid-template-columns: 330px minmax(0, 1fr) 110px !important;
     max-width: 2400px;
     margin: 0 auto;
   }
