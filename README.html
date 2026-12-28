@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>simpleStem — how it works</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{--bg:#F3F5F8;--paper:#FFFFFF;--ink:#1B2430;--mute:#5B6573;--line:#D3D9E2;--blue:#2F6FD0;--blue-soft:#E3ECFA;--belt:#C9821A;--belt-soft:#FBEFD9;--data:#2E8B57;--data-soft:#E4F3EA;
+ --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;--disp:"Manrope",-apple-system,system-ui,sans-serif;--body:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#14181E;--paper:#1C2129;--ink:#E9EDF2;--mute:#9AA4B2;--line:#323A46;--blue:#7AAEF5;--blue-soft:#1F2F47;--belt:#E4A040;--belt-soft:#3A2D18;--data:#6CC594;--data-soft:#1B3326}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#14181E;--paper:#1C2129;--ink:#E9EDF2;--mute:#9AA4B2;--line:#323A46;--blue:#7AAEF5;--blue-soft:#1F2F47;--belt:#E4A040;--belt-soft:#3A2D18;--data:#6CC594;--data-soft:#1B3326}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--body);margin:0}
+.wrap{max-width:900px;margin:0 auto;padding-block:36px 64px;padding-inline:20px}
+header{border-bottom:2px solid var(--ink);padding-bottom:18px;margin-bottom:8px}
+h1{font:800 clamp(30px,5vw,44px)/1.05 var(--disp);margin:0;letter-spacing:-.02em;text-wrap:balance}
+.kicker{font:500 12px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin:0 0 10px}
+.thesis{max-width:64ch;margin:12px 0 0;font-size:17px}
+.step{display:grid;grid-template-columns:56px 1fr;gap:6px 18px;margin-top:38px}
+.num{font:800 44px/1 var(--disp);color:var(--blue);font-variant-numeric:tabular-nums}
+.step h2{font:700 22px/1.2 var(--disp);margin:6px 0 4px;letter-spacing:-.01em}
+.step .body{grid-column:2;min-width:0}
+.lead{color:var(--mute);margin:0 0 12px;max-width:68ch}
+pre{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:12px 14px;font:13.5px/1.55 var(--mono);overflow-x:auto;margin:0 0 12px}
+pre b{color:var(--belt);font-weight:500}
+figure{margin:0;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:14px 16px 8px}
+figure svg{display:block;width:100%;max-width:100%;height:auto;font-family:var(--body);color:var(--ink)}
+figcaption{font-size:13px;color:var(--mute);padding-top:10px;margin-top:8px;border-top:1px solid var(--line)}
+code{font-family:var(--mono);font-size:.92em}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:700 11px/1 var(--disp);letter-spacing:.07em;text-transform:uppercase;color:var(--mute)}
+td:first-child{font-family:var(--mono);white-space:nowrap}
+.tbl{overflow-x:auto;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:720px){.two{grid-template-columns:1fr}.step{grid-template-columns:1fr}.step .body{grid-column:1}}
+.note{border-left:3px solid var(--blue);padding:4px 0 4px 12px;color:var(--ink);margin-top:14px;max-width:70ch}
+.foot{margin-top:34px;font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-top:12px;max-width:70ch}
+</style>
+<div class="wrap">
+<header>
+  <p class="kicker">~/simpleStem-code · README · 8 October 2026 · paste · stem · play</p>
+  <h1>Paste a YouTube URL. Twenty minutes later the band has six stems.</h1>
+  <p class="thesis">simpleStem turns a YouTube song into six separated stems — vocals, drums, bass, guitar, piano, other — and plays them back through a web portal that mixes them live into the band's XR18. A Mac mini (the <b>Librarian</b>) fetches and curates; a MacBook Pro (the <b>Performer</b>) renders and plays. They share one Google Drive folder of data and one GitHub repo of code, and nothing at the gig ever needs the internet.</p>
+</header>
+
+<figure style="margin:18px 0 6px">
+  <svg viewBox="0 0 960 760" role="img" aria-label="How simpleStem works in five steps: paste a YouTube URL, the Librarian ingests it into a cached source.wav with metadata, the Performer renders six stems with Demucs, the catalog is rebuilt and mirrored, and the portal plays the stems into the XR18. The two machines: Librarian on the Mac mini running watcher, cataloger, catalogwatch, mpbsync, portal, autoupdate and heartbeat; Performer on the MacBook Pro running runner, midi, server and caffeinate. Between them Google Drive holds data and GitHub holds code. Underneath: the pipeline from INCOMING_WEBLOC through webloc_watch.sh, STEM_QUEUE, queue_runner.sh, stem.sh to STEMS/slug with six m4a stems, source.wav and metadata.json; the catalog from catalog.py to CATALOG.json to the Performer's local mirror to the portal and the bt-cache. Side rail: gig, setlist, song hierarchy; MIDI automation; songlist sheet sync; fetched once; autoupdate; clip librarian." xmlns="http://www.w3.org/2000/svg" font-family="var(--disp)" font-size="11" fill="var(--ink)">
+  <defs>
+    <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--blue)"/></marker>
+    <marker id="b3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--belt)"/></marker>
+    <marker id="g3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--data)"/></marker>
+  </defs>
+
+  <!-- ROW A: HOW TO USE IT -->
+  <text x="8" y="15" font-weight="700">HOW TO USE IT</text><text x="120" y="15" fill="var(--mute)">five steps: you paste, the mini fetches, the laptop renders, the catalog follows, you play</text>
+  <g font-size="9">
+    <rect x="8" y="22" width="179" height="64" rx="6" fill="var(--paper)" stroke="var(--line)"/><circle cx="24" cy="40" r="9" fill="var(--blue)"/><text x="24" y="43.5" text-anchor="middle" font-weight="700" fill="#fff">1</text>
+    <text x="38" y="36" font-weight="700" font-size="11">Paste a URL</text><text x="38" y="49" fill="var(--mute)">the portal's Add box, or drop a</text><text x="38" y="61" fill="var(--mute)">.webloc into INCOMING_WEBLOC/;</text><text x="38" y="73" fill="var(--mute)">playlists and albums work too</text>
+    <path d="M187 54 h10" stroke="var(--blue)" stroke-width="1.5" marker-end="url(#a3)"/>
+    <rect x="199" y="22" width="179" height="64" rx="6" fill="var(--blue-soft)" stroke="var(--blue)"/><circle cx="215" cy="40" r="9" fill="var(--blue)"/><text x="215" y="43.5" text-anchor="middle" font-weight="700" fill="#fff">2</text>
+    <text x="229" y="36" font-weight="700" font-size="11">Librarian ingests</text><text x="229" y="49" fill="var(--mute)">yt-dlp → source.wav at 48 kHz,</text><text x="229" y="61" fill="var(--mute)">fetched once; BPM + key into</text><text x="229" y="73" fill="var(--mute)">metadata.json; a job in the queue</text>
+    <path d="M378 54 h10" stroke="var(--blue)" stroke-width="1.5" marker-end="url(#a3)"/>
+    <rect x="390" y="22" width="179" height="64" rx="6" fill="var(--belt-soft)" stroke="var(--belt)"/><circle cx="406" cy="40" r="9" fill="var(--belt)"/><text x="406" y="43.5" text-anchor="middle" font-weight="700" fill="#fff">3</text>
+    <text x="420" y="36" font-weight="700" font-size="11">Performer renders</text><text x="420" y="49" fill="var(--mute)">queue_runner takes the job,</text><text x="420" y="61" fill="var(--mute)">Demucs htdemucs_6s → six m4a</text><text x="420" y="73" fill="var(--mute)">stems; 10–25 min on CPU, queued</text>
+    <path d="M569 54 h10" stroke="var(--blue)" stroke-width="1.5" marker-end="url(#a3)"/>
+    <rect x="581" y="22" width="179" height="64" rx="6" fill="var(--blue-soft)" stroke="var(--blue)"/><circle cx="597" cy="40" r="9" fill="var(--blue)"/><text x="597" y="43.5" text-anchor="middle" font-weight="700" fill="#fff">4</text>
+    <text x="611" y="36" font-weight="700" font-size="11">Catalog follows</text><text x="611" y="49" fill="var(--mute)">catalog.py sees the new stems,</text><text x="611" y="61" fill="var(--mute)">rewrites CATALOG.json on Drive;</text><text x="611" y="73" fill="var(--mute)">the laptop mirrors it locally</text>
+    <path d="M760 54 h10" stroke="var(--blue)" stroke-width="1.5" marker-end="url(#a3)"/>
+    <rect x="772" y="22" width="179" height="64" rx="6" fill="var(--belt-soft)" stroke="var(--belt)"/><circle cx="788" cy="40" r="9" fill="var(--belt)"/><text x="788" y="43.5" text-anchor="middle" font-weight="700" fill="#fff">5</text>
+    <text x="802" y="36" font-weight="700" font-size="11">Play</text><text x="802" y="49" fill="var(--mute)">green STEMS chip in the library;</text><text x="802" y="61" fill="var(--mute)">click the row, mix six strips,</text><text x="802" y="73" fill="var(--mute)">route each to the XR18</text>
+  </g>
+
+  <!-- ROW B: THE TWO MACHINES -->
+  <text x="8" y="112" font-weight="700" fill="var(--blue)">THE TWO MACHINES</text><text x="128" y="112" fill="var(--mute)">split by what runs live vs what is curated offline — same Drive folder, same git clone, different owners</text>
+  <rect x="8" y="119" width="944" height="190" rx="8" fill="var(--paper)" stroke="var(--line)"/>
+  <!-- Librarian -->
+  <g font-size="9.5">
+    <rect x="20" y="130" width="300" height="168" rx="6" fill="var(--blue-soft)" stroke="var(--blue)"/>
+    <text x="30" y="146" font-weight="700" fill="var(--blue)" font-size="11">LIBRARIAN</text><text x="104" y="146" fill="var(--mute)">Mac mini · 8 GB · on 24/7 · mirrors Drive to SSD</text>
+    <text x="30" y="160" font-family="var(--mono)" font-size="9.5">./librarian.sh start</text><text x="160" y="160" fill="var(--mute)">seven services, each a loop:</text>
+    <g font-size="9" font-family="var(--mono)">
+      <text x="30" y="176" font-weight="700">watcher</text><text x="112" y="176" fill="var(--mute)" font-family="var(--disp)">webloc_watch.sh: URL → source.wav + job</text>
+      <text x="30" y="189" font-weight="700">cataloger</text><text x="112" y="189" fill="var(--mute)" font-family="var(--disp)">catalog.py every hour</text>
+      <text x="30" y="202" font-weight="700">catalogwatch</text><text x="112" y="202" fill="var(--mute)" font-family="var(--disp)">fswatch STEMS/ → rebuild now (5 s coalesce)</text>
+      <text x="30" y="215" font-weight="700">mpbsync</text><text x="112" y="215" fill="var(--mute)" font-family="var(--disp)">mpb_sync.py: band Songlist sheet, daily</text>
+      <text x="30" y="228" font-weight="700">portal</text><text x="112" y="228" fill="var(--mute)" font-family="var(--disp)">same server.js, serves librarian.html</text>
+      <text x="30" y="241" font-weight="700">autoupdate</text><text x="112" y="241" fill="var(--mute)" font-family="var(--disp)">git pull --ff-only every 120 s, restart</text>
+      <text x="30" y="254" font-weight="700">heartbeat</text><text x="112" y="254" fill="var(--mute)" font-family="var(--disp)">.run-status/librarian.json to Drive, 20 s</text>
+    </g>
+    <text x="30" y="274" fill="var(--mute)">Never runs Demucs: it ran the mini out of memory.</text>
+    <text x="30" y="286" fill="var(--mute)">Owns source.wav and CATALOG.json.</text>
+  </g>
+  <!-- middle: Drive + GitHub -->
+  <g font-size="9.5">
+    <rect x="336" y="130" width="288" height="78" rx="6" fill="var(--data-soft)" stroke="var(--data)"/>
+    <text x="346" y="146" font-weight="700" fill="var(--data)" font-size="11">DATA · Google Drive</text><text x="464" y="146" font-family="var(--mono)" font-size="9" fill="var(--mute)">~/ClaudeDrive/simpleStem/</text>
+    <text x="346" y="161" font-family="var(--mono)" font-size="9" fill="var(--mute)">INCOMING_WEBLOC/  STEM_QUEUE/  STEMS/&lt;slug&gt;/</text>
+    <text x="346" y="174" font-family="var(--mono)" font-size="9" fill="var(--mute)">SETLISTS/  GIGS/  CUSTOM_LOOPS/  CATALOG.json</text>
+    <text x="346" y="188" fill="var(--mute)">both machines read and write here; git ignores it</text>
+    <text x="346" y="200" fill="var(--mute)">the mini mirrors it to disk, the laptop streams and pins</text>
+    <rect x="336" y="218" width="288" height="80" rx="6" fill="var(--paper)" stroke="var(--data)"/>
+    <text x="346" y="234" font-weight="700" fill="var(--data)" font-size="11">CODE · GitHub</text><text x="438" y="234" font-family="var(--mono)" font-size="9" fill="var(--mute)">→ ~/simpleStem-code/ on each Mac</text>
+    <text x="346" y="249" fill="var(--mute)">edit and push from the Performer; the Librarian</text>
+    <text x="346" y="261" fill="var(--mute)">pulls on its own (autoupdate). Never git on both</text>
+    <text x="346" y="273" fill="var(--mute)">at once; never edit code inside the Drive folder.</text>
+    <text x="346" y="290" font-family="var(--mono)" font-size="9" fill="var(--mute)">*.sh *.py bt-construction-kit/ *.md — tracked</text>
+  </g>
+  <path d="M320 170 h14" stroke="var(--data)" stroke-width="1.5" marker-start="url(#g3)" marker-end="url(#g3)"/>
+  <path d="M626 170 h14" stroke="var(--data)" stroke-width="1.5" marker-start="url(#g3)" marker-end="url(#g3)"/>
+  <path d="M334 258 h-14" stroke="var(--data)" stroke-width="1.5" marker-end="url(#g3)"/>
+  <path d="M626 258 h14" stroke="var(--data)" stroke-width="1.5" marker-start="url(#g3)"/>
+  <!-- Performer -->
+  <g font-size="9.5">
+    <rect x="640" y="130" width="300" height="168" rx="6" fill="var(--belt-soft)" stroke="var(--belt)"/>
+    <text x="650" y="146" font-weight="700" fill="var(--belt)" font-size="11">PERFORMER</text><text x="726" y="146" fill="var(--mute)">MacBook Pro · 36 GB · travels to the gig</text>
+    <text x="650" y="160" font-family="var(--mono)" font-size="9.5">./performer.sh start</text><text x="786" y="160" fill="var(--mute)">four services:</text>
+    <g font-size="9" font-family="var(--mono)">
+      <text x="650" y="176" font-weight="700">runner</text><text x="722" y="176" fill="var(--mute)" font-family="var(--disp)">queue_runner → stem.sh → Demucs, one at a time</text>
+      <text x="650" y="189" font-weight="700">midi</text><text x="722" y="189" fill="var(--mute)" font-family="var(--disp)">midi_sidecar.py :5555 → Helix · IAC · XR18</text>
+      <text x="650" y="202" font-weight="700">server</text><text x="722" y="202" fill="var(--mute)" font-family="var(--disp)">bt-construction-kit Express :3000, the live App</text>
+      <text x="650" y="215" font-weight="700">caffeinate</text><text x="722" y="215" fill="var(--mute)" font-family="var(--disp)">no sleep mid-render or mid-set</text>
+    </g>
+    <text x="650" y="236" font-weight="700">Must work offline.</text><text x="756" y="236" fill="var(--mute)">no YouTube, no Drive in a request:</text>
+    <text x="650" y="248" fill="var(--mute)">library from ~/.simpleStem-catalog/ (mirror), audio from</text>
+    <text x="650" y="260" fill="var(--mute)">~/.bt-cache (every song's six stems, always). Gig Mode</text>
+    <text x="650" y="272" fill="var(--mute)">hides anything not cached.</text>
+    <text x="650" y="286" fill="var(--mute)">Renders at home on wifi; plays at the wedge.</text>
+  </g>
+
+  <!-- ROW C: UNDERNEATH -->
+  <text x="8" y="336" font-weight="700" fill="var(--belt)">UNDERNEATH</text><text x="100" y="336" fill="var(--mute)">URL → six stems → catalog → cache → mixer, in files you can open: blue runs on the mini, orange on the laptop</text>
+  <rect x="8" y="343" width="744" height="406" rx="8" fill="var(--paper)" stroke="var(--line)"/>
+  <g font-size="9.5">
+    <!-- ingest belt -->
+    <text x="20" y="360" font-weight="700" fill="var(--blue)">INGEST</text><text x="70" y="360" fill="var(--mute)">the Librarian: a dropped URL becomes a cached source and a tiny job</text>
+    <rect x="20" y="366" width="118" height="50" rx="5" fill="var(--blue-soft)" stroke="var(--blue)"/><text x="26" y="379" font-family="var(--mono)" font-weight="700" font-size="10">INCOMING_WEBLOC/</text><text x="26" y="391" fill="var(--mute)">*.webloc, from the</text><text x="26" y="402" font-family="var(--mono)" font-size="9" fill="var(--mute)">POST /api/enqueue</text><text x="26" y="413" fill="var(--mute)">box or a Finder drop</text>
+    <path d="M138 391 h10" stroke="var(--blue)" stroke-width="1.5" marker-end="url(#a3)"/>
+    <rect x="150" y="366" width="134" height="50" rx="5" fill="var(--paper)" stroke="var(--blue)"/><text x="156" y="379" font-family="var(--mono)" font-weight="700" font-size="10">webloc_watch.sh</text><text x="156" y="391" fill="var(--mute)">fswatch; single video →</text><text x="156" y="402" fill="var(--mute)">one job; playlist / album</text><text x="156" y="413" fill="var(--mute)">→ a staged setlist, whole</text>
+    <path d="M284 391 h10" stroke="var(--blue)" stroke-width="1.5" marker-end="url(#a3)"/>
+    <rect x="296" y="366" width="134" height="50" rx="5" fill="var(--paper)" stroke="var(--blue)"/><text x="302" y="379" font-family="var(--mono)" font-weight="700" font-size="10">yt-dlp → source.wav</text><text x="302" y="391" fill="var(--mute)">48 kHz, into STEMS/&lt;slug&gt;/;</text><text x="302" y="402" fill="var(--mute)">an album is fetched once</text><text x="302" y="413" fill="var(--mute)">and sliced per chapter</text>
+    <path d="M430 391 h10" stroke="var(--blue)" stroke-width="1.5" marker-end="url(#a3)"/>
+    <rect x="442" y="366" width="134" height="50" rx="5" fill="var(--paper)" stroke="var(--blue)"/><text x="448" y="379" font-family="var(--mono)" font-weight="700" font-size="10">metadata.py</text><text x="448" y="391" fill="var(--mute)">BPM + key (librosa), version,</text><text x="448" y="402" fill="var(--mute)">clip window, lyric URLs →</text><text x="448" y="413" fill="var(--mute)">metadata.json, before Demucs</text>
+    <path d="M576 391 h10" stroke="var(--blue)" stroke-width="1.5" marker-end="url(#a3)"/>
+    <rect x="588" y="366" width="150" height="50" rx="5" fill="var(--blue-soft)" stroke="var(--blue)"/><text x="594" y="379" font-family="var(--mono)" font-weight="700" font-size="10">STEM_QUEUE/&lt;slug&gt;.json</text><text x="594" y="391" fill="var(--mute)">the hand-off: a small job file</text><text x="594" y="402" fill="var(--mute)">on Drive; .current shows the</text><text x="594" y="413" fill="var(--mute)">phase; _done/ and _failed/</text>
+    <!-- render belt -->
+    <path d="M663 416 v14" stroke="var(--belt)" stroke-width="1.5" marker-end="url(#b3)"/>
+    <text x="20" y="442" font-weight="700" fill="var(--belt)">RENDER</text><text x="72" y="442" fill="var(--mute)">the Performer, when home on wifi: the job is picked up, the cached source is found, Demucs runs</text>
+    <rect x="20" y="448" width="118" height="50" rx="5" fill="var(--belt-soft)" stroke="var(--belt)"/><text x="26" y="461" font-family="var(--mono)" font-weight="700" font-size="10">queue_runner.sh</text><text x="26" y="473" fill="var(--mute)">oldest job first, one</text><text x="26" y="484" fill="var(--mute)">at a time; publishes</text><text x="26" y="495" fill="var(--mute)">job + phase to .current</text>
+    <path d="M138 473 h10" stroke="var(--belt)" stroke-width="1.5" marker-end="url(#b3)"/>
+    <rect x="150" y="448" width="134" height="50" rx="5" fill="var(--belt-soft)" stroke="var(--belt)"/><text x="156" y="461" font-family="var(--mono)" font-weight="700" font-size="10">stem.sh</text><text x="156" y="473" fill="var(--mute)">source.wav already cached →</text><text x="156" y="484" fill="var(--mute)">demucs htdemucs_6s → six</text><text x="156" y="495" fill="var(--mute)">wavs → ffmpeg aac faststart</text>
+    <path d="M284 473 h10" stroke="var(--belt)" stroke-width="1.5" marker-end="url(#b3)"/>
+    <rect x="296" y="448" width="280" height="50" rx="5" fill="var(--paper)" stroke="var(--belt)"/><text x="302" y="461" font-family="var(--mono)" font-weight="700" font-size="10">STEMS/&lt;slug&gt;/</text><text x="392" y="461" fill="var(--mute)">one song, one folder, the whole thing:</text>
+    <text x="302" y="474" font-family="var(--mono)" font-size="9">vocals drums bass guitar piano other  .m4a</text>
+    <text x="302" y="486" font-family="var(--mono)" font-size="9">source.wav</text><text x="366" y="486" fill="var(--mute)">kept: a re-stem never re-downloads</text>
+    <text x="302" y="497" font-family="var(--mono)" font-size="9">metadata.json</text><text x="384" y="497" fill="var(--mute)">bpm · key · singer · automation</text>
+    <text x="588" y="461" fill="var(--mute)">phases, in the portal and</text><text x="588" y="473" fill="var(--mute)">in status: downloading →</text><text x="588" y="484" fill="var(--mute)">analyzing → separating ·</text><text x="588" y="495" fill="var(--mute)">demucs → mixing m4a</text>
+    <!-- catalog belt -->
+    <path d="M436 498 v14" stroke="var(--blue)" stroke-width="1.5" marker-end="url(#a3)"/>
+    <text x="20" y="524" font-weight="700" fill="var(--blue)">CATALOG</text><text x="80" y="524" fill="var(--mute)">one contract between a producer on the mini and a consumer on the laptop; Drive is never in the request path</text>
+    <rect x="20" y="530" width="134" height="50" rx="5" fill="var(--blue-soft)" stroke="var(--blue)"/><text x="26" y="543" font-family="var(--mono)" font-weight="700" font-size="10">catalog.py</text><text x="26" y="555" fill="var(--mute)">scans STEMS/, builds the</text><text x="26" y="566" fill="var(--mute)">canonical rows; hourly, and</text><text x="26" y="577" fill="var(--mute)">at once when a stem lands</text>
+    <path d="M154 555 h10" stroke="var(--blue)" stroke-width="1.5" marker-end="url(#a3)"/>
+    <rect x="166" y="530" width="134" height="50" rx="5" fill="var(--data-soft)" stroke="var(--data)"/><text x="172" y="543" font-family="var(--mono)" font-weight="700" font-size="10">CATALOG.json</text><text x="172" y="555" fill="var(--mute)">on Drive, next to the data</text><text x="172" y="566" fill="var(--mute)">it indexes: title, artist, bpm,</text><text x="172" y="577" fill="var(--mute)">key, renditions, status</text>
+    <path d="M300 555 h10" stroke="var(--belt)" stroke-width="1.5" marker-end="url(#b3)"/>
+    <rect x="312" y="530" width="140" height="50" rx="5" fill="var(--belt-soft)" stroke="var(--belt)"/><text x="318" y="543" font-family="var(--mono)" font-weight="700" font-size="10">~/.simpleStem-catalog/</text><text x="318" y="555" fill="var(--mute)">the laptop's local mirror,</text><text x="318" y="566" fill="var(--mute)">copied on each Drive sync</text><text x="318" y="577" fill="var(--mute)">event; a drift check at boot</text>
+    <path d="M452 555 h10" stroke="var(--belt)" stroke-width="1.5" marker-end="url(#b3)"/>
+    <rect x="464" y="530" width="134" height="50" rx="5" fill="var(--belt-soft)" stroke="var(--belt)"/><text x="470" y="543" font-family="var(--mono)" font-weight="700" font-size="10">GET /api/library</text><text x="470" y="555" fill="var(--mute)">the portal's library rows,</text><text x="470" y="566" fill="var(--mute)">served from memory; the</text><text x="470" y="577" fill="var(--mute)">green STEMS chip appears</text>
+    <path d="M598 555 h10" stroke="var(--belt)" stroke-width="1.5" marker-end="url(#b3)"/>
+    <rect x="610" y="530" width="128" height="50" rx="5" fill="var(--belt-soft)" stroke="var(--belt)"/><text x="616" y="543" font-family="var(--mono)" font-weight="700" font-size="10">~/.bt-cache</text><text x="616" y="555" fill="var(--mute)">every song's six stems,</text><text x="616" y="566" fill="var(--mute)">always; /api/audio/stems/</text><text x="616" y="577" fill="var(--mute)">streams from here</text>
+    <!-- play -->
+    <path d="M674 580 v14" stroke="var(--belt)" stroke-width="1.5" marker-end="url(#b3)"/>
+    <rect x="20" y="598" width="718" height="140" rx="5" fill="var(--paper)" stroke="var(--belt)"/><text x="26" y="612" font-family="var(--mono)" font-weight="700" font-size="10">bt-construction-kit · the App</text><text x="214" y="612" fill="var(--mute)">Express :3000 + public/ — six stems mixed in the browser's Web Audio graph, no pre-baked mixdowns:</text>
+    <g font-size="9">
+      <rect x="26" y="618" width="136" height="34" rx="3" fill="var(--belt-soft)"/><text x="31" y="630" font-weight="700">Stem Mixer</text><text x="31" y="641" fill="var(--mute)">fader · M · S · +5/+10 dB</text>
+      <rect x="168" y="618" width="136" height="34" rx="3" fill="var(--bg)"/><text x="173" y="630" font-weight="700">Routing per stem</text><text x="173" y="641" fill="var(--mute)">V O L R G B P D + 3–10, 17–18</text>
+      <rect x="310" y="618" width="136" height="34" rx="3" fill="var(--bg)"/><text x="315" y="630" font-weight="700">Player</text><text x="315" y="641" fill="var(--mute)">speed 0.5–1.5× · pitch fix · ★</text>
+      <rect x="452" y="618" width="136" height="34" rx="3" fill="var(--bg)"/><text x="457" y="630" font-weight="700">Sections + LOOPER</text><text x="457" y="641" fill="var(--mute)">keys 1–9 · click · count-in 4</text>
+      <rect x="594" y="618" width="138" height="34" rx="3" fill="var(--bg)"/><text x="599" y="630" font-weight="700">Gig → Setlist → Song</text><text x="599" y="641" fill="var(--mute)">GIGS/ · SETLISTS/ · pseudo</text>
+      <rect x="26" y="658" width="420" height="34" rx="3" fill="var(--bg)"/><text x="31" y="670" font-weight="700">MIDI automation</text><text x="118" y="670" fill="var(--mute)">an automation array in metadata.json; a 30 Hz dispatcher</text><text x="31" y="681" fill="var(--mute)">POSTs each event to /api/midi/send → midi_sidecar.py → the port named helix · IAC · XR18</text>
+      <rect x="452" y="658" width="280" height="34" rx="3" fill="var(--belt-soft)"/><text x="457" y="670" font-weight="700">XR18 · Helix · Logic</text><text x="560" y="670" fill="var(--mute)">each stem to its own output;</text><text x="457" y="681" fill="var(--mute)">"all amps" feeds every wedge; patch changes fire on the timeline</text>
+      <rect x="26" y="698" width="706" height="32" rx="3" fill="var(--bg)"/><text x="31" y="710" font-weight="700">Also served</text><text x="96" y="710" fill="var(--mute)">librarian.html (curation, on the mini) · dashboard.html (both machines' services, truthfully, from .run-status/ on Drive) · midi-console.html</text><text x="31" y="722" fill="var(--mute)">(RX monitor + Composer for device diagnosis) · failed-renders.html · the Chrome Quick Action that enqueues the current tab</text>
+    </g>
+  </g>
+
+  <!-- SIDE RAIL -->
+  <rect x="762" y="343" width="190" height="406" rx="8" fill="var(--paper)" stroke="var(--line)"/>
+  <g font-size="9.5">
+    <text x="772" y="360" font-weight="700">AROUND IT</text>
+    <text x="772" y="378" font-weight="700" fill="var(--blue)">Fetched once</text><text x="772" y="390" fill="var(--mute)">YouTube is contacted one time per</text><text x="772" y="401" fill="var(--mute)">song, by the mini. source.wav is</text><text x="772" y="412" fill="var(--mute)">the cache; the gig tether never</text><text x="772" y="423" fill="var(--mute)">touches YouTube or Drive</text>
+    <text x="772" y="443" font-weight="700" fill="var(--blue)">The Songlist sheet</text><text x="772" y="455" fill="var(--mute)">mpb_sync.py pulls the band's</text><text x="772" y="466" fill="var(--mute)">Google Sheet daily: singer, band,</text><text x="772" y="477" fill="var(--mute)">drum pattern → metadata.json;</text><text x="772" y="488" fill="var(--mute)">./librarian.sh sheet runs it now</text>
+    <text x="772" y="508" font-weight="700" fill="var(--blue)">Autoupdate</text><text x="772" y="520" fill="var(--mute)">the mini follows origin/main with</text><text x="772" y="531" fill="var(--mute)">no one at the keyboard: fetch,</text><text x="772" y="542" fill="var(--mute)">ff-only pull, detached restart;</text><text x="772" y="553" fill="var(--mute)">local edits → a loud warning, no action</text>
+    <text x="772" y="573" font-weight="700" fill="var(--belt)">Re-stem in Logic</text><text x="772" y="585" fill="var(--mute)">↻ in the portal hands a song to a</text><text x="772" y="596" fill="var(--mute)">Keyboard Maestro macro; Logic's</text><text x="772" y="607" fill="var(--mute)">Stem Splitter writes six stems</text><text x="772" y="618" fill="var(--mute)">back without blocking the App</text>
+    <text x="772" y="638" font-weight="700" fill="var(--belt)">Clip Librarian</text><text x="772" y="650" fill="var(--mute)">outside the App: BlackHole +</text><text x="772" y="661" fill="var(--mute)">Logic + ffmpeg trim for hard</text><text x="772" y="672" fill="var(--mute)">sources → CUSTOM_LOOPS/; the</text><text x="772" y="683" fill="var(--mute)">App just consumes the m4a</text>
+    <text x="772" y="703" font-weight="700" fill="var(--belt)">m4a only, moov first</text><text x="772" y="715" fill="var(--mute)">every emitter writes aac with</text><text x="772" y="726" fill="var(--mute)">+faststart so a stem plays as it</text><text x="772" y="737" fill="var(--mute)">streams, not after it downloads</text>
+  </g>
+</svg>
+  <figcaption><b>How to use it, and what happens underneath.</b> Paste a YouTube URL into the portal's Add box (or drop a <code>.webloc</code> into <code>INCOMING_WEBLOC/</code>). On the Librarian, <code>webloc_watch.sh</code> classifies it — one video becomes one job, a playlist or chaptered album becomes a staged setlist — downloads <code>source.wav</code> at 48 kHz into <code>STEMS/&lt;slug&gt;/</code> once and for all, writes <code>metadata.json</code> (BPM, key, version, clip window) before any separation so nothing is lost if Demucs later fails, and leaves a small job in <code>STEM_QUEUE/</code>. On the Performer, <code>queue_runner.sh</code> takes the oldest job, finds the cached source, and <code>stem.sh</code> runs Demucs <code>htdemucs_6s</code> into six fast-start <code>.m4a</code> stems beside it. <code>catalog.py</code> on the mini notices, rewrites <code>CATALOG.json</code> on Drive; the laptop mirrors it to <code>~/.simpleStem-catalog/</code> and the portal serves <code>/api/library</code> from memory — Drive is never in a request path, and every song's six stems sit in <code>~/.bt-cache</code> so the App works with no internet at all. The browser mixes the six stems live, sends each to its XR18 channel, and fires the song's MIDI automation through the sidecar. The steps below take each part in turn.</figcaption>
+</figure>
+
+<figure style="margin:0 0 6px">
+  <svg viewBox="0 0 960 300" role="img" aria-label="Where to look: the same system from four places — Finder and Drive, the portal, the terminal, and the dashboard. Plus the three data contracts: the slug, the per-song folder, and the catalog row." xmlns="http://www.w3.org/2000/svg" font-family="var(--disp)" font-size="11" fill="var(--ink)">
+  <text x="8" y="15" font-weight="700">WHERE TO LOOK</text><text x="118" y="15" fill="var(--mute)">the same song, four ways</text>
+  <g font-size="9.5">
+    <rect x="8" y="22" width="224" height="118" rx="6" fill="var(--paper)" stroke="var(--line)"/><text x="16" y="38" font-weight="700">Finder · Drive</text>
+    <text x="16" y="52" font-family="var(--mono)" fill="var(--mute)">~/ClaudeDrive/simpleStem/</text><text x="16" y="64" fill="var(--mute)">STEMS/&lt;slug&gt;/ is the whole song:</text><text x="16" y="76" fill="var(--mute)">six m4a, source.wav, metadata.json</text><text x="16" y="88" fill="var(--mute)">STEM_QUEUE/.current: what is cooking</text><text x="16" y="100" fill="var(--mute)">_done/ and _failed/: what happened</text><text x="16" y="112" fill="var(--mute)">.run-status/: both machines' heartbeats</text><text x="16" y="124" fill="var(--mute)">INCOMING_WEBLOC/: drop a .webloc here</text>
+    <rect x="244" y="22" width="224" height="118" rx="6" fill="var(--paper)" stroke="var(--line)"/><text x="252" y="38" font-weight="700">The portal</text>
+    <text x="252" y="52" font-family="var(--mono)" fill="var(--mute)">http://localhost:3000</text><text x="252" y="64" fill="var(--mute)">library rows with the STEMS chip and the</text><text x="252" y="76" fill="var(--mute)">singer pulldown; the live queue and phase;</text><text x="252" y="88" fill="var(--mute)">gig picker with YouTube Sync, Manual</text><text x="252" y="100" fill="var(--mute)">Setlists and RoundRobin pseudo-gigs;</text><text x="252" y="112" fill="var(--mute)">Library Analytics in the sidebar;</text><text x="252" y="124" fill="var(--mute)">Gig Mode hides anything not cached</text>
+    <rect x="480" y="22" width="224" height="118" rx="6" fill="var(--paper)" stroke="var(--line)"/><text x="488" y="38" font-weight="700">Terminal</text>
+    <text x="488" y="52" font-family="var(--mono)" fill="var(--mute)">./librarian.sh status</text><text x="488" y="64" font-family="var(--mono)" fill="var(--mute)">./librarian.sh logs watcher</text><text x="488" y="76" font-family="var(--mono)" fill="var(--mute)">./librarian.sh catalog</text><text x="488" y="88" font-family="var(--mono)" fill="var(--mute)">./performer.sh status</text><text x="488" y="100" font-family="var(--mono)" fill="var(--mute)">./performer.sh logs runner</text><text x="488" y="112" font-family="var(--mono)" fill="var(--mute)">./rebuild.sh --go</text><text x="488" y="124" fill="var(--mute)">status shows queue depth, job and phase</text>
+    <rect x="716" y="22" width="236" height="118" rx="6" fill="var(--paper)" stroke="var(--line)"/><text x="724" y="38" font-weight="700">Dashboard · consoles</text>
+    <text x="724" y="52" font-family="var(--mono)" fill="var(--mute)">/dashboard.html</text><text x="724" y="64" fill="var(--mute)">every service on both machines, green</text><text x="724" y="76" fill="var(--mute)">or red with real PIDs, from the heartbeat</text><text x="724" y="88" font-family="var(--mono)" fill="var(--mute)">/midi-console.html</text><text x="724" y="100" fill="var(--mute)">RX monitor + Composer: send a PC/CC/</text><text x="724" y="112" fill="var(--mute)">Note to any port and watch the wire</text><text x="724" y="124" font-family="var(--mono)" fill="var(--mute)">/failed-renders.html · /librarian.html</text>
+  </g>
+  <text x="8" y="168" font-weight="700" fill="var(--blue)">THE CONTRACTS</text><text x="110" y="168" fill="var(--mute)">three shapes every producer and consumer agrees on, byte for byte</text>
+  <rect x="8" y="176" width="944" height="116" rx="8" fill="var(--paper)" stroke="var(--line)"/>
+  <g font-size="9.5">
+    <rect x="20" y="186" width="290" height="96" rx="5" fill="var(--blue-soft)" stroke="var(--blue)"/><text x="28" y="201" font-family="var(--mono)" font-weight="700" font-size="10">the slug</text><text x="86" y="201" fill="var(--mute)">one name for a song everywhere</text>
+    <text x="28" y="216" fill="var(--mute)">lowercase; spaces → _ ; keep only [a-z0-9_-]</text><text x="28" y="229" font-family="var(--mono)" font-size="9">Sweet Home Alabama → sweet_home_alabama</text><text x="28" y="243" fill="var(--mute)">folder STEMS/&lt;slug&gt;/ · job &lt;slug&gt;.json ·</text><text x="28" y="255" fill="var(--mute)">setlist entry NN_&lt;slug&gt;.json (zero-padded order) ·</text><text x="28" y="267" fill="var(--mute)">catalog row key · /api/song/&lt;slug&gt;/… endpoints</text>
+    <rect x="322" y="186" width="300" height="96" rx="5" fill="var(--belt-soft)" stroke="var(--belt)"/><text x="330" y="201" font-family="var(--mono)" font-weight="700" font-size="10">metadata.json</text><text x="418" y="201" fill="var(--mute)">one per song, idempotent, fields optional</text>
+    <text x="330" y="216" font-family="var(--mono)" font-size="9">title artist source_url bpm key duration_sec</text><text x="330" y="228" font-family="var(--mono)" font-size="9">version clip_start clip_end processing{48k,6s}</text><text x="330" y="240" font-family="var(--mono)" font-size="9">singer band drum_pattern      ← from the Songlist sheet</text><text x="330" y="252" font-family="var(--mono)" font-size="9">sections[]                    ← auto-detected + yours</text><text x="330" y="264" font-family="var(--mono)" font-size="9">automation[{t,device,type,channel,…}]  ← the MIDI lane</text><text x="330" y="277" fill="var(--mute)">written by metadata.py, mpb_sync.py, the portal's PUTs</text>
+    <rect x="634" y="186" width="306" height="96" rx="5" fill="var(--data-soft)" stroke="var(--data)"/><text x="642" y="201" font-family="var(--mono)" font-weight="700" font-size="10">CATALOG.json row</text><text x="752" y="201" fill="var(--mute)">catalog.py writes · the portal reads</text>
+    <text x="642" y="216" fill="var(--mute)">per song: a stems entry plus one entry per m4a</text><text x="642" y="228" fill="var(--mute)">rendition; title, artist, bpm, key, status, paths</text><text x="642" y="241" fill="var(--mute)">derived data → lives on Drive, not in git</text><text x="642" y="254" fill="var(--mute)">rebuilt hourly and on every change to STEMS/</text><text x="642" y="267" fill="var(--mute)">at boot the portal compares a row to a live scan</text><text x="642" y="278" fill="var(--mute)">and logs DRIFT if the shapes disagree</text>
+  </g>
+</svg>
+  <figcaption><b>Where to look, and what everything agrees on.</b> The song is one folder on Drive, one row in the catalog, one slug in every path, and one line in the portal's library. The terminal switches (<code>librarian.sh</code> and <code>performer.sh</code>) keep pidfiles and logs in <code>.run/</code> beside the code; the heartbeat copies their state to Drive so either machine's dashboard tells the truth about the other.</figcaption>
+</figure>
+
+<div class="step"><div class="num">1</div><div class="body">
+  <h2>Add a song: paste the URL, or drop a .webloc</h2>
+  <p class="lead">Two doors, one hallway. The portal's "Paste a YouTube URL" box POSTs to <code>/api/enqueue</code>, which writes a <code>.webloc</code> plist into <code>INCOMING_WEBLOC/</code>; dragging a URL out of Safari into that folder in Finder, or the Chrome Quick Action on the current tab, lands the same file. A playlist URL or a chaptered full-album video becomes a whole setlist, staged in <code>/tmp/PENDING/</code> and moved into the queue only when every chapter is ready.</p>
+  <div class="tbl"><table>
+    <tr><th>Door</th><th>What happens</th></tr>
+    <tr><td>portal Add box</td><td><code>POST /api/enqueue</code> → <code>INCOMING_WEBLOC/&lt;slug&gt;.webloc</code>. The live queue strip under the library shows the job and its phase within seconds.</td></tr>
+    <tr><td>Finder drop</td><td>Any <code>*.webloc</code> dropped into the folder (Safari drag, a Keyboard Maestro macro, the Chrome Quick Action). Same watcher, same result.</td></tr>
+    <tr><td>playlist / album</td><td>A <code>list=</code> URL or a video with chapters → <code>STEM_QUEUE/&lt;setlist&gt;/NN_&lt;slug&gt;.json</code>, one job per song, order preserved; the album audio is downloaded once and sliced per chapter.</td></tr>
+  </table></div>
+  <p class="note">Nothing runs until something is dropped. Demucs is CPU-bound at 10–25 minutes a song; a new request simply queues behind the current one, and a failure moves to <code>_failed/</code> with the reason rather than blocking the belt.</p>
+</div></div>
+
+<div class="step"><div class="num">2</div><div class="body">
+  <h2>The Librarian ingests: fetched once, described first</h2>
+  <p class="lead">The mini is always on and never runs Demucs. <code>webloc_watch.sh</code> downloads <code>source.wav</code> at 48 kHz into <code>STEMS/&lt;slug&gt;/</code> — the cache, never deleted — and <code>metadata.py</code> writes <code>metadata.json</code> beside it before any separation runs, so BPM, key and the clip window survive even if a render later fails. Then it leaves a job in <code>STEM_QUEUE/</code> and goes back to watching.</p>
+  <div class="tbl"><table>
+    <tr><th>Service</th><th>Loop</th><th>Why it exists</th></tr>
+    <tr><td>watcher</td><td><code>webloc_watch.sh</code>, fswatch on <code>INCOMING_WEBLOC/</code></td><td>URL → cached source + metadata + job.</td></tr>
+    <tr><td>cataloger</td><td><code>catalog.py</code> every hour</td><td>Owner of <code>CATALOG.json</code>; fills metadata gaps, flags drift.</td></tr>
+    <tr><td>catalogwatch</td><td>fswatch on <code>STEMS/</code>, coalesced 5 s</td><td>A newly stemmed song reaches the Performer at once, not at the top of the hour.</td></tr>
+    <tr><td>mpbsync</td><td><code>mpb_sync.py</code> daily</td><td>Pulls the band's Songlist sheet: singer, band, drum pattern into each <code>metadata.json</code>.</td></tr>
+    <tr><td>portal</td><td>the same <code>server.js</code></td><td>Serves <code>librarian.html</code> as its default page: curation, not performance.</td></tr>
+    <tr><td>autoupdate</td><td><code>autoupdate_librarian.sh</code> every 120 s</td><td>Follows <code>origin/main</code> unattended: ff-only pull, then a detached <code>librarian.sh restart</code>. Guarded to hostnames containing "librarian" or "mini".</td></tr>
+    <tr><td>heartbeat</td><td><code>librarian_heartbeat.sh</code> every 20 s</td><td>Writes pid/alive for every service to <code>.run-status/librarian.json</code> on Drive, atomically.</td></tr>
+  </table></div>
+</div></div>
+
+<div class="step"><div class="num">3</div><div class="body">
+  <h2>The Performer renders: six stems in one folder</h2>
+  <p class="lead">At home on wifi, <code>queue_runner.sh</code> takes the oldest job, sees <code>source.wav</code> already cached, and <code>stem.sh</code> runs Demucs <code>htdemucs_6s</code>. Six wavs become six fast-start <code>.m4a</code> files beside the source — <code>vocals drums bass guitar piano other</code> — and the song folder is complete. There are no mixdowns and no loop files any more: the portal mixes the six live.</p>
+<pre>STEMS/sweet_home_alabama/
+  source.wav         <b># 48 kHz reference, kept: a re-stem never re-downloads</b>
+  metadata.json      <b># bpm · key · duration · singer · sections · automation</b>
+  vocals.m4a  drums.m4a  bass.m4a  guitar.m4a  piano.m4a  other.m4a</pre>
+  <p class="note">Phases, visible in the portal and in <code>./performer.sh status</code>: <i>downloading source → analyzing (BPM/key) → separating stems · demucs → mixing m4a</i>. The <code>midi</code> service (<code>midi_sidecar.py</code> on <code>127.0.0.1:5555</code>) and <code>caffeinate</code> start alongside the runner and the server, so the laptop neither sleeps mid-render nor arrives at the gig without its MIDI ports.</p>
+</div></div>
+
+<div class="step"><div class="num">4</div><div class="body">
+  <h2>The catalog is the contract; the cache is the promise</h2>
+  <p class="lead"><code>CATALOG.json</code> is derived data: the mini rebuilds it from <code>STEMS/</code> and writes it to Drive next to what it indexes. The laptop copies it to <code>~/.simpleStem-catalog/</code> on each sync event and serves <code>/api/library</code> from memory — Drive is never read in a request path, which is what keeps the portal from freezing when sync is slow. Audio is the same story: every song's six stems live in <code>~/.bt-cache</code> at all times, and <code>/api/audio/stems/…</code> streams from there.</p>
+  <div class="two">
+    <div class="tbl"><table>
+      <tr><th>Producer</th><th>Consumer</th></tr>
+      <tr><td>catalog.py</td><td><code>tryLoadFromCatalog</code> in <code>server.js</code></td></tr>
+      <tr><td>Librarian</td><td>Performer</td></tr>
+      <tr><td>Drive</td><td>local mirror → memory</td></tr>
+      <tr><td>hourly + on change</td><td>on fs.watch event</td></tr>
+    </table></div>
+    <div class="tbl"><table>
+      <tr><th>Guard</th><th>What it catches</th></tr>
+      <tr><td>conformance check</td><td>at boot the portal compares a catalog row to a live scan and logs <b>DRIFT</b> if the shapes disagree</td></tr>
+      <tr><td>Gig Mode</td><td>hides any row whose audio is not already in <code>~/.bt-cache</code></td></tr>
+      <tr><td>faststart</td><td>every emitter writes moov-first m4a so a stem plays as it streams</td></tr>
+    </table></div>
+  </div>
+</div></div>
+
+<div class="step"><div class="num">5</div><div class="body">
+  <h2>Play it: six strips, one wedge each, events on the timeline</h2>
+  <p class="lead">Click a library row. The browser's Web Audio graph loads the six stems and gives you one strip per instrument — fader, mute, solo, +5/+10 dB — and routing buttons that send each stem to its own XR18 output (V for vocals, D for drums, and so on, plus numbered extras). Speed from 0.5× to 1.5×, a two-knob pitch fix, section markers on the number keys with a LOOPER, click track and count-in. A song's <code>automation</code> array fires Helix patch changes, XR18 rides and Logic cues as the playhead crosses them: a 30 Hz dispatcher POSTs each event to <code>/api/midi/send</code>, the sidecar opens the port whose name contains <code>helix</code>, <code>IAC</code> or <code>XR18</code> and sends it.</p>
+  <div class="tbl"><table>
+    <tr><th>Level</th><th>Lives in</th><th>What it is</th></tr>
+    <tr><td>Gig</td><td><code>GIGS/&lt;slug&gt;.json</code></td><td>A night: one to four setlists in order. Two synthetic pseudo-gigs sit on top of the picker — <b>YouTube Sync</b> (every playlist-derived setlist, read-only) and <b>Manual Setlists</b> (editable) — plus <b>RoundRobin</b> for sitting a singer out.</td></tr>
+    <tr><td>Setlist</td><td><code>SETLISTS/&lt;slug&gt;.json</code></td><td>Ordered songs with projected start/end times summed from each song's duration; <code>origin</code> is <code>manual</code> or <code>playlist</code>.</td></tr>
+    <tr><td>Song</td><td><code>STEMS/&lt;slug&gt;/</code></td><td>The six stems, metadata, sections and the automation lane — the yellow strip under the visualizer.</td></tr>
+  </table></div>
+  <p class="note">When no XR18 is connected the strips still light up and the mix goes to the laptop's own output — practice at home is the same portal as the gig. The night before, click each setlist row once so its stems are cached, then flip Gig Mode on.</p>
+</div></div>
+
+<section style="margin-top:44px">
+  <h2 style="font:700 22px/1.2 var(--disp);margin:0 0 4px">Running it</h2>
+  <p class="lead">Code lives in <code>~/simpleStem-code/</code> on both machines (a git clone); data lives in <code>~/ClaudeDrive/simpleStem/</code> (Google Drive). Never edit code inside the Drive folder, and never run git on both machines at the same moment.</p>
+<pre>$ cd ~/simpleStem-code                                 <b># on the Librarian (Mac mini)</b>
+$ ./librarian.sh start                                 <b># watcher · cataloger · catalogwatch · mpbsync · portal · autoupdate · heartbeat</b>
+$ ./librarian.sh status
+$ ./librarian.sh catalog                               <b># run the consistency pass now</b>
+$ ./librarian.sh sheet --dry-run                       <b># preview the Songlist sync</b>
+
+$ cd ~/simpleStem-code                                 <b># on the Performer (MacBook Pro)</b>
+$ (cd bt-construction-kit &amp;&amp; npm install)              <b># once</b>
+$ ./performer.sh start                                 <b># runner (Demucs) · midi · server :3000 · caffeinate</b>
+$ ./performer.sh status                                <b># queue depth, current job and phase</b>
+$ ./performer.sh logs runner</pre>
+  <div class="tbl"><table>
+    <tr><th>Operation</th><th>Machine</th><th>Why</th></tr>
+    <tr><td>webloc_watch.sh · metadata.py</td><td>Librarian</td><td>Ingest and describe; light, I/O-bound, always on.</td></tr>
+    <tr><td>catalog.py · mpb_sync.py</td><td>Librarian</td><td>Owner of <code>CATALOG.json</code>; the Performer only reads a mirror.</td></tr>
+    <tr><td>queue_runner.sh · stem.sh</td><td>Performer</td><td>Demucs needs the 36 GB; it crashed the 8 GB mini.</td></tr>
+    <tr><td>midi_sidecar.py · the portal</td><td>Performer</td><td>Must be on the laptop that is plugged into the Helix and the XR18.</td></tr>
+    <tr><td>editing code, git push</td><td>Performer</td><td>The laptop is the editor; the mini follows via autoupdate.</td></tr>
+    <tr><td>git pull / push</td><td>both, never together</td><td>Simultaneous git on a shared Drive history corrupted <code>.git</code> in the old layout.</td></tr>
+  </table></div>
+</section>
+
+<section style="margin-top:44px">
+  <h2 style="font:700 22px/1.2 var(--disp);margin:0 0 4px">Retired, and why</h2>
+  <p class="lead">The design got simpler on purpose. Minus-mixes (<code>-V</code>, <code>-V-G</code>, <code>-V-G-B</code>, <code>DO</code>) and per-song loop files went in June 2026: the portal mixes six stems live, so pre-baked variants only multiplied files to lose. The MusicBrainz year lookup, the Google-Sheet batch path and the Docker bundle went with them. <code>studio.sh</code>, the single-machine switch, still works but predates the cache model; prefer <code>librarian.sh</code> and <code>performer.sh</code>. A loop construction kit will be designed fresh when it is needed, against the six-stem world as it is now.</p>
+</section>
+
+<p class="foot">Pointers: <code>ARCHITECTURE.md</code> (the two-machine model, data contracts, every Express endpoint, the Logic Pro re-stem hand-off, operations), <code>USER_GUIDE.md</code> (for bandmates: adding a song, the mixer, sections, setlists), <code>CLAUDE.md</code> (the project guide an AI session loads first, including which machine runs what), <code>CONTRACTS.md</code>, <code>REGRESSION_TEST.md</code>. Stop anything: <code>./librarian.sh stop</code> on the mini, <code>./performer.sh stop</code> on the laptop; both tree-kill their children and clear the runner lock. A full rebuild is staged with <code>./rebuild.sh</code>, dry-run by default, <code>--go</code> to execute.</p>
+</div>
+</body></html>
