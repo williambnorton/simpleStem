@@ -2304,13 +2304,14 @@
           const missLabel = r.missing && r.missing.length
             ? `<span class="miss-list">missing: ${r.missing.map(m => m.replace('.m4a','')).join(', ')}</span>`
             : '';
+          const unverLabel = r.unverified ? `<span class="miss-list">${r.unverified} not checked (Drive slow)</span>` : '';
           return `<tr>
             <td class="col-title">${escapeHtml(r.title || r.base || '(untitled)')}</td>
             <td class="col-artist">${escapeHtml(r.artist || '')}</td>
             <td class="col-bpm">${r.bpm ? Math.round(r.bpm) : ''}</td>
             <td class="col-key">${escapeHtml(r.key || '')}</td>
             <td class="col-singer">${escapeHtml(r.singer || '')}</td>
-            <td><span class="stems-health ${cls}">${r.stemsPresent}/6 ${missLabel}</span></td>
+            <td><span class="stems-health ${cls}">${r.stemsPresent}/6 ${missLabel}${unverLabel}</span></td>
             <td class="col-base">${escapeHtml(r.base)}</td>
             <td class="col-actions" style="white-space:nowrap">
               <button class="row-play" data-base="${escapeHtml(r.base)}" title="Play the stereo source through the speakers (only songs ingested from an audio file have one)">▶</button>

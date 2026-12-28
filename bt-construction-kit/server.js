@@ -3731,6 +3731,11 @@ async function recomputeStemsHealth() {
       ]);
     } catch (e) { _stemsHealthInFlight = false; return; }
     const dirs = dirents.filter(d => d.isDirectory() && !d.name.startsWith('.'));
+    // Bill 2026-12-27: at the park a stalled Drive made every stat time out, and a timeout was
+    // counted as "missing". Now the local cache answers first, only a definite ENOENT counts as
+    // missing, and a song's title/BPM/key are re-read from Drive at most once an hour.
+    const prevByBase = new Map((_stemsHealthCache.rows || []).map(r => [r.base, r]));
+    const refreshMeta = !_stemsHealthCache.metaAt || Date.now() - _stemsHealthCache.metaAt > 60 * 60 * 1000;
     // Walk songs in parallel batches so one slow folder doesn't gate
     // the whole list. 8-way concurrency is gentle on Drive.
     const queue = dirs.slice();
@@ -3742,7 +3747,12 @@ async function recomputeStemsHealth() {
         let present = 0;
         const missing = [];
         let totalSize = 0;
+        let unverified = 0;   // Drive did not answer: not known to be missing
         await Promise.all(EXPECTED_STEMS.map(async s => {
+          try {
+            const ls = await fsp.stat(path.join(AUDIO_CACHE_STEMS, d.name, s));
+            if (ls.isFile() && ls.size > 1024) { present++; totalSize += ls.size; return; }
+          } catch (e) {}
           try {
             const st = await Promise.race([
               fsp.stat(path.join(dir, s)),
@@ -3750,31 +3760,41 @@ async function recomputeStemsHealth() {
             ]);
             if (st.isFile() && st.size > 1024) { present++; totalSize += st.size; }
             else missing.push(s);
-          } catch (e) { missing.push(s); }
+          } catch (e) {
+            if (e && e.code === 'ENOENT') missing.push(s);
+            else unverified++;
+          }
         }));
+        const prev = prevByBase.get(d.name);
         let title = '', artist = '', bpm = null, key = '', singer = '';
-        try {
-          const raw = await Promise.race([
-            fsp.readFile(path.join(dir, 'metadata.json'), 'utf8'),
-            new Promise((_, rej) => setTimeout(() => rej(new Error('drive-stall')), 1500)),
-          ]);
-          const meta = JSON.parse(raw);
-          title  = meta.title  || '';
-          artist = meta.artist || '';
-          bpm    = meta.bpm    || null;
-          key    = meta.key    || '';
-          singer = meta.singer_lead || '';
-        } catch (e) {}
+        if (prev && !refreshMeta) {
+          ({ title, artist, bpm, key, singer } = prev);
+        } else {
+          try {
+            const raw = await Promise.race([
+              fsp.readFile(path.join(dir, 'metadata.json'), 'utf8'),
+              new Promise((_, rej) => setTimeout(() => rej(new Error('drive-stall')), 1500)),
+            ]);
+            const meta = JSON.parse(raw);
+            title  = meta.title  || '';
+            artist = meta.artist || '';
+            bpm    = meta.bpm    || null;
+            key    = meta.key    || '';
+            singer = meta.singer_lead || '';
+          } catch (e) {
+            if (prev) ({ title, artist, bpm, key, singer } = prev);
+          }
+        }
         rows.push({
           base: d.name, title, artist, bpm, key, singer,
           stemsPresent: present, stemsTotal: EXPECTED_STEMS.length,
-          missing, sizeBytes: totalSize,
+          missing, unverified, sizeBytes: totalSize,
         });
       }
     }
     await Promise.all(Array.from({ length: 8 }, () => worker()));
     rows.sort((a, b) => (a.title || a.base).localeCompare(b.title || b.base));
-    _stemsHealthCache = { rows, computedAt: Date.now(), durationMs: Date.now() - t0 };
+    _stemsHealthCache = { rows, computedAt: Date.now(), durationMs: Date.now() - t0, metaAt: refreshMeta ? Date.now() : _stemsHealthCache.metaAt };
     console.log(`[stems-health] recomputed ${rows.length} rows in ${_stemsHealthCache.durationMs}ms`);
   } catch (e) {
     console.warn('[stems-health] recompute failed:', e.message);

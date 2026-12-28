@@ -96,7 +96,7 @@ probe, the auto-update check. A card flashes when its job fires.
 
 The full on-disk library as a searchable table: Title, Artist, BPM, Key,
 Singer, **Stems** (health, shown as `N/6`), Folder. Rows color-code by
-completeness — green 6/6, amber partial, red 0/6. The search box matches
+completeness — green 6/6, amber partial, red 0/6. The count is taken from this computer's local cache first; a stem counts as missing only when Drive answers that it isn't there. When Drive is too slow to answer, the row shows *N not checked (Drive slow)* instead of *missing*. The search box matches
 title, artist, singer, folder name, **and stem health**: type `0/6` to
 list every song with no stems, or a stem name like `piano` to find songs
 missing that stem. Next to the search box is a **Paste a YouTube URL to
