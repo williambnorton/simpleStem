@@ -5097,6 +5097,10 @@ input:checked + .slider-round:before {
   box-shadow: 0 0 0 3px rgba(110, 170, 235, 0.25);
 }
 .restart-circle:disabled { opacity: 0.55; cursor: default; }
+/* Sync to GDrive (Bill 2026-12-28): shown only while saved edits are queued for Drive. */
+.gdrive-sync-btn { position: relative; border-color: #e0a030; }
+.gdrive-sync-btn[hidden] { display: none; }
+.gdrive-sync-btn .sync-badge { position: absolute; top: -5px; right: -5px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; background: #e0a030; color: #111; font: 700 10px/15px system-ui, sans-serif; text-align: center; }
 .restart-circle i { width: 17px; height: 17px; stroke-width: 2.4; }
 @keyframes restart-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 .restart-circle.is-restarting i { animation: restart-spin 0.9s linear infinite; }

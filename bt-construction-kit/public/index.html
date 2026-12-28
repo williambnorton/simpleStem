@@ -667,6 +667,9 @@
                 <button id="btn-snapshot-state" class="restart-circle" title="Snapshot the full audio state (XR18 probe, AudioContext, routing matrix, mixer state, per-strip gain) to the debug log so Claude can read it later. Click before AND after each diagnostic step so the log captures the transition." aria-label="Snapshot state">
                   <i data-lucide="clipboard-list"></i>
                 </button>
+                <button id="btn-gdrive-sync" class="restart-circle gdrive-sync-btn" type="button" hidden title="Edits are saved on this computer and queued for Google Drive.">
+                  <i data-lucide="cloud-upload"></i><span class="sync-badge" id="gdrive-sync-count">0</span>
+                </button>
                 <button id="btn-flash-cache" class="restart-circle" title="FLASH CACHE — copy every song's six m4a stems from Drive into ~/.bt-cache so every song in the library plays end-to-end with NO wifi. Press this before leaving for a gig. Progress shows on the button itself; safe to repeat. Shift-click forces overwrite of existing cache files." aria-label="Flash-cache all songs">
                   <i data-lucide="hard-drive-download"></i>
                 </button>

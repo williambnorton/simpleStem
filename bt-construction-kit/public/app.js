@@ -10442,6 +10442,48 @@ function disengageDrumMachine() {
   // to start it again — explicit gesture, no surprise resume.
 }
 
+// ── Sync to GDrive (Bill 2026-12-28) ──────────────────────────────────────
+// SAVE and every song-metadata edit land on this computer first and are queued for Google Drive. This
+// button shows while anything is queued; pressing it writes the queued keys to Drive. Never automatic,
+// and refused while a song is playing.
+(function gdriveSyncButton() {
+  const btn = document.getElementById('btn-gdrive-sync');
+  if (!btn) return;
+  const badge = document.getElementById('gdrive-sync-count');
+  let queued = 0, busy = false;
+  const playing = () => typeof isPlaying !== 'undefined' && !!isPlaying;
+  function paint() {
+    btn.hidden = queued === 0 && !busy;
+    if (badge) badge.textContent = String(queued);
+    btn.disabled = busy || playing();
+    btn.title = busy ? 'Writing to Google Drive...'
+      : playing() ? queued + ' song(s) have saved edits queued for Google Drive. Syncing is off while a song is playing.'
+      : 'Sync to GDrive: ' + queued + ' song(s) have saved edits on this computer that are not on Google Drive yet. Click to write them.';
+  }
+  async function refresh() {
+    try { const j = await fetch('/api/config-sync/status', { cache: 'no-store' }).then(r => r.json()); queued = (j && j.queued) | 0; } catch (e) { return; }
+    paint();
+  }
+  btn.addEventListener('click', async () => {
+    if (playing() || busy) return;
+    busy = true; paint();
+    try {
+      const r = await fetch('/api/config-sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ playing: playing() }) });
+      const j = await r.json().catch(() => ({}));
+      if (typeof showToast === 'function') {
+        if (r.status === 409) showToast(j.error || 'Not now.');
+        else if (j.ok) showToast('Synced to Google Drive: ' + j.synced + ' song(s)');
+        else showToast('Google Drive: ' + j.synced + ' synced, ' + ((j.failed || []).length) + ' failed (' + (((j.failed || [])[0] || {}).error || j.error || 'unknown') + '). Still queued: ' + j.queued);
+      }
+    } catch (e) { if (typeof showToast === 'function') showToast('Could not reach the server to sync.'); }
+    busy = false;
+    refresh();
+  });
+  window.gdriveSyncRefresh = refresh;
+  setInterval(refresh, 10000);
+  refresh();
+})();
+
 // ── WIFI pill (Bill 2026-07-04) ───────────────────────────────────────────
 // Shows the Mac radio state; click toggles it via /api/system/wifi. Off at
 // gigs: the portal is localhost + cache, XR18 control rides Ethernet.
@@ -13595,6 +13637,7 @@ async function saveAutomationForSong(songBase, events) {
   automationLastSavedJSON = JSON.stringify({ a: saved, s: savedSections, c: savedCountIn, l: automationLoop, p: [pitchSemis, pitchCents] });
   songMixSaved();
   automationDirty = false;
+  try { if (window.gdriveSyncRefresh) window.gdriveSyncRefresh(); } catch (e) {}   // the save is queued for Drive: show the button
   // Fresh-stems graduation: saving an init means levels are set — pull
   // the 🆕 pill off the library row and drop off the Fresh Stems list.
   if (saved.some(e => e.type === 'init') && freshBases.has(songBase)) {

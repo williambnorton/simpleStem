@@ -3677,6 +3677,7 @@ registerTrackedInterval('drive-health', 60 * 1000, async () => {
     ok = !!(st && st.isDirectory());
     latencyMs = Date.now() - t0;
   } catch (e) { error = (e && e.message) || String(e); }
+  _driveHealth = { ok, at: Date.now() };
   librarianBroadcast('health', { check: 'drive', ok, latencyMs, error, at: Date.now() });
   if (!ok) throw new Error(error || 'drive-stall');
 }, { label: 'Drive availability', folder: null, initialDelayMs: 800 });
@@ -4267,6 +4268,7 @@ async function hardDeleteSong(s) {
   try { fs.rmSync(path.join(AUDIO_CACHE_SONG_SOURCES, s.b + '_SOURCE.m4a'), { force: true }); } catch (e) {}
   try { fs.rmSync(path.join(AUDIO_CACHE_LOOPSESS, s.b), { recursive: true, force: true }); } catch (e) {}
   recentSongDeletes.set(s.b, Date.now());   // a stale CATALOG.json must not bring the row back
+  cfgDrop(s.b);                             // and its queued local edits have nothing to go to
   if (libraryCache && libraryCache.data && Array.isArray(libraryCache.data.songs)) {
     libraryCache.data.songs = libraryCache.data.songs.filter(x => x.folderName !== s.b);
     try { fs.writeFileSync(LIBRARY_CACHE_FILE, JSON.stringify(libraryCache)); } catch (e) {}
@@ -4366,6 +4368,9 @@ app.post('/api/song/:base/rename', express.json(), async (req, res) => {
       meta.title = t.v; meta.artist = a.v;
       await driveRace(fsp.writeFile(mp, JSON.stringify(meta, null, 2) + '\n'), 8000);
       undo.push(() => fsp.writeFile(mp, metaOld));
+      const metaWas = JSON.parse(metaOld);
+      cfgRename(old, sameFolder ? old : nb, t.v, a.v);   // its queued local edits follow the song
+      undo.push(() => cfgRename(sameFolder ? old : nb, old, metaWas.title, metaWas.artist));
       if (!sameFolder) {
         repointed = await pruneRepoint(old, nb);
         undo.push(() => pruneRepoint(nb, old));
@@ -6513,18 +6518,120 @@ function driveRace(p, ms) {
 async function driveDirExists(p) {
   try { await driveRace(fsp.access(p), 3000); return true; } catch (e) { return false; }
 }
+// ── Local-first song config (Bill 2026-12-28) ─────────────────────────────────────────────────────
+// "SAVE to local disk, queue it for Google Drive, and a Sync button writes it, but not during a gig."
+// Every edit to a song's metadata.json (mutes and levels, pitch, sections, lyric placement, singer ...)
+// goes through writeMetaBounded. It now writes ONLY a local file, ~/.simpleStem-catalog/config/songs/<base>.json
+// {base, meta: the whole last-known metadata, dirty: [the keys edited here and not yet on Drive]}, and never
+// touches Drive. readMetaBounded gives back Drive's copy with the dirty keys laid over it; when Drive does not
+// answer it gives the local copy instead of failing. POST /api/config-sync writes the dirty keys, and only
+// those, into the song's metadata.json on Drive, so what the Librarian wrote there stays.
+const CFG_SONG_DIR = path.join(os.homedir(), '.simpleStem-catalog', 'config', 'songs');
+try { fs.mkdirSync(CFG_SONG_DIR, { recursive: true }); } catch (e) {}
+const _cfgDirty = new Set();   // bases with edits not yet on Drive
+try {
+  for (const f of fs.readdirSync(CFG_SONG_DIR)) {
+    if (!f.endsWith('.json')) continue;
+    try { const j = JSON.parse(fs.readFileSync(path.join(CFG_SONG_DIR, f), 'utf8')); if (j && Array.isArray(j.dirty) && j.dirty.length) _cfgDirty.add(j.base); } catch (e) {}
+  }
+} catch (e) {}
+const _cfgClone = (o) => JSON.parse(JSON.stringify(o));
+const _cfgSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function cfgBaseOf(mp) {
+  const d = path.dirname(mp);
+  if (path.basename(mp) !== 'metadata.json' || path.resolve(path.dirname(d)) !== path.resolve(STEMS_DIR)) return null;
+  const b = path.basename(d);
+  return /^[^/\\.][^/\\]*$/.test(b) ? b : null;
+}
+function cfgLoad(base) { try { return JSON.parse(fs.readFileSync(path.join(CFG_SONG_DIR, base + '.json'), 'utf8')); } catch (e) { return null; } }
+function cfgSave(rec) {
+  const f = path.join(CFG_SONG_DIR, rec.base + '.json'), tmp = f + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(rec));
+  fs.renameSync(tmp, f);
+  if (rec.dirty && rec.dirty.length) _cfgDirty.add(rec.base); else _cfgDirty.delete(rec.base);
+}
+function cfgDrop(base) { try { fs.rmSync(path.join(CFG_SONG_DIR, base + '.json'), { force: true }); } catch (e) {} _cfgDirty.delete(base); }
+// A song renamed: its local record follows it (title and artist updated when given).
+function cfgRename(from, to, title, artist) {
+  const rec = cfgLoad(from);
+  if (!rec) return;
+  if (from !== to) cfgDrop(from);
+  rec.base = to;
+  if (rec.meta) { if (title != null) rec.meta.title = title; if (artist != null) rec.meta.artist = artist; }
+  cfgSave(rec);
+}
+function cfgOverlay(meta, rec) {
+  if (rec && Array.isArray(rec.dirty) && rec.meta) for (const k of rec.dirty) { if (k in rec.meta) meta[k] = _cfgClone(rec.meta[k]); else delete meta[k]; }
+  return meta;
+}
+let _driveHealth = { ok: true, at: 0 };   // set by the 60 s 'drive-health' probe
+let _driveStallAt = 0;                    // the last time a Drive read here timed out
+function driveLooksDown() { return Date.now() - _driveStallAt < 60000 || (!_driveHealth.ok && Date.now() - _driveHealth.at < 180000); }
 async function readMetaBounded(mp) {
+  const base = cfgBaseOf(mp);
+  const rec = base ? cfgLoad(base) : null;
+  if (rec && rec.meta && driveLooksDown()) return cfgOverlay(_cfgClone(rec.meta), rec);   // Drive is not answering: do not wait for it
   try {
     const raw = await driveRace(fsp.readFile(mp, 'utf8'));
-    return JSON.parse(raw) || {};
+    const meta = JSON.parse(raw) || {};
+    if (base) {
+      const merged = cfgOverlay(_cfgClone(meta), rec);
+      if (!rec || !_cfgSame(rec.meta, merged)) { try { cfgSave({ base, at: Date.now(), meta: merged, dirty: (rec && rec.dirty) || [] }); } catch (e) {} }
+      return merged;
+    }
+    return meta;
   } catch (e) {
     if (e && e.code === 'ENOENT') return null;
+    if (isDriveTimeout(e)) _driveStallAt = Date.now();
+    if (rec && rec.meta) return cfgOverlay(_cfgClone(rec.meta), rec);
     throw e;
   }
 }
 async function writeMetaBounded(mp, meta) {
-  await driveRace(fsp.writeFile(mp, JSON.stringify(meta, null, 2) + '\n'), 5000);
+  const base = cfgBaseOf(mp);
+  if (!base) { await driveRace(fsp.writeFile(mp, JSON.stringify(meta, null, 2) + '\n'), 5000); return; }
+  const rec = cfgLoad(base) || { base, meta: {}, dirty: [] };
+  const prior = rec.meta || {};
+  const dirty = new Set(rec.dirty || []);
+  for (const k of new Set([...Object.keys(prior), ...Object.keys(meta)])) if (!_cfgSame(prior[k], meta[k])) dirty.add(k);
+  cfgSave({ base, at: Date.now(), meta: _cfgClone(meta), dirty: [...dirty] });
 }
+// Write one song's queued keys into its metadata.json on Drive. Only the dirty keys are touched.
+async function syncSongConfig(base) {
+  const rec = cfgLoad(base);
+  if (!rec || !rec.dirty || !rec.dirty.length) return { base, ok: true, keys: 0 };
+  const mp = path.join(STEMS_DIR, base, 'metadata.json');
+  let drive;
+  try { drive = JSON.parse(await driveRace(fsp.readFile(mp, 'utf8'), 5000)) || {}; }
+  catch (e) { return { base, ok: false, error: e && e.code === 'ENOENT' ? 'the song is not on Drive (renamed or deleted?)' : 'Drive did not answer' }; }
+  for (const k of rec.dirty) { if (k in rec.meta) drive[k] = _cfgClone(rec.meta[k]); else delete drive[k]; }
+  try { await driveRace(fsp.writeFile(mp, JSON.stringify(drive, null, 2) + '\n'), 8000); }
+  catch (e) { return { base, ok: false, error: 'Drive did not accept the write' }; }
+  const now = cfgLoad(base);   // a save may have landed meanwhile: keep a key dirty if its value changed since
+  if (now) { now.dirty = (now.dirty || []).filter(k => !_cfgSame(now.meta[k], rec.meta[k])); cfgSave(now); }
+  return { base, ok: true, keys: rec.dirty.length };
+}
+let _cfgSyncBusy = false;
+app.get('/api/config-sync/status', (req, res) => {
+  res.json({ ok: true, queued: _cfgDirty.size, songs: [..._cfgDirty].slice(0, 100), driveLooksDown: driveLooksDown() });
+});
+app.post('/api/config-sync', express.json(), async (req, res) => {
+  if (req.body && req.body.playing) return res.status(409).json({ ok: false, error: 'A song is playing. Sync after the set.' });
+  if (_cfgSyncBusy) return res.status(409).json({ ok: false, error: 'A sync is already running.' });
+  _cfgSyncBusy = true;
+  const t0 = Date.now(), done = [], failed = [];
+  try {
+    for (const base of [..._cfgDirty]) {
+      if (Date.now() - t0 > 90000) break;
+      const r = await syncSongConfig(base);
+      (r.ok ? done : failed).push(r);
+    }
+    logActivity(failed.length ? 'warn' : 'ok', 'sys', `config sync: ${done.length} song(s) written to Drive, ${failed.length} failed, ${_cfgDirty.size} still queued`);
+    res.json({ ok: failed.length === 0, synced: done.length, failed, queued: _cfgDirty.size });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message, queued: _cfgDirty.size });
+  } finally { _cfgSyncBusy = false; }
+});
 function isDriveTimeout(e) { return e && e.message === 'drive-timeout'; }
 
 // Per-song mix (Bill 2026-11-29): "The most valuable Intellectual Property is the settings for

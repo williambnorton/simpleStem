@@ -224,7 +224,16 @@ Right side — managing the timeline as a whole:
   they were. The LOOPER plays the stem in use, ticks or not (it has no join with
   the other version yet). `strip-sources.js`.
 - **SAVE** — *"Save all timeline actions to the song's metadata
-  (auto-saves at song end)."* SAVE also stores, with the song, every
+  (auto-saves at song end)."* **SAVE writes to this computer only**
+  (`~/.simpleStem-catalog/config/songs/<song>.json`), never to Google Drive,
+  so it works the same with Drive slow or offline. Each song with edits not
+  yet on Drive is queued, and the **Sync to GDrive** button (cloud icon with a
+  count, in the mixer header) appears. Pressing it writes only the keys you
+  changed (sections, mute and level settings, pitch, loop, count-in, lyric
+  placement, singer ...) into that song's `metadata.json` on Drive; what the
+  Librarian keeps in the same file is left alone. It never runs by itself, and
+  it is disabled while a song is playing. Until you sync, what you saved here
+  is what loads here. SAVE also stores, with the song, every
   strip's settings: for the six stems and the six drum pieces the level,
   M, S, boost, tone and speaker buttons; KIT on/off; the output mode
   (Normal / All Amps / Split, Flip); and the MPL switches, MPL levels and
