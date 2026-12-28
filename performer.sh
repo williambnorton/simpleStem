@@ -265,10 +265,10 @@ start_one() {
   # APPEND with a boot marker (2026-08-16): the old > truncation erased the
   # previous run's log on every restart, which destroyed the gig-window
   # evidence during the postmortem. Cap growth by trimming to the last
-  # 2000 lines before each start.
+  # 20000 lines before each start (2000 was only ~2 days once the server log had many lines).
   local lf; lf="$(logfile "$name")"
   if [[ -f "$lf" ]]; then
-    tail -n 2000 "$lf" > "$lf.tmp" 2>/dev/null && mv "$lf.tmp" "$lf"
+    tail -n 20000 "$lf" > "$lf.tmp" 2>/dev/null && mv "$lf.tmp" "$lf"
   fi
   echo "===== $(date) performer.sh start_one $name =====" >> "$lf"
   # `set -m` gives the background job its OWN process group, so a Ctrl-C in

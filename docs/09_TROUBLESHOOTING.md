@@ -140,6 +140,14 @@ and immediately navigate away mid-song, unsaved changes (the ● dot next
 to the action counter) are lost. Get in the habit of hitting SAVE after
 an editing session.
 
+## Where the server records what happened
+
+Every line in `.run/perf-server.log` starts with its local date and time, and the file keeps the last
+20,000 lines across restarts. The server's activity record (renders, caching, catalog, boot) is also
+written to `~/.simpleStem-catalog/activity.jsonl` on this computer; the previous run's copy is kept as
+`activity.jsonl.prev`. After a failure, read those before restarting anything: a restart ends the
+running server, but not these files.
+
 ## Still stuck
 
 Take a **snapshot** (clipboard icon, or Cmd+Shift+;) before and after

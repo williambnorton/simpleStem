@@ -5,6 +5,13 @@ const path = require('path');
 const os = require('os');
 const { execSync, execFileSync, spawn } = require('child_process');
 
+// Bill 2026-12-27: every server log line carries its local time. At the park the log showed a
+// Drive stall but not when it happened, because the lines had no times.
+for (const m of ['log', 'warn', 'error']) {
+  const orig = console[m].bind(console);
+  console[m] = (...a) => orig(new Date().toLocaleString('sv-SE'), ...a);
+}
+
 const app = express();
 const PORT = process.env.PORT || 3000;
 
@@ -320,6 +327,13 @@ bootTrace('config', 'EXIT', `root=${SIMPLE_STEM_ROOT} version=${BOOT_VERSION}`);
 // Wired into a handful of existing emit sites via logActivity() — new
 // features that want to appear here just call the helper.
 const ACTIVITY_LOG = [];
+// The same entries are also appended to a local file, so a reboot no longer erases them. The
+// previous run's file is kept beside it as .prev. Local disk only, never Drive.
+const ACTIVITY_FILE = path.join(os.homedir(), '.simpleStem-catalog', 'activity.jsonl');
+try {
+  fs.mkdirSync(path.dirname(ACTIVITY_FILE), { recursive: true });
+  if (fs.existsSync(ACTIVITY_FILE)) fs.renameSync(ACTIVITY_FILE, ACTIVITY_FILE + '.prev');
+} catch (e) { /* the record is best effort */ }
 const ACTIVITY_LOG_MAX = 400;
 let _activitySeq = 0;
 function logActivity(level, category, message, meta) {
@@ -332,6 +346,7 @@ function logActivity(level, category, message, meta) {
     meta: meta || null,
   };
   ACTIVITY_LOG.push(entry);
+  fs.appendFile(ACTIVITY_FILE, JSON.stringify(entry) + '\n', () => {});
   if (ACTIVITY_LOG.length > ACTIVITY_LOG_MAX) ACTIVITY_LOG.splice(0, ACTIVITY_LOG.length - ACTIVITY_LOG_MAX);
   // Also emit to console at the matching level so the perf-server.log
   // stays the primary source of truth.
