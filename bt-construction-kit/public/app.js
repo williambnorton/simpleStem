@@ -1707,6 +1707,12 @@ function noteLoopCycles(n) {
 // real gig. Real multi-setlist gigs still expose their sub-setlists in
 // the stack below the switcher — a later pass will split them into
 // per-setlist buttons here once the lazy fetch is in place.
+// Previous gigs (Bill 2026-12-28): one flat list of every set, named <gig>-<MM-DD>-set<N> (or -encore).
+const GIG_SET_NAME = /-(set\d+|encore)$/i;
+function isGigSetName(name) { return GIG_SET_NAME.test(String(name || '')); }
+function previousGigSets(manualSetlists) {
+  return (manualSetlists || []).filter(sl => isGigSetName(sl.title || sl.slug)).sort((a, b) => String(a.title || a.slug).localeCompare(String(b.title || b.slug)));
+}
 let _switcherWired = false;
 function renderSetlistSwitcher(gigs, manualSetlists, playlistSetlists) {
   const grid = document.getElementById('switcher-radio-grid');
@@ -1742,7 +1748,7 @@ function renderSetlistSwitcher(gigs, manualSetlists, playlistSetlists) {
   const pick = document.getElementById('switcher-setlist-pick');
   if (pick) {
     pick.innerHTML = '<option value="">Select a setlist…</option>' +
-      (manualSetlists || []).map(sl => `<option value="${escapeHtml(sl.slug)}">${escapeHtml(sl.title || sl.slug)}</option>`).join('') +
+      (manualSetlists || []).filter(sl => !isGigSetName(sl.title || sl.slug)).map(sl => `<option value="${escapeHtml(sl.slug)}">${escapeHtml(sl.title || sl.slug)}</option>`).join('') +
       '<option value="__new__">＋ New setlist…</option>';
   }
   // Pull-down of every list, and one of the gigs (Bill 2026-12-28): pick one to load it below.
@@ -1753,7 +1759,7 @@ function renderSetlistSwitcher(gigs, manualSetlists, playlistSetlists) {
     pp.innerHTML = '<option value="">Song lists…</option>' + PSEUDO.map(b => `<option value="${escapeHtml(b.slug)}">${escapeHtml(b.label)}${cnt(b)}</option>`).join('');
   }
   const gp = document.getElementById('switcher-gig-pick');
-  if (gp) gp.innerHTML = '<option value="">Gigs…</option>' + (gigs || []).map(g => `<option value="${escapeHtml(g.slug)}">${escapeHtml(g.title)} (${g.setlist_count})</option>`).join('');
+  if (gp) gp.innerHTML = '<option value="">Previous gigs…</option>' + previousGigSets(manualSetlists).map(sl => `<option value="${escapeHtml(sl.slug)}">${escapeHtml(sl.title || sl.slug)}${sl.count ? ' (' + sl.count + ')' : ''}</option>`).join('');
   const all = [{ kind: 'separator' }, ...PSEUDO];
   const activeSlug = (activeGig && activeGig.slug) || null;
 
@@ -1832,7 +1838,7 @@ function wireSwitcherOnce() {
       const v = sel.value;
       sel.value = '';
       if (!v) return;
-      try { await loadActiveGig(v); repaintGigPickerFromCache(); } catch (e) { console.warn('[switcher] pick failed:', e); }
+      try { if (id === 'switcher-gig-pick') await showUserSetlist(v); else { await loadActiveGig(v); repaintGigPickerFromCache(); } } catch (e) { console.warn('[switcher] pick failed:', e); }
     });
   }
   // Drop-down of the user's own setlists: pick one to list it below, or

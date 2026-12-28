@@ -35,7 +35,7 @@ real gigs. They exist only in the browser — no file on disk backs them.
 | **InTheCan / Rehearse / TBD Songs** | Every song graded A, B or C in the library. | No |
 | **Least Played** | The 25 songs with the fewest plays; never-played songs first, then the oldest last play. | No |
 
-All of these lists, and the older system lists, are also in the **Song lists…** pull-down under the setlist pull-down. They are worked out from the library each time you open them, so they are never saved and never go to Drive. The **Gigs…** pull-down beside it lists your gigs; picking one shows its sets in order. A set made from a gig sheet is named `<gig>-set<number>` (for example `OPPCTR_828-set1`).
+All of these lists, and the older system lists, are also in the **Song lists…** pull-down under the setlist pull-down. They are worked out from the library each time you open them, so they are never saved and never go to Drive. The **Previous gigs…** pull-down lists every set of your earlier gigs as one flat list, named `<gig>-<MM-DD>-set<number>` (for example `OPPCTR-08-28-set1`; an encore is `-encore`). Picking one lists it below. These sets are ordinary saved setlists whose name ends in `-set<number>` or `-encore`, so any setlist you name that way appears there instead of in the **Select a setlist…** pull-down.
 | 🎙 **RoundRobin** | All singer-assigned songs, interleaved. | No |
 
 **RoundRobin** shuffles each singer's bucket independently, then deals the
