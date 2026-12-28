@@ -31,6 +31,11 @@ real gigs. They exist only in the browser — no file on disk backs them.
 | ★ **Favorites** | Every song with the star turned on. | No |
 | 🎤 **Bill Songs** | Every song where Singer = Bill, alphabetical. | No |
 | 🎤 **Matt Songs** / **Dan Songs** / **JD Songs** | Same, per singer. | No |
+| **Upbeat Songs** | Every song whose BPM is 120 or more (`UPBEAT_MIN_BPM` in `app.js`). | No |
+| **InTheCan / Rehearse / TBD Songs** | Every song graded A, B or C in the library. | No |
+| **Least Played** | The 25 songs with the fewest plays; never-played songs first, then the oldest last play. | No |
+
+All of these lists, and the older system lists, are also in the **Song lists…** pull-down under the setlist pull-down. They are worked out from the library each time you open them, so they are never saved and never go to Drive. The **Gigs…** pull-down beside it lists your gigs; picking one shows its sets in order. A set made from a gig sheet is named `<gig>-set<number>` (for example `OPPCTR_828-set1`).
 | 🎙 **RoundRobin** | All singer-assigned songs, interleaved. | No |
 
 **RoundRobin** shuffles each singer's bucket independently, then deals the

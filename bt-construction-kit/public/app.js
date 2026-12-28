@@ -1162,6 +1162,31 @@ const PROTEST_GIG_SLUG     = '__protest_songs__';   // tag = 'protest'
 // play, not just what you starred. Capped at 20 songs, resolved from
 // mergedLibrary at load time so a fresh play count surfaces instantly.
 const TOP20_GIG_SLUG       = '__top20__';
+// Filter lists (Bill 2026-12-28): computed from the library each time, never saved or synced.
+const UPBEAT_GIG_SLUG = '__upbeat__', INTHECAN_GIG_SLUG = '__inthecan__', REHEARSE_GIG_SLUG = '__rehearse__', TBD_GIG_SLUG = '__tbd__', LEAST_PLAYED_GIG_SLUG = '__least_played__';
+const UPBEAT_MIN_BPM = 120, LEAST_PLAYED_N = 25;
+const FILTER_GIGS = {
+  [UPBEAT_GIG_SLUG]:       { title: 'Upbeat Songs',        test: v => (Number(v.originalBpm) || Number(v.practiceBpm) || 0) >= UPBEAT_MIN_BPM },
+  [INTHECAN_GIG_SLUG]:     { title: 'InTheCan Songs',      test: v => songMark(v.folderName).g === 'A' },
+  [REHEARSE_GIG_SLUG]:     { title: 'Rehearse Songs',      test: v => songMark(v.folderName).g === 'B' },
+  [TBD_GIG_SLUG]:          { title: 'TBD Songs',           test: v => songMark(v.folderName).g === 'C' },
+  [LEAST_PLAYED_GIG_SLUG]: { title: 'Least Played Songs',  test: () => true },
+};
+function filterGigRows(slug) {
+  const f = FILTER_GIGS[slug];
+  let rows = (Array.isArray(mergedLibrary) ? mergedLibrary : []).map(m => ({ m, v: m.variants.find(x => x.type === 'stems') })).filter(r => r.v && f.test(r.v));
+  if (slug === LEAST_PLAYED_GIG_SLUG) {
+    const t = (r) => r.v.last_played_at ? Date.parse(r.v.last_played_at) || 0 : 0;     // never played comes first
+    rows.sort((a, b) => ((a.v.play_count | 0) - (b.v.play_count | 0)) || (t(a) - t(b)) || (a.m.title || '').localeCompare(b.m.title || ''));
+    rows = rows.slice(0, LEAST_PLAYED_N);
+  } else rows.sort((a, b) => (a.m.title || '').localeCompare(b.m.title || ''));
+  return rows;
+}
+function loadFilterGig(slug) {
+  const title = FILTER_GIGS[slug].title;
+  const songs = filterGigRows(slug).map(r => ({ song_base: r.v.folderName, title: r.m.title, artist: r.m.artist }));
+  return { slug, title, readOnly: true, synthetic: true, syntheticKind: 'filter', setlists: [{ title, songs, origin: 'filter' }] };
+}
 const SINGER_GIG_MAP = {
   [BILL_GIG_SLUG]: 'Bill',
   [MATT_GIG_SLUG]: 'Matt',
@@ -1182,6 +1207,7 @@ const SYNTHETIC_GIG_SLUGS = new Set([
   ROUND_ROBIN_GIG_SLUG,
   PROTEST_GIG_SLUG,
   TOP20_GIG_SLUG,
+  ...Object.keys(FILTER_GIGS),
 ]);
 
 // localStorage warm-cache keys. We paint the sidebar from these before the
@@ -1295,7 +1321,7 @@ function paintGigPicker(gigs, playlistSetlists, manualSetlists) {
     if (s === YOUTUBE_SYNC_GIG_SLUG)    return playlistSetlists.length > 0;
     if (s === MANUAL_SETLISTS_GIG_SLUG) return manualSetlists.length > 0;
     if (s === RECENTS_GIG_SLUG || s === FAVORITES_GIG_SLUG || s === TOP20_GIG_SLUG) return true;
-    if (s in SINGER_GIG_MAP || s === ROUND_ROBIN_GIG_SLUG) return true;
+    if (s in SINGER_GIG_MAP || s === ROUND_ROBIN_GIG_SLUG || s in FILTER_GIGS) return true;
     return gigs.some(g => g.slug === s);
   };
   if (initial && slugExists(initial)) {
@@ -1701,6 +1727,11 @@ function renderSetlistSwitcher(gigs, manualSetlists, playlistSetlists) {
     { slug: JD_GIG_SLUG,              label: 'JD Songs',      kind: 'pseudo' },
     { slug: ROUND_ROBIN_GIG_SLUG,     label: '⇄ RoundRobin',  kind: 'pseudo' },
     { slug: PROTEST_GIG_SLUG,         label: '✊ Protest',     kind: 'pseudo' },
+    { slug: UPBEAT_GIG_SLUG,          label: 'Upbeat Songs',  kind: 'pseudo' },
+    { slug: INTHECAN_GIG_SLUG,        label: 'InTheCan Songs', kind: 'pseudo' },
+    { slug: REHEARSE_GIG_SLUG,        label: 'Rehearse Songs', kind: 'pseudo' },
+    { slug: TBD_GIG_SLUG,             label: 'TBD Songs',     kind: 'pseudo' },
+    { slug: LEAST_PLAYED_GIG_SLUG,    label: 'Least Played',  kind: 'pseudo' },
   ];
   if (Array.isArray(playlistSetlists) && playlistSetlists.length) {
     PSEUDO.push({ slug: YOUTUBE_SYNC_GIG_SLUG, label: `▶ YT Sync (${playlistSetlists.length})`, kind: 'pseudo' });
@@ -1714,6 +1745,15 @@ function renderSetlistSwitcher(gigs, manualSetlists, playlistSetlists) {
       (manualSetlists || []).map(sl => `<option value="${escapeHtml(sl.slug)}">${escapeHtml(sl.title || sl.slug)}</option>`).join('') +
       '<option value="__new__">＋ New setlist…</option>';
   }
+  // Pull-down of every list, and one of the gigs (Bill 2026-12-28): pick one to load it below.
+  const pp = document.getElementById('switcher-pseudo-pick');
+  if (pp) {
+    const cnt = (b) => b.slug in SINGER_GIG_LETTER ? ' (' + songsOfSinger(SINGER_GIG_LETTER[b.slug]).length + ')'
+      : (b.slug in FILTER_GIGS && Array.isArray(mergedLibrary)) ? ' (' + filterGigRows(b.slug).length + ')' : '';
+    pp.innerHTML = '<option value="">Song lists…</option>' + PSEUDO.map(b => `<option value="${escapeHtml(b.slug)}">${escapeHtml(b.label)}${cnt(b)}</option>`).join('');
+  }
+  const gp = document.getElementById('switcher-gig-pick');
+  if (gp) gp.innerHTML = '<option value="">Gigs…</option>' + (gigs || []).map(g => `<option value="${escapeHtml(g.slug)}">${escapeHtml(g.title)} (${g.setlist_count})</option>`).join('');
   const all = [{ kind: 'separator' }, ...PSEUDO];
   const activeSlug = (activeGig && activeGig.slug) || null;
 
@@ -1786,6 +1826,15 @@ function wireSwitcherOnce() {
   // its wiring went with it (bug 7, 2026-12-16). The library search box at
   // the top is the one search; playOnlySearchMatch still serves its Return.
 
+  for (const id of ['switcher-pseudo-pick', 'switcher-gig-pick']) {
+    const sel = document.getElementById(id);
+    if (sel) sel.addEventListener('change', async () => {
+      const v = sel.value;
+      sel.value = '';
+      if (!v) return;
+      try { await loadActiveGig(v); repaintGigPickerFromCache(); } catch (e) { console.warn('[switcher] pick failed:', e); }
+    });
+  }
   // Drop-down of the user's own setlists: pick one to list it below, or
   // "New setlist…" to name and create one.
   const pick = document.getElementById('switcher-setlist-pick');
@@ -1856,6 +1905,8 @@ async function loadActiveGig(slug) {
         activeGig = loadTagGig(PROTEST_GIG_SLUG, 'protest', 'Protest Songs');
       } else if (slug === TOP20_GIG_SLUG) {
         activeGig = loadTop20Gig();
+      } else if (slug in FILTER_GIGS) {
+        activeGig = loadFilterGig(slug);
       }
       // Task #126: normalize slug → song_base for every synthetic gig
       // too. Playlist-origin setlists come from mpb_sync.py so they
@@ -1872,6 +1923,7 @@ async function loadActiveGig(slug) {
           slug === ROUND_ROBIN_GIG_SLUG     ? '(no singer-tagged songs yet — set Singer in the library rows)' :
           slug === PROTEST_GIG_SLUG         ? '(no songs tagged "protest" yet — set tags via ⋯ menu on a library row)' :
           slug === TOP20_GIG_SLUG           ? '(no songs with a play count yet — press Play on a song to start the count)' :
+          (slug in FILTER_GIGS)             ? '(no songs match yet — set the Grade in the library row)' :
                                               '(empty)';
         activeGig.setlists = [{ title: placeholderTitle, songs: [] }];
       }
@@ -5751,7 +5803,7 @@ function repaintGigPickerFromCache() {
 function refreshSingerViews() {
   try {
     const slug = repaintGigPickerFromCache();
-    if (slug in SINGER_GIG_MAP || slug === ROUND_ROBIN_GIG_SLUG) loadActiveGig(slug);
+    if (slug in SINGER_GIG_MAP || slug === ROUND_ROBIN_GIG_SLUG || slug in FILTER_GIGS) loadActiveGig(slug);
     else if (typeof renderGigSidebar === 'function') renderGigSidebar();
   } catch (e) { console.warn('[grades] singer views not refreshed:', e); }
 }
