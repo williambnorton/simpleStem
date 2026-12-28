@@ -2842,7 +2842,7 @@ async function precacheAllStemsM4a(opts) {
     console.log(`[stem precache] already running — ignoring ${trigger} request`);
     return cacheJobState;
   }
-  if (!fs.existsSync(STEMS_DIR)) return cacheJobState;
+  if (!(await driveDirExists(STEMS_DIR))) return cacheJobState;
   cacheJobState = {
     running: true,
     startedAt: new Date().toISOString(),
@@ -3885,7 +3885,7 @@ registerTrackedInterval('stem-precache', 60 * 60 * 1000,
 // curated by the Clip Librarian (see clip_librarian/README.md); the App
 // just needs them pre-warmed locally.
 async function precacheAllCustomLoops() {
-  if (!fs.existsSync(CUSTOM_LOOPS_DIR)) return;
+  if (!(await driveDirExists(CUSTOM_LOOPS_DIR))) return;
   const t0 = Date.now();
   let copied = 0, skipped = 0, failed = 0;
   try {
@@ -3920,7 +3920,7 @@ registerTrackedInterval('clip-precache', 60 * 60 * 1000,
 // inside listDrumPatterns(), wedging the event loop offline and breaking
 // stems for every song. (2026-06-28 gig postmortem.)
 async function precacheAllDrumPatterns() {
-  if (!fs.existsSync(DRUM_MACHINE_DIR)) return;
+  if (!(await driveDirExists(DRUM_MACHINE_DIR))) return;
   const t0 = Date.now();
   let copied = 0, skipped = 0, failed = 0;
   try {
@@ -3954,7 +3954,7 @@ registerTrackedInterval('drum-precache', 60 * 60 * 1000,
 // player can toggle "stems ↔ backing" at a gig with no wifi. On success
 // rebuilds the song-base→file assignment map.
 async function precacheAllBackingTracks() {
-  if (!fs.existsSync(BACKING_TRACKS_DIR)) return;
+  if (!(await driveDirExists(BACKING_TRACKS_DIR))) return;
   const t0 = Date.now();
   let copied = 0, skipped = 0, failed = 0;
   try {
@@ -6505,6 +6505,13 @@ function driveRace(p, ms) {
     p,
     new Promise((_, rej) => setTimeout(() => rej(new Error('drive-timeout')), ms || DRIVE_IO_BUDGET_MS)),
   ]);
+}
+// Bill 2026-12-27: the hourly cache jobs used fs.existsSync on a Drive folder, which freezes the
+// whole server while Drive is slow (the DRIVE-SYNC-VIOLATION lines in the log). This asks the same
+// question without blocking; a Drive that does not answer in 3 s counts as "not there" and the job
+// skips this hour.
+async function driveDirExists(p) {
+  try { await driveRace(fsp.access(p), 3000); return true; } catch (e) { return false; }
 }
 async function readMetaBounded(mp) {
   try {
