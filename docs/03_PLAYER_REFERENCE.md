@@ -233,7 +233,10 @@ Right side — managing the timeline as a whole:
   placement, singer ...) into that song's `metadata.json` on Drive; what the
   Librarian keeps in the same file is left alone. It never runs by itself, and
   it is disabled while a song is playing. Until you sync, what you saved here
-  is what loads here. SAVE also stores, with the song, every
+  is what loads here. The same goes for setlists, gigs, song grades and
+  singers, the tag list and the drum-pattern votes: each is saved on this
+  computer and queued, and the button writes the whole file to Drive (or
+  removes it there, for a deleted setlist or gig). SAVE also stores, with the song, every
   strip's settings: for the six stems and the six drum pieces the level,
   M, S, boost, tone and speaker buttons; KIT on/off; the output mode
   (Normal / All Amps / Split, Flip); and the MPL switches, MPL levels and

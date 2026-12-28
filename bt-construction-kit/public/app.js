@@ -10457,8 +10457,8 @@ function disengageDrumMachine() {
     if (badge) badge.textContent = String(queued);
     btn.disabled = busy || playing();
     btn.title = busy ? 'Writing to Google Drive...'
-      : playing() ? queued + ' song(s) have saved edits queued for Google Drive. Syncing is off while a song is playing.'
-      : 'Sync to GDrive: ' + queued + ' song(s) have saved edits on this computer that are not on Google Drive yet. Click to write them.';
+      : playing() ? queued + ' saved item(s) (songs, setlists, gigs, grades, tags, drum votes) are queued for Google Drive. Syncing is off while a song is playing.'
+      : 'Sync to GDrive: ' + queued + ' saved item(s) on this computer are not on Google Drive yet. Click to write them.';
   }
   async function refresh() {
     try { const j = await fetch('/api/config-sync/status', { cache: 'no-store' }).then(r => r.json()); queued = (j && j.queued) | 0; } catch (e) { return; }
@@ -10472,7 +10472,7 @@ function disengageDrumMachine() {
       const j = await r.json().catch(() => ({}));
       if (typeof showToast === 'function') {
         if (r.status === 409) showToast(j.error || 'Not now.');
-        else if (j.ok) showToast('Synced to Google Drive: ' + j.synced + ' song(s)');
+        else if (j.ok) showToast('Synced to Google Drive: ' + j.synced + ' item(s)');
         else showToast('Google Drive: ' + j.synced + ' synced, ' + ((j.failed || []).length) + ' failed (' + (((j.failed || [])[0] || {}).error || j.error || 'unknown') + '). Still queued: ' + j.queued);
       }
     } catch (e) { if (typeof showToast === 'function') showToast('Could not reach the server to sync.'); }

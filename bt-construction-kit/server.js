@@ -318,6 +318,41 @@ const SETLISTS_LOCAL_MIRROR = path.join(os.homedir(), '.simpleStem-catalog', 'SE
 const GIGS_LOCAL_MIRROR     = path.join(os.homedir(), '.simpleStem-catalog', 'GIGS');
 try { fs.mkdirSync(SETLISTS_LOCAL_MIRROR, { recursive: true }); } catch (e) {}
 try { fs.mkdirSync(GIGS_LOCAL_MIRROR,     { recursive: true }); } catch (e) {}
+
+// ── Local-first files (Bill 2026-12-28) ─────────────────────────────────────
+// Setlists, gigs, grades, tags and drum votes are saved on this computer only, and the file is queued
+// here for Google Drive. The "Sync to GDrive" button (POST /api/config-sync) writes each queued file
+// whole, or removes it, on Drive. Never automatic, refused while a song is playing. The queue is kept in
+// ~/.simpleStem-catalog/config/files-queue.json so it survives a restart.
+const FQ_FILE = path.join(os.homedir(), '.simpleStem-catalog', 'config', 'files-queue.json');
+let _fq = {};   // Drive path -> { op: 'write' | 'delete', local: local copy, rev, at }
+try { _fq = JSON.parse(fs.readFileSync(FQ_FILE, 'utf8')) || {}; } catch (e) { _fq = {}; }
+function _fqSave() {
+  try { fs.mkdirSync(path.dirname(FQ_FILE), { recursive: true }); fs.writeFileSync(FQ_FILE + '.tmp', JSON.stringify(_fq, null, 1)); fs.renameSync(FQ_FILE + '.tmp', FQ_FILE); }
+  catch (e) { console.warn('[config-sync] queue not saved:', e.message); }
+}
+function fqMark(drivePath, localPath, op) { _fq[drivePath] = { op, local: localPath, rev: ((_fq[drivePath] || {}).rev | 0) + 1, at: Date.now() }; _fqSave(); }
+function fqHas(drivePath) { return Object.prototype.hasOwnProperty.call(_fq, drivePath); }
+function fqWriteLocal(p, txt) { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p + '.tmp', txt); fs.renameSync(p + '.tmp', p); }
+// Put one queued file on Drive (or remove it there). Drive being slow leaves it queued.
+async function syncQueuedFile(drivePath) {
+  const it = _fq[drivePath], label = path.basename(drivePath);
+  if (!it) return { ok: true, file: label };
+  const P = fs.promises;
+  try {
+    if (it.op === 'delete') {
+      try { await driveRace(P.unlink(drivePath), 8000); } catch (e) { if (!e || e.code !== 'ENOENT') throw e; }
+    } else {
+      let txt;
+      try { txt = await P.readFile(it.local, 'utf8'); } catch (e) { if (e && e.code === 'ENOENT') { delete _fq[drivePath]; _fqSave(); return { ok: true, file: label }; } throw e; }
+      await driveRace(P.mkdir(path.dirname(drivePath), { recursive: true }), 8000);
+      await driveRace(P.writeFile(drivePath + '.tmp', txt), 8000);
+      await driveRace(P.rename(drivePath + '.tmp', drivePath), 8000);
+    }
+  } catch (e) { return { ok: false, file: label, error: (e && e.message === 'drive-timeout') ? 'Drive did not answer' : (e && e.message) || 'failed' }; }
+  if (_fq[drivePath] && _fq[drivePath].rev === it.rev) { delete _fq[drivePath]; _fqSave(); }   // not re-saved meanwhile
+  return { ok: true, file: label };
+}
 bootTrace('config', 'EXIT', `root=${SIMPLE_STEM_ROOT} version=${BOOT_VERSION}`);
 
 // ── Activity log (Bill 2026-07-09) ──────────────────────────────────────
@@ -1348,6 +1383,7 @@ async function mirrorJsonDirOnce(srcDir, mirrorDir, label) {
     for (const f of driveFiles) {
       const src = path.join(srcDir, f);
       const dst = path.join(mirrorDir, f);
+      if (fqHas(src)) continue;     // saved here, not on Drive yet: Drive's copy must not overwrite it
       try {
         const srcStat = await mirrorB(fsp.stat(src));
         const dstStat = await fsp.stat(dst).catch(() => null);
@@ -1359,7 +1395,7 @@ async function mirrorJsonDirOnce(srcDir, mirrorDir, label) {
       } catch (e) { /* per-file, keep going */ }
     }
     for (const f of (await fsp.readdir(mirrorDir).catch(() => [])).filter(f => f.toLowerCase().endsWith('.json'))) {
-      if (!driveFiles.has(f)) {
+      if (!driveFiles.has(f) && !fqHas(path.join(srcDir, f))) {
         try { await fsp.unlink(path.join(mirrorDir, f)); removed++; } catch (e) {}
       }
     }
@@ -5433,15 +5469,15 @@ function bestGigsDir() {
   return GIGS_DIR;
 }
 // Helper used by write paths to keep the mirror in lockstep with Drive.
+// Local first (Bill 2026-12-28): these write only the local mirror and queue the Drive copy for the
+// Sync to GDrive button, so a setlist or gig save never waits on Google Drive.
 function writeBothJson(driveDir, mirrorDir, filename, jsonStr) {
-  try { fs.mkdirSync(driveDir,  { recursive: true }); } catch (e) {}
-  try { fs.mkdirSync(mirrorDir, { recursive: true }); } catch (e) {}
-  fs.writeFileSync(path.join(driveDir,  filename), jsonStr);
-  try { fs.writeFileSync(path.join(mirrorDir, filename), jsonStr); } catch (e) {}
+  fqWriteLocal(path.join(mirrorDir, filename), jsonStr);
+  fqMark(path.join(driveDir, filename), path.join(mirrorDir, filename), 'write');
 }
 function unlinkBoth(driveDir, mirrorDir, filename) {
-  try { fs.unlinkSync(path.join(driveDir,  filename)); } catch (e) {}
   try { fs.unlinkSync(path.join(mirrorDir, filename)); } catch (e) {}
+  fqMark(path.join(driveDir, filename), path.join(mirrorDir, filename), 'delete');
 }
 
 // List all setlists (summaries only — title, origin, count, synced_at).
@@ -5502,11 +5538,13 @@ app.delete('/api/setlists/:slug', (req, res) => {
   const slug = path.basename(req.params.slug).replace(/\.json$/i, '');
   if (slug === 'registry') return res.status(400).json({ error: 'not a setlist' });
   const file = path.join(SETLISTS_DIR, `${slug}.json`);
-  if (!file.startsWith(SETLISTS_DIR) || !fs.existsSync(file)) {
+  const mirrorOf = path.join(SETLISTS_LOCAL_MIRROR, `${slug}.json`);
+  const readFrom = fs.existsSync(mirrorOf) ? mirrorOf : file;
+  if (!file.startsWith(SETLISTS_DIR) || !fs.existsSync(readFrom)) {
     return res.status(404).json({ error: 'setlist not found' });
   }
   try {
-    const existing = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const existing = JSON.parse(fs.readFileSync(readFrom, 'utf8'));
     if (existing.origin === 'playlist') {
       return res.status(409).json({ error: 'that setlist is playlist-synced; delete its source playlist instead' });
     }
@@ -6613,7 +6651,7 @@ async function syncSongConfig(base) {
 }
 let _cfgSyncBusy = false;
 app.get('/api/config-sync/status', (req, res) => {
-  res.json({ ok: true, queued: _cfgDirty.size, songs: [..._cfgDirty].slice(0, 100), driveLooksDown: driveLooksDown() });
+  res.json({ ok: true, queued: _cfgDirty.size + Object.keys(_fq).length, songs: [..._cfgDirty].slice(0, 100), files: Object.keys(_fq).map(p => path.basename(p)).slice(0, 100), driveLooksDown: driveLooksDown() });
 });
 app.post('/api/config-sync', express.json(), async (req, res) => {
   if (req.body && req.body.playing) return res.status(409).json({ ok: false, error: 'A song is playing. Sync after the set.' });
@@ -6626,10 +6664,16 @@ app.post('/api/config-sync', express.json(), async (req, res) => {
       const r = await syncSongConfig(base);
       (r.ok ? done : failed).push(r);
     }
-    logActivity(failed.length ? 'warn' : 'ok', 'sys', `config sync: ${done.length} song(s) written to Drive, ${failed.length} failed, ${_cfgDirty.size} still queued`);
-    res.json({ ok: failed.length === 0, synced: done.length, failed, queued: _cfgDirty.size });
+    for (const dp of Object.keys(_fq)) {
+      if (Date.now() - t0 > 90000) break;
+      const r = await syncQueuedFile(dp);
+      (r.ok ? done : failed).push(r);
+    }
+    const left = _cfgDirty.size + Object.keys(_fq).length;
+    logActivity(failed.length ? 'warn' : 'ok', 'sys', `config sync: ${done.length} item(s) written to Drive, ${failed.length} failed, ${left} still queued`);
+    res.json({ ok: failed.length === 0, synced: done.length, failed, queued: left });
   } catch (e) {
-    res.status(500).json({ ok: false, error: e.message, queued: _cfgDirty.size });
+    res.status(500).json({ ok: false, error: e.message, queued: _cfgDirty.size + Object.keys(_fq).length });
   } finally { _cfgSyncBusy = false; }
 });
 function isDriveTimeout(e) { return e && e.message === 'drive-timeout'; }
@@ -7484,27 +7528,29 @@ app.post('/api/song/:base/play', async (req, res) => {
 const TAGS_REGISTRY_PATH = path.join(SIMPLE_STEM_ROOT, 'TAGS.json');
 const DEFAULT_TAGS = ['Protest', 'Bill&Matt'];
 let _tagRegistry = null;   // read once at boot; requests are answered from memory (no Drive read)
+const TAGS_LOCAL = path.join(os.homedir(), '.simpleStem-catalog', 'TAGS.json');   // saved here first, queued for Drive (Bill 2026-12-28)
 function loadTagRegistry() {
   if (_tagRegistry) return _tagRegistry.slice();
   let tags = DEFAULT_TAGS.slice();
   try {
-    if (fs.existsSync(TAGS_REGISTRY_PATH)) {
-      const j = JSON.parse(fs.readFileSync(TAGS_REGISTRY_PATH, 'utf8'));
+    const tagsFrom = fs.existsSync(TAGS_LOCAL) ? TAGS_LOCAL : TAGS_REGISTRY_PATH;   // Drive only the first time, at boot
+    if (fs.existsSync(tagsFrom)) {
+      const j = JSON.parse(fs.readFileSync(tagsFrom, 'utf8'));
       if (Array.isArray(j.tags)) tags = j.tags.map(t => String(t).trim()).filter(Boolean);
     }
   } catch (e) { console.warn('[tags] registry read failed:', e.message); }
   _tagRegistry = tags;
+  if (!fs.existsSync(TAGS_LOCAL)) { try { fqWriteLocal(TAGS_LOCAL, JSON.stringify({ tags }, null, 2) + '\n'); } catch (e) {} }
   return tags.slice();
 }
 function saveTagRegistry(tags) {
   _tagRegistry = tags.slice();
   try {
-    fs.writeFileSync(TAGS_REGISTRY_PATH, JSON.stringify({ tags }, null, 2) + '\n');
+    fqWriteLocal(TAGS_LOCAL, JSON.stringify({ tags }, null, 2) + '\n');
+    fqMark(TAGS_REGISTRY_PATH, TAGS_LOCAL, 'write');
   } catch (e) { console.warn('[tags] registry write failed:', e.message); }
 }
-// Boot: ensure the file exists with the default tags so first call to
-// GET /api/tags is never blank.
-if (!fs.existsSync(TAGS_REGISTRY_PATH)) saveTagRegistry(DEFAULT_TAGS.slice());
+// Boot: the first call to GET /api/tags is never blank (the defaults, or the saved list).
 loadTagRegistry();
 
 // ── Song grade and singer (Bill 2026-11-28) ───────────────────────────────
@@ -7520,7 +7566,7 @@ const GRADES_MIRROR = path.join(os.homedir(), '.simpleStem-catalog', 'GRADES.jso
 const GRADE_LETTERS = 'ABC', SINGER_LETTERS = 'BMDJ';
 const oneOf = (letters, v) => (typeof v === 'string' && v.length === 1 && letters.includes(v) ? v : '');
 let grades = { songs: {}, updated_at: null };
-let gradesDirty = false, gradesSaving = false, gradesDriveBehind = false, gradesEdited = false;
+let gradesDirty = false, gradesSaving = false, gradesEdited = false;
 function gradesClean(j) {
   if (!j || typeof j.songs !== 'object' || !j.songs) return null;
   const songs = {};
@@ -7535,29 +7581,23 @@ async function gradesLoad() {
     try { return gradesClean(JSON.parse(bounded ? await driveRace(fsp.readFile(p, 'utf8'), 5000) : await fsp.readFile(p, 'utf8'))); } catch (e) { return null; }
   };
   const local = await read(GRADES_MIRROR, false), drive = await read(GRADES_PATH, true);
-  const newest = [local, drive].filter(Boolean).sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')))[0];
+  const newest = (fqHas(GRADES_PATH) && local) ? local : [local, drive].filter(Boolean).sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')))[0];   // saved here, not on Drive yet: local wins
   if (newest && !gradesEdited) grades = newest;      // an edit made while this was loading wins
   // Whichever copy is behind catches up: Drive missed a save, or (new machine,
   // or the file was written on Drive) the mirror has not seen Drive's copy.
-  if (newest && (!local || !drive || local.updated_at !== drive.updated_at)) gradesPersist();
+  if (newest && (!local || !drive || local.updated_at !== drive.updated_at)) gradesPersist(!!(drive && local && newest === local && !fqHas(GRADES_PATH)));   // only a local copy newer than a Drive copy we could read goes in the queue
 }
-async function gradesPersist() {
+async function gradesPersist(queue = true) {
   if (gradesSaving) { gradesDirty = true; return; }
   gradesSaving = true;
   do {
     gradesDirty = false;
     const txt = JSON.stringify(grades, null, 1) + '\n';
-    try { await fsp.mkdir(path.dirname(GRADES_MIRROR), { recursive: true }); await fsp.writeFile(GRADES_MIRROR, txt); }
-    catch (e) { console.warn('[grades] local mirror not written:', e.message); }
-    try {
-      await driveRace(fsp.writeFile(GRADES_PATH + '.tmp', txt), 8000);
-      await driveRace(fsp.rename(GRADES_PATH + '.tmp', GRADES_PATH), 8000);
-      gradesDriveBehind = false;
-    } catch (e) { gradesDriveBehind = true; console.warn('[grades] Drive copy not written (kept in the local mirror, tried again in a minute):', e.message); }
+    try { await fsp.mkdir(path.dirname(GRADES_MIRROR), { recursive: true }); await fsp.writeFile(GRADES_MIRROR, txt); if (queue) fqMark(GRADES_PATH, GRADES_MIRROR, 'write'); }   // Drive gets it from the Sync to GDrive button
+    catch (e) { console.warn('[grades] local copy not written:', e.message); }
   } while (gradesDirty);
   gradesSaving = false;
 }
-setInterval(() => { if (gradesDriveBehind && !gradesSaving) gradesPersist(); }, 60 * 1000);
 gradesLoad();
 
 // SPOKEN SYLLABLES for the Mac Music kit (Bill 2026-12-02, public/mac-kit.js): one word in the Mac's speech voice, as a WAV.
@@ -7582,8 +7622,11 @@ app.get('/api/say', async (req, res) => {
 const DRUM_PATTERNS_PATH = path.join(SIMPLE_STEM_ROOT, 'DRUM_PATTERNS.json');
 const DRUM_VOTES_PATH = path.join(SIMPLE_STEM_ROOT, 'DRUM_PATTERN_VOTES.json');
 let drumVotes = null, drumFavs = [], drumVotesWrite = Promise.resolve();      // drumFavs: the DRUM SPIRAL's favorites, [{ f: song folder, kind: section }]
+const DRUM_VOTES_LOCAL = path.join(os.homedir(), '.simpleStem-catalog', 'DRUM_PATTERN_VOTES.json');   // saved here first, queued for Drive (Bill 2026-12-28)
 async function drumVotesLoad() {
   if (drumVotes) return drumVotes;
+  try { const j = JSON.parse(await fsp.readFile(DRUM_VOTES_LOCAL, 'utf8')); drumFavs = (j && Array.isArray(j.favorites)) ? j.favorites.filter(x => x && typeof x.f === 'string' && typeof x.kind === 'string') : []; drumVotes = (j && typeof j.votes === 'object' && j.votes) || {}; return drumVotes; }
+  catch (e) { if (e.code !== 'ENOENT') throw e; }       // no local copy yet: the first time, ask Drive
   try { const j = JSON.parse(await driveRace(fsp.readFile(DRUM_VOTES_PATH, 'utf8'), 5000)); drumFavs = (j && Array.isArray(j.favorites)) ? j.favorites.filter(x => x && typeof x.f === 'string' && typeof x.kind === 'string') : []; drumVotes = (j && typeof j.votes === 'object' && j.votes) || {}; }
   catch (e) { if (e.code === 'ENOENT') drumVotes = {}; else throw e; }       // Drive not answering: not the same as no votes
   return drumVotes;
@@ -7599,7 +7642,7 @@ app.get('/api/drum-patterns', async (req, res) => {
 });
 function drumVotesStore() {
   const txt = JSON.stringify({ updated_at: new Date().toISOString(), votes: drumVotes, favorites: drumFavs }, null, 1) + '\n';
-  drumVotesWrite = drumVotesWrite.catch(() => {}).then(async () => { await driveRace(fsp.writeFile(DRUM_VOTES_PATH + '.tmp', txt), 8000); await driveRace(fsp.rename(DRUM_VOTES_PATH + '.tmp', DRUM_VOTES_PATH), 8000); });
+  drumVotesWrite = drumVotesWrite.catch(() => {}).then(async () => { await fsp.mkdir(path.dirname(DRUM_VOTES_LOCAL), { recursive: true }); await fsp.writeFile(DRUM_VOTES_LOCAL + '.tmp', txt); await fsp.rename(DRUM_VOTES_LOCAL + '.tmp', DRUM_VOTES_LOCAL); fqMark(DRUM_VOTES_PATH, DRUM_VOTES_LOCAL, 'write'); });
   return drumVotesWrite;
 }
 // A favorite of the DRUM SPIRAL: one section of one song's drums. Body: { f: <song folder>, kind: "Verse" | ..., on: true | false }.
