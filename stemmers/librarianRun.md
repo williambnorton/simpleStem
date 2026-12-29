@@ -79,3 +79,5 @@ How fast the free queue goes over days; whether the app keeps its history of fin
 song can be finished from its row (if not, Add Files again with the same source file); whether the Performer's own cache
 fills with the extras by itself (it does not, as far as the code shows: Bill runs
 `python3 stemmers/adopt.py "<song>" --bank` there, or the Librarian's Drive copy is what the Performer plays from).
+
+The unattended version of this run, with the loop, the filer, the caffeinate step and the failure notes, is in `stemmers/librarianLoop.md`.

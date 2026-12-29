@@ -1,0 +1,14 @@
+{
+ "stems": ["vocals", "drum", "bass", "guitar", "electric_guitar", "acoustic_guitar", "piano", "synthesizer", "strings", "wind"],
+ "files_per_song": 20,
+ "empty_below_db": -55.0,
+ "legit_empty_margin_db": 1.5,
+ "substems": {
+  "lead_vocals": "needs_app_screens",
+  "back_vocals": "needs_app_screens",
+  "de_echo_vocals": "needs_app_screens",
+  "voice_and_noise": "needs_app_screens",
+  "clear_cut": "greyed_out_on_free_queue",
+  "deep_extraction": "greyed_out_on_free_queue"
+ }
+}
