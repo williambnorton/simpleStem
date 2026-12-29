@@ -9188,6 +9188,124 @@ app.post('/api/desktop/reveal', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+// ── Desktop view: where every song stands (Bill 2026-12-29) ─────────────────
+// "#songs, #songs with Logic Pro stems, # songs with all LALAL.AI stems. Give me instrumentation showing
+// proof of state, highlighting stuck of bad operations, all should be detected from instrumentaiton."
+// Counted from the file names in this Mac's own copy of the song folders (~/.bt-cache/STEMS), which the
+// hourly cache pass keeps equal to Drive's. LOCAL DISK ONLY: no Drive read, so a slow Drive cannot slow
+// it and it answers the same at a gig. The scan (one readdir a song, a stat for every .m4a) is kept for
+// 60 s; the queue, service and cache-pass readings beside it are the server's in-memory snapshots.
+const DESK_SIX = ['vocals', 'drums', 'bass', 'guitar', 'piano', 'other'];
+const DESK_KIT = ['kick', 'snare', 'toms', 'hihat', 'cymbals', 'percussion'];
+const DESK_SCAN_TTL_MS = 60000;
+const DESK_LIST_CAP = 60;
+let _deskScan = { at: 0, data: null, error: null }, _deskScanBusy = null;
+async function deskScanSongFolders() {
+  const t0 = Date.now();
+  const songs = (await fsp.readdir(AUDIO_CACHE_STEMS, { withFileTypes: true }))
+    .filter(d => d.isDirectory() && !d.name.startsWith('.')).map(d => d.name).sort();
+  let sources = new Set();
+  try { sources = new Set(await fsp.readdir(path.join(AUDIO_CACHE_DIR, 'SONG_SOURCES'))); } catch (e) {}
+  const stemRe = new RegExp('^(' + DESK_SIX.concat(DESK_KIT).join('|') + ')(\\.m4a|_MPL\\.json)$');
+  const rows = [];
+  await runWithConcurrency(songs, 8, async (song) => {
+    const dir = path.join(AUDIO_CACHE_STEMS, song);
+    let names = [];
+    try { names = await fsp.readdir(dir); } catch (e) {}
+    const have = new Set(names);
+    const row = { song, six: 0, kit: 0, lalal: 0, logicAlt: 0, extras: [], bank: have.has('lalal_bank.json'),
+      source: sources.has(song + '_SOURCE.m4a') || have.has(song + '_SOURCE.m4a'), mpl: have.has(song + '_MPL.json'),
+      empty: [], odd: [], lalalAt: 0, since: 0 };
+    for (const n of names) {
+      if (n.startsWith('.')) continue;
+      const isAudio = /\.m4a$/i.test(n);
+      let size = -1, mtimeMs = 0;
+      if (isAudio) {
+        try { const st = await fsp.stat(path.join(dir, n)); size = st.size; mtimeMs = st.mtimeMs; } catch (e) {}
+        if (size < 1024) row.empty.push(n);     // empty, cut short or unreadable: not counted as a stem
+      }
+      const ok = isAudio && size >= 1024;
+      let m;
+      if ((m = stemRe.exec(n))) {
+        if (m[2] === '.m4a' && ok) { if (DESK_SIX.includes(m[1])) row.six++; else row.kit++; }
+      } else if ((m = /^extra_(lalal|logic)_([a-z]+)\.m4a$/.exec(n)) && DESK_SIX.includes(m[2])) {
+        // the other stemmer's version of one of the six (stemmers/adopt.py --bank)
+        if (ok) { if (m[1] === 'lalal') row.lalal++; else row.logicAlt++; row.lalalAt = Math.max(row.lalalAt, mtimeMs); }
+      } else if ((m = /^extra_([a-z0-9_]+)\.m4a$/.exec(n))) {
+        if (ok) row.extras.push(m[1]);          // a LALAL instrument stem that has signal
+      } else if (n === song + '_MPL.json' || n === song + '_SOURCE.m4a' || n === 'lalal_bank.json' ||
+                 n === 'stems_from.json' || n === 'metadata.json' || n === song + '_MPL.orig.json') {
+        /* part of the naming convention */
+      } else row.odd.push(n);
+    }
+    if (!row.six) { try { const st = await fsp.stat(dir); row.since = st.birthtimeMs || st.mtimeMs; } catch (e) {} }
+    rows.push(row);
+  });
+  rows.sort((a, b) => a.song.localeCompare(b.song));
+  const now = Date.now(), DAY = 86400000;
+  const both = (r) => r.lalal === 6 || r.logicAlt === 6;   // LALAL's six and Logic's six are both in the folder
+  const cap = (list) => list.slice(0, DESK_LIST_CAP);
+  const arrived = rows.filter(both).map(r => ({ song: r.song, at: Math.round(r.lalalAt) })).sort((a, b) => b.at - a.at);
+  const extras = {};
+  for (const r of rows) for (const x of r.extras) extras[x] = (extras[x] || 0) + 1;
+  const empty = [], odd = [];
+  for (const r of rows) { for (const f of r.empty) empty.push({ song: r.song, file: f }); for (const f of r.odd) odd.push({ song: r.song, file: f }); }
+  const partialLalal = rows.filter(r => !both(r) && (r.lalal || r.logicAlt));
+  const noStems = rows.filter(r => r.six === 0);
+  const partialLogic = rows.filter(r => r.six > 0 && r.six < 6);
+  const noSource = rows.filter(r => !r.source), noKit = rows.filter(r => r.six === 6 && r.kit < 6);
+  const noMpl = rows.filter(r => r.six === 6 && !r.mpl), noBank = rows.filter(r => both(r) && !r.bank);
+  return {
+    at: now, tookMs: now - t0, where: AUDIO_CACHE_STEMS, songs: rows.length,
+    logic: { complete: rows.filter(r => r.six === 6).length,
+      partial: cap(partialLogic.map(r => ({ song: r.song, have: r.six }))), partialCount: partialLogic.length,
+      none: cap(noStems.map(r => ({ song: r.song, since: Math.round(r.since) }))), noneCount: noStems.length },
+    kit: { complete: rows.filter(r => r.kit === 6).length, missing: cap(noKit.map(r => r.song)), missingCount: noKit.length },
+    lalal: { complete: arrived.length, inUse: rows.filter(r => r.logicAlt === 6).length,
+      partial: cap(partialLalal.map(r => ({ song: r.song, have: Math.max(r.lalal, r.logicAlt) }))), partialCount: partialLalal.length,
+      bank: rows.filter(r => both(r) && r.bank).length, noBank: cap(noBank.map(r => r.song)), noBankCount: noBank.length,
+      last: arrived[0] || null, in24h: arrived.filter(a => now - a.at < DAY).length, in7d: arrived.filter(a => now - a.at < 7 * DAY).length,
+      waiting: cap(rows.filter(r => r.six === 6 && !both(r)).map(r => r.song)), extras },
+    source: { present: rows.length - noSource.length, missing: cap(noSource.map(r => r.song)), missingCount: noSource.length },
+    mpl: { present: rows.filter(r => r.mpl).length, missing: cap(noMpl.map(r => r.song)), missingCount: noMpl.length },
+    empty: cap(empty), emptyCount: empty.length, odd: cap(odd), oddCount: odd.length,
+    stages: { noStems: noStems.length, partialLogic: partialLogic.length,
+      logicOnly: rows.filter(r => r.six === 6 && !both(r)).length, both: rows.filter(r => r.six === 6 && both(r)).length },
+  };
+}
+app.get('/api/desktop/progress', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    if (!_deskScan.at || Date.now() - _deskScan.at > DESK_SCAN_TTL_MS) {
+      if (!_deskScanBusy) {
+        _deskScanBusy = deskScanSongFolders()
+          .then(d => { _deskScan = { at: Date.now(), data: d, error: null }; },
+                e => { _deskScan = { at: Date.now(), data: _deskScan.data, error: e.message }; })
+          .finally(() => { _deskScanBusy = null; });
+      }
+      if (!_deskScan.data) await _deskScanBusy;   // the first call waits; later ones answer with the last scan
+    }
+    let freeGb = null;
+    try { const st = await fsp.statfs(AUDIO_CACHE_DIR); freeGb = Math.round(st.bavail * st.bsize / 1024 ** 3 * 10) / 10; } catch (e) {}
+    const services = {};
+    for (const k of Object.keys(driveSnap.daemons || {})) {
+      if (k.startsWith('perf-')) services[k.slice(5)] = { running: !!driveSnap.daemons[k].running, pid: driveSnap.daemons[k].pid || null };
+    }
+    const q = driveSnap.queueApi || {};
+    res.json({
+      ok: true, now: Date.now(), scan: _deskScan.data, scanError: _deskScan.error,
+      performer: {
+        pid: BOOT_PID, bootVersion: BOOT_VERSION, uptimeMs: Date.now() - BOOT_T0, driveSyncViolations, services,
+        cachePass: cacheJobState, disk: { freeGb, cachingStopsAtGb: PRECACHE_MIN_FREE_GB },
+        queue: { incoming: (q.incoming || []).length, queued: (q.queued || []).length, processing: q.processing || null,
+          failed: (q.failed || []).length, failedRenders: q.failedRenders || 0,
+          snapshotAgeMs: driveSnap.at ? Date.now() - driveSnap.at : null },
+        playing: !!(_playbackState.isPlaying && !_playbackState.paused),
+      },
+    });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+
 // Honest hover peek (Bill 2026-07-14: "I want to see the file sizes as I
 // believe they are empty, and the full path"): resolves the same way as
 // reveal and returns the REAL directory listing with byte sizes.

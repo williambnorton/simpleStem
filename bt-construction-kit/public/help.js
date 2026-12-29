@@ -128,6 +128,10 @@
       title: '🖥 Desktop — the file-level view',
       lead: 'A prototype surface that shows the system the way the disk sees it: song folders, the local cache, and live MIDI instrumentation for each hardware device. It is the inspection hatch, not a performance tool.',
       sections: [
+        s('Two halves', [
+          'LIBRARIAN on the left (the Mac mini) and PERFORMER on the right (this Mac). Each has its own pulse, big numbers, stage icons, service lights and alarm lines, and each is read from its own machine, so one can go red while the other carries on. Drive, in the gap, is the only link.',
+          'Click a big number, a stage, a chip or the alarm lines to see the songs behind it and how it was counted. A stuck or failed operation outlines its own icon: amber first, then red.',
+        ]),
         s('Song folders', [
           'Browse STEMS/ folder by folder: the six stems, source.wav, and metadata.json for each song, as files.',
         ]),

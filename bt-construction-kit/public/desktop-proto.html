@@ -5,33 +5,37 @@
 <title>Mark5 — Desktop</title>
 <style>
   * { box-sizing: border-box; margin: 0; user-select: none; -webkit-user-select: none; }
+  :root { --fs: 18px; }
   html, body { height: 100%; }
   body {
-    font: 13px/1.4 -apple-system, 'Helvetica Neue', sans-serif;
+    font: calc(var(--fs) * .8)/1.4 -apple-system, 'Helvetica Neue', sans-serif;
     background: linear-gradient(160deg, #1d2733 0%, #10161f 70%);
     color: #dfe6ee; overflow: hidden;
   }
   #hint {
-    position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
+    position: fixed; top: 6px; left: 50%; right: calc(var(--fs) * 3.4);
     background: rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.15);
-    padding: 6px 14px; border-radius: 9px; font-size: 12px; z-index: 50;
-    max-width: 80vw; text-align: center;
+    padding: 2px 14px; border-radius: 9px; font-size: calc(var(--fs) * .7); line-height: 1.3; z-index: 50;
+    max-height: calc(var(--fs) * 2.9); overflow: hidden; text-align: center;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
   }
   #hint b, #hint a { color: #7fd6a4; }
   #mic {
-    position: fixed; top: 8px; right: 12px; z-index: 55; font-size: 20px;
+    position: fixed; top: 8px; right: 12px; z-index: 55; font-size: calc(var(--fs) * 1.2);
     background: rgba(0,0,0,.5); border: 2px solid #f1c40f; border-radius: 50%;
-    width: 40px; height: 40px; cursor: pointer; color: #fff;
+    width: calc(var(--fs) * 2.5); height: calc(var(--fs) * 2.5); cursor: pointer; color: #fff;
   }
   #mic.on { border-color: #00e676; background: #00c853; animation: micpulse 1s infinite; }
   @keyframes micpulse { 50% { box-shadow: 0 0 0 8px rgba(0,230,118,0); } 0%,100% { box-shadow: 0 0 0 0 rgba(0,230,118,.6); } }
-  .obj { position: absolute; width: 130px; text-align: center; cursor: grab; transition: transform .15s; }
+  .obj { position: absolute; width: var(--objW, calc(var(--fs) * 7.8)); text-align: center; cursor: grab; transition: transform .15s; }
   .obj:active { cursor: grabbing; }
-  .obj .art { font-size: 52px; line-height: 1.1; filter: drop-shadow(0 4px 8px rgba(0,0,0,.5)); pointer-events: none; }
-  .obj .label { margin-top: 3px; font-size: 11px; font-weight: 700; letter-spacing: .3px;
+  .obj .art { font-size: calc(var(--fs) * 3.3); line-height: 1.1; filter: drop-shadow(0 4px 8px rgba(0,0,0,.5)); pointer-events: none; }
+  .obj .label { margin-top: 3px; font-size: calc(var(--fs) * .88); line-height: 1.2; font-weight: 700; letter-spacing: .3px;
     background: rgba(0,0,0,.4); border-radius: 6px; padding: 2px 6px; display: inline-block; pointer-events: none; }
-  .obj .sub { font-size: 10px; opacity: .6; pointer-events: none; }
-  .machine .art { font-size: 64px; }
+  .obj .sub { font-size: calc(var(--fs) * .76); line-height: 1.25; opacity: .85; pointer-events: none;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--subLines, 2); overflow: hidden; }
+  .machine .art { font-size: calc(var(--fs) * 3.9); }
+  .machine .art svg { height: 1.1em; width: auto; max-width: 100%; }
   .machine.legal { transform: scale(1.16); }
   .machine.legal .label { background: #1d8f4f; color: #fff; }
   .machine.illegal { filter: grayscale(1) brightness(.6); }
@@ -42,7 +46,7 @@
   .machine.down .label { background: rgba(231,76,60,.5); color: #fff; }
   @keyframes hum { 50% { transform: scale(1.05); } }
   @keyframes shake { 25% { transform: rotate(-3deg);} 75% { transform: rotate(3deg);} }
-  .badge { position: absolute; top: -4px; right: 10px; font-size: 16px; }
+  .badge { position: absolute; top: -4px; right: 10px; font-size: calc(var(--fs) * 1.1); font-weight: 800; }
   .dragging { opacity: .85; z-index: 40; pointer-events: none; transform: scale(1.05); }
   .bounce { animation: bounce .45s; }
   @keyframes bounce { 0%{transform:translateX(0)} 25%{transform:translateX(-14px)} 55%{transform:translateX(11px)} 80%{transform:translateX(-6px)} 100%{transform:translateX(0)} }
@@ -87,7 +91,7 @@
      so I can see the file name"); the label stays crisp for ~2 s and
      only fades at the very end of the flight */
   .chip {
-    position: fixed; z-index: 45; font: 12px/1.2 Menlo, monospace; pointer-events: none;
+    position: fixed; z-index: 45; font: calc(var(--fs) * .75)/1.2 Menlo, monospace; pointer-events: none;
     background: rgba(0,0,0,.78); border: 1px solid #7fd6a4; color: #a9f0c6;
     border-radius: 7px; padding: 5px 9px;
     transition: left 2.2s cubic-bezier(.35,.6,.4,1), top 2.2s cubic-bezier(.35,.6,.4,1),
@@ -164,10 +168,10 @@
 
   /* EAVFA config layer: D/C badges, the back<->forward switch, editor */
   .cfgb { position: absolute; top: -6px; right: -8px; z-index: 5; cursor: pointer;
-    font: 800 9px -apple-system, sans-serif; padding: 1px 5px; border-radius: 6px;
+    font: 800 calc(var(--fs) * .62) -apple-system, sans-serif; padding: 1px 5px; border-radius: 6px;
     background: rgba(0,230,118,.18); color: #00e676; border: 1px solid rgba(0,230,118,.5); }
   .cfgb.custom { background: rgba(241,196,15,.18); color: #f1c40f; border-color: rgba(241,196,15,.5); }
-  .cfg-mini { cursor: pointer; font: 800 9px -apple-system, sans-serif; padding: 0 5px;
+  .cfg-mini { cursor: pointer; font: 800 calc(var(--fs) * .6) -apple-system, sans-serif; padding: 0 5px;
     border-radius: 6px; margin-left: 6px;
     background: rgba(0,230,118,.18); color: #00e676; border: 1px solid rgba(0,230,118,.5); }
   .cfg-mini.custom { background: rgba(241,196,15,.18); color: #f1c40f; border-color: rgba(241,196,15,.5); }
@@ -252,19 +256,19 @@
   .dr-doc strong { color: #e8eef4; }
 
   #card {
-    position: fixed; right: 18px; top: 60px; width: 330px; display: none;
+    position: fixed; right: 18px; top: calc(var(--fs) * 3.7); width: calc(var(--fs) * 27); display: none;
     background: rgba(18,22,30,.97); border: 1px solid rgba(255,255,255,.18);
     border-radius: 12px; padding: 14px; z-index: 60; box-shadow: 0 16px 44px rgba(0,0,0,.5);
   }
-  #card h3 { font-size: 13px; margin-bottom: 8px; color: #7fd6a4; }
-  #card .file { font: 11px/1.7 Menlo, monospace; white-space: pre-wrap; }
+  #card h3 { font-size: calc(var(--fs) * 1); margin-bottom: 8px; color: #7fd6a4; }
+  #card .file { font: calc(var(--fs) * .72)/1.6 Menlo, monospace; white-space: pre-wrap; }
   #card .meta-k { color: #f1c40f; }
   #card .empty { opacity: .45; font-style: italic; }
-  #card .close { position: absolute; top: 8px; right: 10px; cursor: pointer; opacity: .6; }
-  .gitbadge { font-size: 10px; color: #e8a33d; }
+  #card .close { position: absolute; top: 8px; right: 10px; cursor: pointer; opacity: .6; font-size: calc(var(--fs) * 1.1); }
+  .gitbadge { font-size: calc(var(--fs) * .66); color: #e8a33d; }
   /* live worklog rows: each file sparkles in as it is created */
   .ql-row {
-    font: 11px/1.8 Menlo, monospace;
+    font: calc(var(--fs) * .72)/1.8 Menlo, monospace;
     display: flex; justify-content: space-between; gap: 10px;
     animation: sparkleIn .7s ease-out;
   }
@@ -286,22 +290,22 @@
 
   /* hover peek */
   #peek {
-    position: fixed; display: none; z-index: 70; max-width: 330px;
+    position: fixed; display: none; z-index: 70; max-width: calc(var(--fs) * 27);
     background: rgba(18,22,30,.97); border: 1px solid rgba(127,214,164,.4);
-    border-radius: 10px; padding: 9px 12px; font-size: 11px;
+    border-radius: 10px; padding: 9px 12px; font-size: calc(var(--fs) * .76);
     box-shadow: 0 10px 30px rgba(0,0,0,.5); pointer-events: none;
   }
-  #peek h4 { font-size: 11px; color: #7fd6a4; margin-bottom: 4px; }
-  #peek .pk { font: 10px/1.6 Menlo, monospace; white-space: pre-wrap; opacity: .9; }
+  #peek h4 { font-size: calc(var(--fs) * .86); color: #7fd6a4; margin-bottom: 4px; }
+  #peek .pk { font: calc(var(--fs) * .7)/1.55 Menlo, monospace; white-space: pre-wrap; opacity: .9; }
 
   /* right-click action menu */
   #ctx {
-    position: fixed; display: none; z-index: 80; min-width: 190px;
+    position: fixed; display: none; z-index: 80; min-width: calc(var(--fs) * 13);
     background: rgba(24,28,38,.98); border: 1px solid rgba(255,255,255,.18);
     border-radius: 10px; padding: 5px; box-shadow: 0 14px 40px rgba(0,0,0,.55);
   }
   #ctx .mi {
-    padding: 7px 12px; border-radius: 7px; cursor: pointer; font-size: 12px;
+    padding: 7px 12px; border-radius: 7px; cursor: pointer; font-size: calc(var(--fs) * .82);
   }
   #ctx .mi:hover { background: #1d8f4f; color: #fff; }
   #ctx .sep { height: 1px; background: rgba(255,255,255,.12); margin: 4px 6px; }
@@ -315,12 +319,12 @@
   #wires path.outs { stroke: #ff9f43; stroke-dasharray: 6 8; animation: flow 1.4s linear infinite; }
   @keyframes flow { to { stroke-dashoffset: -26; } }
   #wires path.midi { stroke: #4fc3f7; stroke-dasharray: 3 9; animation: flow .6s linear infinite; opacity: .4; }
-  #wires text { font: 700 10px -apple-system, sans-serif; fill: #9fb3c8; opacity: .85; }
+  #wires text { paint-order: stroke; stroke: rgba(16,22,31,.85); stroke-width: 4px; font: 700 calc(var(--fs) * .68) -apple-system, sans-serif; fill: #9fb3c8; opacity: .85; }
 
   /* ambient device dock: the area surrounding the desk holds every
      physical device's live properties — no selection needed */
   /* right rack column: FULL MIDI instrumentation per device, live */
-  #rack { position: fixed; right: 0; top: 52px; bottom: 118px; width: 262px; z-index: 6;
+  #rack { position: fixed; right: 0; top: 52px; bottom: 118px; width: 262px; z-index: 6; border-radius: 12px;
     overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px;
     background: rgba(10,13,19,.9); border-left: 1px solid rgba(255,255,255,.14); }
   .rack-p { border: 2px solid rgba(255,255,255,.12); border-radius: 10px; padding: 7px 10px;
@@ -329,58 +333,122 @@
   .rack-p.chain { border-color: rgba(241,196,15,.75); }
   .rack-p.off { border-color: rgba(255,82,82,.6); }
   .rack-p .chain, .dock-p .chain { color: #f1c40f; font-weight: 700; }
-  .rack-p h5 { font: 700 11px -apple-system, sans-serif; letter-spacing: 1px; color: #7fd6a4; margin: 0 0 4px; }
-  .rack-p .rl { font: 9.5px/1.5 Menlo, monospace; color: #9fb3c8; white-space: pre-wrap; }
+  .rack-p h5 { font: 700 calc(var(--fs) * .8) -apple-system, sans-serif; letter-spacing: 1px; color: #7fd6a4; margin: 0 0 4px; }
+  .rack-p .rl { font: calc(var(--fs) * .66)/1.45 Menlo, monospace; color: #9fb3c8; white-space: pre-wrap; }
   .rack-p .rl .k { color: #f1c40f; }
   .rack-p .ok { color: #00e676; font-weight: 700; }
   .rack-p .bad { color: #ff5252; font-weight: 700; }
-  #dock { position: fixed; left: 0; right: 262px; bottom: 0; z-index: 6;
+  #dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6;
     display: flex; gap: 10px; padding: 8px 14px; overflow-x: auto;
     background: rgba(10,13,19,.92); border-top: 1px solid rgba(255,255,255,.14); }
-  .dock-p { min-width: 190px; flex: 1; cursor: pointer; border: 1px solid rgba(255,255,255,.1);
+  .dock-p { min-width: calc(var(--fs) * 14); flex: 1; cursor: pointer; overflow: hidden; border: 1px solid rgba(255,255,255,.1);
     border-radius: 9px; padding: 6px 10px; background: rgba(255,255,255,.03); }
   .dock-p:hover { background: rgba(255,255,255,.08); }
   .dock-p.on { border-color: rgba(0,230,118,.6); }
   .dock-p.chain { border-color: rgba(241,196,15,.65); border-style: dashed; }
   .dock-p.off { border-color: rgba(255,82,82,.7); }
   .dock-p.off h5 { color: #ff8a8a; }
-  .dock-p h5 { font: 700 10px -apple-system, sans-serif; letter-spacing: 1px; color: #7fd6a4; margin: 0 0 3px; }
-  .dock-p .dl { font: 10px/1.55 Menlo, monospace; color: #9fb3c8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dock-p h5 { font: 700 calc(var(--fs) * .74) -apple-system, sans-serif; letter-spacing: 1px; color: #7fd6a4; margin: 0 0 3px; }
+  .dock-p .dl { font: calc(var(--fs) * .66)/1.5 Menlo, monospace; color: #9fb3c8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dock-p .ok { color: #00e676; font-weight: 700; }
   .dock-p .bad { color: #ff5252; font-weight: 700; }
-  .dock-p.dock-log { min-width: 430px; flex: 2.4; cursor: default; }
-  #desk-wirelog { font: 9.5px/1.55 Menlo, monospace; max-height: 74px; overflow-y: auto;
+  .dock-p.dock-log { min-width: calc(var(--fs) * 30); flex: 2.4; cursor: default; }
+  #desk-wirelog { font: calc(var(--fs) * .64)/1.5 Menlo, monospace; max-height: calc(var(--fs) * 3.9); overflow-y: auto;
     white-space: pre; color: #9fb3c8; }
   #desk-wirelog .tx { color: #00e676; font-weight: 700; }
   #desk-wirelog .hx { color: #f1c40f; font-weight: 700; }
   #desk-wirelog .sem { color: #7fd6a4; }
 
-  /* machine-role zones: the Librarian's work happens in the background */
-  .zone {
-    position: fixed; z-index: 0; border: 1px dashed rgba(255,255,255,.12);
-    border-radius: 16px; pointer-events: none;
-  }
-  .zone .zlabel {
-    position: absolute; top: 6px; left: 12px;
-    font-size: 10px; font-weight: 800; letter-spacing: 1px;
-    opacity: .35; text-transform: uppercase;
-  }
-  #zone-mini { background: rgba(120, 140, 180, .05); }
-  #zone-laptop { background: rgba(0, 200, 120, .04); }
+  /* ══ TWO HALVES (Bill 2026-12-29) ═══════════════════════════════════════
+     "I want the icons and more importantly the font to be much larger. I also
+     want to see the processs in the two halves - the librarian and the
+     performer. I want it to be visually clear from the living reflection of
+     the processes that these two halves work independently. Goal: Have big
+     number stats that show proceeding progress to goal".
+     Every size on this page hangs off --fs (set in the script from the window:
+     the text is about 1.15% of the window's width, less when the window is
+     short), so the whole desk fits one screen at any window size. */
+  .half { position: fixed; z-index: 0; border-radius: 18px; border: 2px solid; overflow: hidden; }
+  #half-lib  { border-color: rgba(241,196,15,.5);  background: linear-gradient(180deg, rgba(241,196,15,.10), rgba(241,196,15,.025) 30%); --acc: #f1c40f; }
+  #half-perf { border-color: rgba(0,230,118,.45); background: linear-gradient(180deg, rgba(0,230,118,.09), rgba(0,230,118,.02) 30%); --acc: #00e676; }
+  .half.down { border-color: #ff5252; background: rgba(255,82,82,.07); }
+  .half .h-head { display: flex; align-items: baseline; gap: .7em; padding: calc(var(--fs)*.3) calc(var(--fs)*.7) 0; height: calc(var(--fs)*2); white-space: nowrap; }
+  .half .h-name { font: 800 calc(var(--fs)*1.3)/1.4 -apple-system, sans-serif; letter-spacing: 1px; color: var(--acc); }
+  .half .h-where { font-size: calc(var(--fs)*.72); opacity: .75; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 0; }
+  .half .h-pulse { margin-left: auto; flex: 0 0 auto; display: flex; align-items: center; gap: .5em; font: 700 calc(var(--fs)*.78)/1 Menlo, monospace; color: var(--acc); }
+  .half .h-pulse i { width: calc(var(--fs)*.8); height: calc(var(--fs)*.8); border-radius: 50%; background: var(--acc); }
+  /* each half beats to its own clock: the Librarian's heart is slow and gold, the Performer's quick and green */
+  #half-lib .h-pulse i  { animation: beatLib 2.4s ease-in-out infinite; }
+  #half-perf .h-pulse i { animation: beatPerf .9s ease-in-out infinite; }
+  @keyframes beatLib  { 0%,100% { transform: scale(.7); opacity: .5; } 12% { transform: scale(1.35); opacity: 1; } 30% { transform: scale(.85); opacity: .7; } }
+  @keyframes beatPerf { 0%,100% { transform: scale(.75); opacity: .55; } 50% { transform: scale(1.25); opacity: 1; } }
+  .half.down .h-pulse { color: #ff8a8a; }
+  .half.down .h-pulse i { animation: none; background: #ff5252; }
+  .h-nums { display: flex; gap: calc(var(--fs)*.5); padding: calc(var(--fs)*.25) calc(var(--fs)*.6); }
+  .tile { flex: 0 1 auto; min-width: calc(var(--fs)*5); cursor: pointer; padding: calc(var(--fs)*.2) calc(var(--fs)*.65) calc(var(--fs)*.3);
+    border-radius: 12px; background: rgba(0,0,0,.34); border: 2px solid rgba(255,255,255,.12); }
+  .tile.wide { flex: 1 1 auto; }
+  .tile:hover { background: rgba(0,0,0,.55); }
+  .tile .k { font: 800 calc(var(--fs)*.7)/1.3 -apple-system, sans-serif; letter-spacing: 1px; text-transform: uppercase; color: var(--acc); white-space: nowrap; }
+  .tile .v { font: 800 calc(var(--fs)*3)/1.05 -apple-system, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -1px; color: #fff; white-space: nowrap; }
+  .tile .v small { font-size: .4em; font-weight: 600; opacity: .7; letter-spacing: 0; margin-left: .3em; }
+  .tile.goal .v { color: #00e676; }
+  .tile .bar { height: calc(var(--fs)*.4); background: rgba(255,255,255,.14); border-radius: 99px; overflow: hidden; margin: calc(var(--fs)*.1) 0 calc(var(--fs)*.15); }
+  .tile .bar i { display: block; height: 100%; background: var(--acc); border-radius: 99px; transition: width 1s; }
+  .tile .n { font: 600 calc(var(--fs)*.68)/1.3 -apple-system, sans-serif; color: #c4d0dc; min-height: 2.6em;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .tile.amber { border-color: #f1c40f; } .tile.amber .n { color: #ffd54f; }
+  .tile.red { border-color: #ff5252; } .tile.red .n { color: #ff8a8a; }
+  .tile.tick .v { animation: numTick 1.2s ease-out; }
+  @keyframes numTick { 0% { color: #fff; text-shadow: 0 0 22px var(--acc); transform: scale(1.12); } 100% { text-shadow: none; transform: none; } }
+  .h-stagebar { display: flex; align-items: center; gap: calc(var(--fs)*.3); margin: 0 calc(var(--fs)*.6); height: calc(var(--fs)*1.5);
+    font: 700 calc(var(--fs)*.68)/1 -apple-system, sans-serif; white-space: nowrap; overflow: hidden; }
+  .h-stagebar .seg { height: 100%; display: flex; align-items: center; justify-content: center; padding: 0 .6em; border-radius: 7px; color: #fff; cursor: pointer; min-width: max-content; }
+  .h-stagebar .seg.none { background: #a8402f; } .h-stagebar .seg.logic { background: #3d5f86; } .h-stagebar .seg.both { background: #1d8f4f; }
+  .h-stagebar .seg.zero { opacity: .35; }
+  .h-stagebar .chip2 { height: 100%; display: flex; align-items: center; padding: 0 .6em; border-radius: 7px; background: rgba(0,0,0,.34); border: 1px solid rgba(255,255,255,.14); cursor: pointer; }
+  .h-stagebar .chip2 b { color: #fff; margin-left: .35em; font-variant-numeric: tabular-nums; }
+  .h-stagebar .chip2.amber { border-color: #f1c40f; color: #ffd54f; }
+  .h-stagebar .chip2.red { border-color: #ff5252; color: #ff8a8a; }
+  .h-stagebar .proof { margin-left: auto; font: calc(var(--fs)*.6)/1 Menlo, monospace; opacity: .6; overflow: hidden; text-overflow: ellipsis; }
+  .h-foot { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 calc(var(--fs)*.6) calc(var(--fs)*.3); }
+  .h-lights { display: flex; flex-wrap: wrap; gap: calc(var(--fs)*.25); max-height: calc(var(--fs)*3.45); overflow: hidden; }
+  .light { height: calc(var(--fs)*1.6); }
+  .light { display: flex; align-items: center; gap: .4em; padding: 0 .6em; border-radius: 99px; background: rgba(0,0,0,.4);
+    border: 1px solid rgba(255,255,255,.14); font: 700 calc(var(--fs)*.66)/1 -apple-system, sans-serif; white-space: nowrap; }
+  .light i { width: .75em; height: .75em; border-radius: 50%; background: #00e676; box-shadow: 0 0 8px rgba(0,230,118,.9); }
+  .light.off { border-color: #ff5252; color: #ff8a8a; } .light.off i { background: #ff5252; box-shadow: 0 0 8px rgba(255,82,82,.9); }
+  .light.unk { opacity: .55; } .light.unk i { background: #7a8794; box-shadow: none; }
+  .h-alarms { margin-top: calc(var(--fs)*.25); height: calc(var(--fs)*3.2); overflow: hidden; cursor: pointer; }
+  .al { font: 700 calc(var(--fs)*.74)/1.4 -apple-system, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .al.red { color: #ff8a8a; } .al.red::before { content: '⛔ '; }
+  .al.amber { color: #ffd54f; } .al.amber::before { content: '⚠️ '; }
+  .al.ok { color: #7fd6a4; } .al.ok::before { content: '✓ '; }
+  .al.more, .al.wait { color: #9fb3c8; font-weight: 600; }
+  #bridge { position: fixed; z-index: 0; text-align: center; font: 800 calc(var(--fs)*.6)/1.5 -apple-system, sans-serif;
+    letter-spacing: 1px; text-transform: uppercase; opacity: .55; pointer-events: none; }
+  /* a stuck or failed operation lights up its own icon */
+  .obj.alarm-amber { outline: 3px solid #f1c40f; outline-offset: 4px; border-radius: 14px; }
+  .obj.alarm-red { outline: 3px solid #ff5252; outline-offset: 4px; border-radius: 14px; animation: alarmGlow 1.2s ease-in-out infinite; }
+  .obj.alarm-amber::after, .obj.alarm-red::after { position: absolute; top: calc(var(--fs)*-.6); left: calc(var(--fs)*.2); font-size: calc(var(--fs)*1.1); }
+  .obj.alarm-amber::after { content: '⚠️'; } .obj.alarm-red::after { content: '⛔'; }
+  @keyframes alarmGlow { 50% { box-shadow: 0 0 22px rgba(255,82,82,.75); } }
+  .obj.halfdown { filter: grayscale(.85) brightness(.6); }
 
   /* the worklog pane flying into the library on completion */
   #card.flying {
     transition: all 1.1s cubic-bezier(.5,.1,.6,1);
     pointer-events: none;
   }
-  #portals { position: fixed; top: 8px; left: 12px; z-index: 90; width: 232px;
-    background: rgba(11,14,20,.94); border: 1px solid rgba(255,255,255,.14); border-radius: 10px; padding: 8px 10px 10px; }
-  #portals .tb-brand { display: flex; align-items: baseline; gap: 7px; margin-bottom: 6px; }
-  #portals .tb-name { font: 800 16px 'Outfit', -apple-system, sans-serif; color: #e8eef5; letter-spacing: .3px; }
-  #portals .tb-ver { font: 10px Menlo, monospace; color: #35b477; }
-  #portals .tb-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
-  #portals .pb { display: flex; align-items: center; justify-content: center; gap: 5px; height: 27px;
-    font: 700 11px -apple-system, sans-serif; text-decoration: none; border-radius: 8px;
+  #portals { position: fixed; top: 6px; left: 10px; z-index: 90; display: flex; align-items: center; gap: calc(var(--fs) * .6); height: calc(var(--fs) * 2.9);
+    background: rgba(11,14,20,.94); border: 1px solid rgba(255,255,255,.14); border-radius: 10px; padding: 0 calc(var(--fs) * .6); }
+  #portals .tb-brand { display: flex; align-items: baseline; gap: 7px; }
+  #portals .tb-name { font: 800 calc(var(--fs) * 1.2) 'Outfit', -apple-system, sans-serif; color: #e8eef5; letter-spacing: .3px; }
+  #portals .tb-ver { font: calc(var(--fs) * .62) Menlo, monospace; color: #35b477; display: inline-block; min-width: 11.5ch; }
+  #portals .tb-reset { font-size: calc(var(--fs) * .62) !important; margin-left: 4px !important; }
+  #portals .tb-grid { display: grid; grid-template-columns: repeat(4, auto); gap: 6px; }
+  #portals .pb { display: flex; align-items: center; justify-content: center; gap: 5px; height: calc(var(--fs) * 1.9); padding: 0 calc(var(--fs) * .6);
+    font: 700 calc(var(--fs) * .8) -apple-system, sans-serif; text-decoration: none; border-radius: 8px;
     border: 1px solid transparent; box-shadow: 0 2px 0 rgba(0,0,0,.25); white-space: nowrap; }
   #portals .pb:hover { filter: brightness(1.08); }
   #portals .pb:active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(0,0,0,.25); }
@@ -404,8 +472,19 @@
 <div id="hint">Every icon is the REAL thing — <b>hover</b> to learn it, <b>double-click</b> to open it, <b>right-click</b> to act on it. Drag the <b>URL chip</b> onto the <b>STEMCUTTER</b> · drag machines together to aggregate · 🎤 voice · <a href="/" style="color:#7fd6a4">Performer</a> · <a href="/librarian" style="color:#7fd6a4">Librarian</a> · <a href="/midi-console.html" style="color:#7fd6a4">MIDI Console</a> · 📚 DOCS reads the manual</div>
 <button id="mic" title="Voice builder — say: connect stemcutter to tagger · take it apart · run the url">🎤</button>
 <svg id="wires"></svg>
-<div class="zone" id="zone-mini" style="left:12px; top:60px; width:240px; height:0;"><span class="zlabel">Mac mini · Librarian (background)</span></div>
-<div class="zone" id="zone-laptop" style="left:0; top:0; width:0; height:0;"><span class="zlabel">This laptop · Performer</span></div>
+<section class="half" id="half-lib">
+  <div class="h-head"><span class="h-name">🤖 LIBRARIAN</span><span class="h-where">Mac mini · fetches, catalogs and stems with LALAL, around the clock</span><span class="h-pulse" id="lib-pulse"><i></i><b>…</b></span></div>
+  <div class="h-nums" id="lib-nums"></div>
+  <div class="h-stagebar" id="lib-stages"></div>
+  <div class="h-foot"><div class="h-lights" id="lib-lights"></div><div class="h-alarms" id="lib-alarms"></div></div>
+</section>
+<div id="bridge">two machines<br>one link</div>
+<section class="half" id="half-perf">
+  <div class="h-head"><span class="h-name">💻 PERFORMER</span><span class="h-where">this Mac · stems with Logic, caches, plays, with no network needed</span><span class="h-pulse" id="perf-pulse"><i></i><b>…</b></span></div>
+  <div class="h-nums" id="perf-nums"></div>
+  <div class="h-stagebar" id="perf-stages"></div>
+  <div class="h-foot"><div class="h-lights" id="perf-lights"></div><div class="h-alarms" id="perf-alarms"></div></div>
+</section>
 <div id="card"><span class="close" onclick="card.style.display='none'">✕</span><div id="card-body"></div></div>
 <div id="dock"></div>
 <div id="rack"></div>
@@ -465,7 +544,7 @@ function place(id, html, x, y, kind, cls) {
 }
 // ── remembered layout (Bill 2026-07-15): machine positions persist in
 // localStorage as VIEWPORT FRACTIONS so they survive reloads + resizes.
-const LAYOUT_KEY = 'desk.layout.v1';
+const LAYOUT_KEY = 'desk.layout.v2';   // v2 (2026-12-29): the two-halves layout; v1 positions are left in storage, unused
 let savedLayout = {};
 try { savedLayout = JSON.parse(localStorage.getItem(LAYOUT_KEY) || '{}'); } catch (e) {}
 function rememberPosition(o) {
@@ -485,8 +564,34 @@ function machineDef(id, art, label, sub, x, y, accepts, work) {
   return m;
 }
 const W = innerWidth, H = innerHeight;
+// ── TWO HALVES (Bill 2026-12-29): one text size for the whole desk, and the boxes everything sits in.
+// The text is about 1.15% of the window's width, less when the window is short, so it all fits one screen.
+const FS = Math.round(Math.max(12, Math.min(24, W * 0.0115, H * 0.0183)) * 10) / 10;
+document.documentElement.style.setProperty('--fs', FS + 'px');
+const GEO = (() => {
+  const pad = 10, top = Math.round(FS * 3.5), dockH = Math.round(FS * 5.8);
+  const gap = Math.round(FS * 8.4), rackW = Math.round(FS * 14.5);
+  const libW = Math.round((W - 2 * pad - gap) * 0.34);
+  const perfX = pad + libW + gap, perfW = W - pad - perfX;
+  // an icon is 7.8 text-heights wide, or as wide as its column when the window is narrow for its height
+  const objW = Math.floor(Math.min(FS * 7.8, (libW - 8) / 3 - 2, (perfW - rackW - 20) / 5 - 2));
+  const headH = Math.round(FS * 11.4), footH = Math.round(FS * 7.3);
+  // "Move all items closer together": in a tall window the rows stop spreading at 11 text-heights each.
+  const bottom = Math.min(H - dockH - 8, top + headH + Math.round(FS * 33) + footH);
+  const stageTop = top + headH, stageBottom = bottom - footH;
+  return { pad, top, bottom, dockH, gap, objW, libX: pad, libW, perfX, perfW, stageTop, stageBottom, rackW,
+    driveX: Math.round(pad + libW + (gap - objW) / 2),
+    lib: { x: pad + 4, w: libW - 8, cols: 3 }, perf: { x: perfX + 4, w: perfW - rackW - 20, cols: 5 } };
+})();
+document.documentElement.style.setProperty('--objW', GEO.objW + 'px');
+document.documentElement.style.setProperty('--subLines', (GEO.stageBottom - GEO.stageTop) / 3 >= FS * 9 ? 3 : 2);
+// The left/top corner of an icon in a half's stage: column c of its grid, row r of three.
+function slot(half, c, r) {
+  const g = GEO[half], cw = g.w / g.cols, rh = (GEO.stageBottom - GEO.stageTop) / 3;
+  return [Math.round(g.x + c * cw + (cw - GEO.objW) / 2), Math.round(GEO.stageTop + r * rh + FS * .35)];
+}
 
-place('url', `<div class="art">🔗</div><div class="label">youtube.com/…dQw4</div><div class="sub">a URL — drag me</div>`, 60, H*0.18, 'url');
+place('url', `<div class="art">🔗</div><div class="label">youtube.com/…dQw4</div><div class="sub">a URL — drag me</div>`, ...slot('lib', 0, 0), 'url');
 
 const STEMCUT_ART = `<svg width="60" height="56" viewBox="0 0 60 56" style="display:block">
   <rect x="14" y="2" width="18" height="12" rx="1.5" fill="#e8eef4" stroke="#9fb3c8" stroke-width="1" transform="rotate(-4 23 8)"/>
@@ -506,28 +611,31 @@ const STEMCUT_ART = `<svg width="60" height="56" viewBox="0 0 60 56" style="disp
     <rect x="46" y="40" width="7" height="10" rx="1" fill="#e8eef4" stroke="#38434f" transform="rotate(10 49 45)"/>
   </g>
 </svg>`;
-const stemcutter = machineDef('stemcutter', STEMCUT_ART, 'STEMCUTTER', 'one song in · six stems out', W*0.30, H*0.12, ['url'], 'stemcut');
-const tagger     = machineDef('tagger', '🗳️', 'TAGGER', 'folder tray · fills the metadata card', W*0.60, H*0.12, ['folder-raw'], 'tag');
-const library    = machineDef('library', '<span class="lib-art">🗄️<span class="lib-drawer"></span></span>', 'LIBRARY', 'loading your library…', W*0.60, H*0.60, ['folder-tagged'], 'shelve');
-const amp        = machineDef('amp', '🎛️', 'THE AMP', 'drop anything playable', W*0.30, H*0.60, ['folder-raw','folder-tagged'], 'play');
+const stemcutter = machineDef('stemcutter', STEMCUT_ART, 'STEMCUTTER', 'one song in · six stems out', ...slot('perf', 0, 0), ['url'], 'stemcut');
+const tagger     = machineDef('tagger', '🗳️', 'TAGGER', 'folder tray · fills the metadata card', ...slot('lib', 0, 1), ['folder-raw'], 'tag');
+const library    = machineDef('library', '<span class="lib-art">🗄️<span class="lib-drawer"></span></span>', 'LIBRARY', 'loading your library…', ...slot('perf', 2, 0), ['folder-tagged'], 'shelve');
+const amp        = machineDef('amp', '🎛️', 'THE AMP', 'drop anything playable', ...slot('perf', 1, 1), ['folder-raw','folder-tagged'], 'play');
 
 // THE QUEUE TRAY — the pipeline's pending-work folder, live on the desk.
 // Its badge is the REAL queue depth; its sub-label shows what the runner
 // is doing right now. Chips fly tray → Stemcutter when a job is picked
 // up. Right-click for the flow instruments.
-const qtray = machineDef('qtray', '📥', 'QUEUE', 'connecting…', 60, H*0.55, ['url'], 'queue');
+const qtray = machineDef('qtray', '📥', 'QUEUE', 'connecting…', ...slot('lib', 1, 0), ['url'], 'queue');
 qtray.el.querySelector('.art').insertAdjacentHTML('beforeend', '<span class="badge" id="q-badge">…</span>');
 
-// Machine-role zones: the URL chip + QUEUE tray live in the Librarian's
-// background strip (the mini does ingest); the machines live in the
-// Performer's zone (this laptop renders and plays).
-(function layoutZones() {
-  const zm = document.getElementById('zone-mini');
-  zm.style.left = '18px'; zm.style.top = (H * 0.06) + 'px';
-  zm.style.width = '215px'; zm.style.height = (H * 0.80) + 'px';
-  const zl = document.getElementById('zone-laptop');
-  zl.style.left = (W * 0.26) + 'px'; zl.style.top = (H * 0.06) + 'px';
-  zl.style.width = (W * 0.62) + 'px'; zl.style.height = (H * 0.80) + 'px';
+// The two halves (Bill 2026-12-29): the Librarian's stages on the left, the Performer's on the right,
+// each in its own frame with its own numbers, service lights and alarm lines. Drive, between them, is
+// the only thing they share. The MIDI rack sits inside the Performer's frame; the dock runs along the bottom.
+(function layoutHalves() {
+  const box = (id, x, w) => { document.getElementById(id).style.cssText = `left:${x}px;top:${GEO.top}px;width:${w}px;height:${GEO.bottom - GEO.top}px`; };
+  box('half-lib', GEO.libX, GEO.libW);
+  box('half-perf', GEO.perfX, GEO.perfW);
+  document.getElementById('bridge').style.cssText = `left:${GEO.libX + GEO.libW}px;top:${GEO.top + Math.round(FS * .6)}px;width:${GEO.gap}px`;
+  const rack = document.getElementById('rack');
+  rack.style.right = (GEO.pad + 8) + 'px'; rack.style.top = GEO.stageTop + 'px';
+  rack.style.bottom = (H - GEO.stageBottom) + 'px'; rack.style.width = GEO.rackW + 'px';
+  document.getElementById('dock').style.height = GEO.dockH + 'px';
+  document.getElementById('hint').style.left = Math.round(document.getElementById('portals').getBoundingClientRect().right + 10) + 'px';
 })();
 
 // ── THE WHOLE SYSTEM, ILLUSTRATED — one live object per process and
@@ -540,25 +648,27 @@ qtray.el.querySelector('.art').insertAdjacentHTML('beforeend', '<span class="bad
 //                (metadata.py) · GIG BINDER (GIGS/SETLISTS) · CACHE
 //                (~/.bt-cache offline contract) · LIBRARY (STEMS/) ·
 //                AMP (portal player) · XR18 (18-ch USB out)
-const robot   = machineDef('robot', '🤖', 'LIBRARIAN', 'checking daemons…', 60, H*0.08, [], 'info');
-const sheet   = machineDef('sheet', '📊', 'SONGLIST SHEET', 'Google Sheet · mpb_sync daily', 60, H*0.30, [], 'info');
-const catalog = machineDef('catalog', '📇', 'CATALOG', 'catalog.json · hourly pass', 60, H*0.42, [], 'info');
-const drive   = machineDef('drive', '☁️', 'DRIVE', 'syncs everything between machines', W*0.225, H*0.34, [], 'info');
-const gigbind = machineDef('gigbind', '🧳', 'GIG BINDER', 'loading gigs…', W*0.45, H*0.10, [], 'info');
-const cacheOb = machineDef('cache', '🧰', 'CACHE', 'loading cache…', W*0.45, H*0.58, [], 'info');
-const xr18    = machineDef('xr18', '🎚️', 'XR18', '18-ch USB out · the band hears this', W*0.74, H*0.58, [], 'info');
-const logic   = machineDef('logic', '🎹', 'LOGIC PRO', 'drop an audio file — opens IN Logic', W*0.74, H*0.10, ['audio'], 'logic');
+const robot   = machineDef('robot', '🤖', 'LIBRARIAN', 'checking daemons…', ...slot('lib', 2, 0), [], 'info');
+const sheet   = machineDef('sheet', '📊', 'SONGLIST SHEET', 'Google Sheet · mpb_sync daily', ...slot('lib', 2, 1), [], 'info');
+const catalog = machineDef('catalog', '📇', 'CATALOG', 'catalog.json · hourly pass', ...slot('lib', 1, 1), [], 'info');
+const drive   = machineDef('drive', '☁️', 'DRIVE', 'syncs everything between machines', GEO.driveX, slot('lib', 0, 1)[1], [], 'info');
+const gigbind = machineDef('gigbind', '🧳', 'GIG BINDER', 'loading gigs…', ...slot('perf', 4, 0), [], 'info');
+const cacheOb = machineDef('cache', '🧰', 'CACHE', 'loading cache…', ...slot('perf', 3, 0), [], 'info');
+const xr18    = machineDef('xr18', '🎚️', 'XR18', '18-ch USB out · the band hears this', ...slot('perf', 2, 1), [], 'info');
+const logic   = machineDef('logic', '🎹', 'LOGIC PRO', 'drop an audio file — opens IN Logic', ...slot('perf', 1, 0), ['audio'], 'logic');
 
 // ── THE PERFORMER'S STAGE RIG (Bill 2026-07-15): mics + instruments feed
 // the XR18's inputs, the XR18 ships everything to Logic Pro over USB,
 // Logic mixes and returns over the same USB, and the XR18 fans the mix
 // to Main L/R and AUX 1-6. Drawn as objects + animated signal wires.
-const mics    = machineDef('mics', '🎤', 'MICS', 'vocal mics → XR18 inputs 1-4', W*0.56, H*0.78, [], 'info');
-const instr   = machineDef('instr', '🎸', 'INSTRUMENTS', 'guitars · bass · keys → XR18 inputs', W*0.68, H*0.78, [], 'info');
-const helix   = machineDef('helix', '🏟️', 'HELIX STADIUM', 'guitar rig', W*0.50, H*0.62, [], 'info');
-const ditto   = machineDef('ditto', '🔁', 'DITTO X4', 'looper · MIDI ch 4', W*0.585, H*0.62, [], 'info');
-const macbook = machineDef('macbook', '💻', 'MACBOOK PRO', 'the Performer · portal host', W*0.30, H*0.36, [], 'info');
-const docsOb  = machineDef('docs', '📚', 'DOCS', 'the whole manual · click to read', W*0.155, H*0.12, [], 'info');
+const mics    = machineDef('mics', '🎤', 'MICS', 'vocal mics → XR18 inputs 1-4', ...slot('perf', 3, 2), [], 'info');
+const instr   = machineDef('instr', '🎸', 'INSTRUMENTS', 'guitars · bass · keys → XR18 inputs', ...slot('perf', 0, 2), [], 'info');
+const helix   = machineDef('helix', '🏟️', 'HELIX STADIUM', 'guitar rig', ...slot('perf', 1, 2), [], 'info');
+const ditto   = machineDef('ditto', '🔁', 'DITTO X4', 'looper · MIDI ch 4', ...slot('perf', 2, 2), [], 'info');
+const macbook = machineDef('macbook', '💻', 'MACBOOK PRO', 'the Performer · portal host', ...slot('perf', 0, 1), [], 'info');
+const docsOb  = machineDef('docs', '📚', 'DOCS', 'the whole manual · click to read', ...slot('lib', 2, 2), [], 'info');
+// The Librarian's stemming run (Bill 2026-12-11: "Logic and LALA stems for every song"): its count is in the LALAL tile.
+const lalalOb = machineDef('lalal', '✂️', 'LALAL.AI', 'the Librarian\'s stemming run', ...slot('lib', 0, 2), [], 'info');
 
 /* ── EAVFA config layer (Bill 2026-07-19) ─────────────────────────────
    Every configured object: unique object-id, properties WITH factory
@@ -729,8 +839,8 @@ setTimeout(() => {
   helix.el.querySelector('.sub').textContent = 'guitar rig · MIDI ch ' + cfgGet('helix', 'channel');
   refreshCfgBadges();
 }, 600);
-const mains   = machineDef('mains', '🔊', 'MAIN L/R', 'front of house', W*0.79, H*0.42, [], 'info');
-const wedges  = machineDef('wedges', '📢', 'AUX 1–6', 'six monitor wedges (click to the drummer)', W*0.79, H*0.70, [], 'info');
+const mains   = machineDef('mains', '🔊', 'MAIN L/R', 'front of house', ...slot('perf', 3, 1), [], 'info');
+const wedges  = machineDef('wedges', '📢', 'AUX 1–6', 'six monitor wedges (click to the drummer)', ...slot('perf', 4, 2), [], 'info');
 
 // -- Amp programs: what the six monitor wedges are carrying -----------------
 // Bill 2026-07-30. A program is a COMPLETE state of the wedge send matrix (all
@@ -887,7 +997,7 @@ const WIRES = [
   { a: 'amp',   b: 'xr18',  k: 'usb',    label: 'stems · 18 USB returns' },
   { a: 'xr18',  b: 'logic', k: 'usb',    label: 'USB 18ch →', off: 55 },
   { a: 'logic', b: 'xr18',  k: 'usb',    label: '← Logic mix', off: 55 },
-  { a: 'xr18',  b: 'mains', k: 'outs',   label: 'Main L/R' },
+  { a: 'xr18',  b: 'mains', k: 'outs',   label: '' },   // the icon beside it is named MAIN L/R (2026-12-29)
   { a: 'xr18',  b: 'wedges',k: 'outs',   label: 'AUX 1–6' },
 ];
 function redrawWires() {
@@ -907,7 +1017,12 @@ function redrawWires() {
       mx += (-dy / len) * w.off * 2; my += (dx / len) * w.off * 2;
     }
     html += `<path class="${w.k}" d="M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}"/>`;
-    if (w.label) html += `<text x="${mx}" y="${my + 4}" text-anchor="middle">${w.label}</text>`;
+    // neighbours in one row (2026-12-29, the tighter layout): the label goes under the two icons, not across them
+    const near = Math.abs(y2 - y1) < 12 && Math.abs(x2 - x1) < GEO.objW * 1.6;
+    const lx = near ? (x1 + x2) / 2 : mx, ly = near ? Math.max(ra.bottom, rb.bottom) + FS * .75 : my + 4;
+    // a label that would land on an icon is left out: the wire's colour still says what it carries
+    const hit = w.label && objects.some(o => { const r = o.el.getBoundingClientRect(); return r.width && lx > r.x - 30 && lx < r.right + 30 && ly > r.y - 4 && ly < r.bottom + 10; });
+    if (w.label && !hit) html += `<text x="${lx}" y="${ly}" text-anchor="middle">${w.label}</text>`;
   }
   svg.innerHTML = html;
 }
@@ -1247,6 +1362,7 @@ desk.addEventListener('pointerup', () => {
   if (!drag.moved && o.id === 'macbook') showMacbookCard();
   if (!drag.moved && o.id === 'logic') showLogicCard();
   if (!drag.moved && o.id === 'docs') showDocReader();
+  if (!drag.moved && o.id === 'lalal') showProgressCard('lalal');
   drag = null;
 });
 desk.addEventListener('dblclick', (e) => {
@@ -2706,6 +2822,12 @@ downloads source.wav, runs metadata.py,
 queues the render for the laptop.
 ${rows}</div>`;
   }
+  if (o.id === 'lalal') return `<h4>✂️ LALAL.AI</h4><div class="pk">The Librarian's stemming run: every song
+through LALAL.AI, so each song folder holds
+LALAL's six stems beside Logic's, plus the
+instrument stems that have signal
+(extra_synthesizer, extra_strings, …).
+Click for the count and the songs still to go.</div>`;
   if (o.id === 'sheet') return `<h4>📊 SONGLIST SHEET</h4><div class="pk">"New Mitchell Park Song List" (Google Sheet)
 mpb_sync.py pulls it daily on the mini:
 singers · band-required · drum patterns ·
@@ -3075,6 +3197,276 @@ function showCtxAt(items, x, y) {
   ctx.querySelectorAll('.mi').forEach(mi => mi.addEventListener('click', () => { ctx.style.display = 'none'; items[+mi.dataset.i].run(); }));
 }
 addEventListener('keydown', (e) => { if (e.key === 'Escape') { ctx.style.display = 'none'; peek.style.display = 'none'; } });
+
+/* ══ TWO HALVES: big numbers, service lights, stuck and failed operations (Bill 2026-12-29) ══
+   "Both performer and librarian should have metrics that correspond to the processes shown in the
+   desktop ... #songs, #songs with Logic Pro stems, # songs with all LALAL.AI stems. Give me
+   instrumentation showing proof of state, highlighting stuck of bad operations, all should be
+   detected from instrumentaiton."
+   The Librarian half is drawn from what the Librarian itself wrote (its heartbeat file, its catalog,
+   its sheet-sync report: /api/librarian/state, already polled above) plus the LALAL sets that have
+   arrived in the song folders. The Performer half is drawn from /api/desktop/progress: this Mac's
+   own services, queue, cache pass, disk, and a count of every song folder in ~/.bt-cache/STEMS by
+   file name. Neither half's reading depends on the other's, so one can go red while the other
+   carries on. Nothing here writes anything. */
+let deskProg = null, deskProgAt = 0, deskProgErrSince = 0, deskProgOld = false;
+let libSeenRef = null, libSeenAt = 0;
+const deskBootAt = Date.now();
+const firstSeen = {};      // since when this page has watched the same waiting link or running job
+const lastTileVal = {};
+const LIB_IDS = ['url', 'qtray', 'robot', 'tagger', 'catalog', 'sheet', 'lalal', 'docs'];
+const PERF_IDS = ['stemcutter', 'logic', 'library', 'cache', 'gigbind', 'macbook', 'amp', 'xr18', 'mains', 'wedges', 'instr', 'helix', 'ditto', 'mics'];
+const LIB_SVC = { watcher: 'watcher', audiowatch: 'audio watch', cataloger: 'cataloger', catalogwatch: 'catalog watch', mpbsync: 'sheet sync', portal: 'portal', autoupdate: 'auto-update', heartbeat: 'heartbeat' };
+const LIB_SVC_OBJ = { watcher: 'robot', audiowatch: 'robot', cataloger: 'catalog', catalogwatch: 'catalog', mpbsync: 'sheet' };
+const PERF_SVC = { server: 'portal server', runner: 'queue runner', midi: 'MIDI sidecar', logic: 'Logic bridge' };
+// When a reading turns amber, then red (seconds). Bill has not set these; they are first guesses.
+const STUCK = { heartbeat: 150, catalog: [2 * 3600, 6 * 3600], sheet: [26 * 3600, 50 * 3600], lalal: [24 * 3600, 72 * 3600],
+  noStems: [24 * 3600, 7 * 86400], link: 15 * 60, job: 30 * 60, cachePass: 2 * 3600, diskAmberGb: 20, queueReading: 60 };
+function fmtAgo(sec) {
+  if (sec == null || !isFinite(sec)) return '?';
+  sec = Math.max(0, Math.round(sec));
+  if (sec < 90) return sec + ' s';
+  if (sec < 90 * 60) return Math.round(sec / 60) + ' min';
+  if (sec < 48 * 3600) return Math.round(sec / 3600) + ' h';
+  return Math.round(sec / 86400) + ' d';
+}
+function songNice(s) { return String(s || '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim(); }
+function clockOf(ms) { return new Date(ms).toLocaleTimeString(); }
+function sevOf(sec, pair) { return sec > pair[1] ? 'red' : sec > pair[0] ? 'amber' : ''; }
+function setHtml(id, html) { const el = document.getElementById(id); if (el && el._h !== html) { el.innerHTML = html; el._h = html; } }
+function tileHtml(t) {
+  const changed = lastTileVal[t.card] != null && lastTileVal[t.card] !== t.v;
+  if (changed) setTimeout(() => { lastTileVal[t.card] = t.v; }, 1300); else lastTileVal[t.card] = t.v;
+  return `<div class="tile ${t.wide ? 'wide' : ''} ${t.sev || ''} ${t.goal ? 'goal' : ''} ${changed ? 'tick' : ''}" data-card="${t.card}">` +
+    `<div class="k">${t.k}</div><div class="v">${t.v}${t.of != null ? `<small>of ${t.of}</small>` : ''}${t.unit ? `<small>${t.unit}</small>` : ''}</div>` +
+    (t.bar != null ? `<div class="bar"><i style="width:${Math.max(0, Math.min(100, t.bar))}%"></i></div>` : '') +
+    `<div class="n">${t.n}</div></div>`;
+}
+function alarmsHtml(list, okText, waiting) {
+  const order = { red: 0, amber: 1 };
+  list.sort((a, b) => order[a.sev] - order[b.sev]);
+  if (!list.length) return `<div class="al ${waiting ? 'wait' : 'ok'}">${okText}</div>`;
+  const show = list.length > 3 ? list.slice(0, 2) : list;
+  return show.map(a => `<div class="al ${a.sev}">${escHtml(a.text)}</div>`).join('') +
+    (list.length > 3 ? `<div class="al more">+ ${list.length - 2} more: click for the list</div>` : '');
+}
+async function pollProgress() {
+  try {
+    const r = await fetch('/api/desktop/progress', { cache: 'no-store' });
+    if (r.status === 404) { deskProgOld = true; throw new Error('old server'); }
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'no answer');
+    deskProg = j; deskProgAt = Date.now(); deskProgErrSince = 0; deskProgOld = false;
+  } catch (e) { if (!deskProgErrSince) deskProgErrSince = Date.now(); }
+  renderHalves();
+}
+let deskAlarms = { lib: [], perf: [] };
+function renderHalves() {
+  const now = Date.now();
+  if (libState !== libSeenRef) { libSeenRef = libState; libSeenAt = now; }
+  const sinceLib = libSeenRef ? (now - libSeenAt) / 1000 : 0;
+  const scan = deskProg && deskProg.scan, perf = deskProg && deskProg.performer;
+  const sincePerf = deskProg ? (now - deskProgAt) / 1000 : 0;
+  const N = scan ? scan.songs : null;
+  const libAl = [], perfAl = [];
+  const dash = '…';
+
+  // ── LIBRARIAN: what the Mac mini reported about itself ──────────────────
+  const dm = (libState && libState.librarianDaemons) || {};
+  let hbAge = null;
+  for (const k of Object.keys(dm)) if (typeof dm[k].heartbeatAgeSec === 'number') hbAge = dm[k].heartbeatAgeSec + sinceLib;
+  const libKnown = !!libState;
+  const libDown = libKnown && (hbAge == null || hbAge > STUCK.heartbeat);
+  document.getElementById('half-lib').classList.toggle('down', libDown);
+  setHtml('lib-pulse', `<i></i><b>${!libKnown ? 'waiting for a first reading' : hbAge == null ? 'NO HEARTBEAT FILE' : libDown ? 'NO HEARTBEAT for ' + fmtAgo(hbAge) : 'heartbeat ' + fmtAgo(hbAge) + ' ago'}</b>`);
+  if (libDown) libAl.push({ sev: 'red', obj: 'robot', text: hbAge == null ? 'The Librarian has written no heartbeat file' : `No heartbeat from the Librarian for ${fmtAgo(hbAge)}: its numbers are the last it wrote` });
+  setHtml('lib-lights', Object.keys(dm).map(k => {
+    const n = k.replace(/^lib-/, ''), d = dm[k];
+    if (!libDown && !d.running) libAl.push({ sev: 'red', obj: LIB_SVC_OBJ[n] || 'robot', text: `Librarian service "${LIB_SVC[n] || n}" is not running` });
+    return `<span class="light ${libDown ? 'unk' : d.running ? '' : 'off'}" title="pid ${d.pid || '?'}"><i></i>${LIB_SVC[n] || n}</span>`;
+  }).join('') || '<span class="light unk"><i></i>no service readings yet</span>');
+  const cat = (libState && libState.catalog) || {};
+  const catAge = cat.ageSec != null ? cat.ageSec + sinceLib : null;
+  const catSev = catAge != null ? sevOf(catAge, STUCK.catalog) : '';
+  if (catSev) libAl.push({ sev: catSev, obj: 'catalog', text: `The catalog was last written ${fmtAgo(catAge)} ago (it runs every hour)` });
+  const mpb = (libState && libState.mpbSync) || {};
+  const mpbAge = mpb.ageSec != null ? mpb.ageSec + sinceLib : null;
+  const mpbSev = mpbAge != null ? sevOf(mpbAge, STUCK.sheet) : '';
+  if (mpbSev) libAl.push({ sev: mpbSev, obj: 'sheet', text: `The band sheet was last synced ${fmtAgo(mpbAge)} ago (it runs every day)` });
+  const ing = (libState && libState.ingest) || {};
+  const incoming = ing.incoming || [], failedLinks = ing.failed || [];
+  if (failedLinks.length) libAl.push({ sev: 'red', obj: 'qtray', text: `${failedLinks.length} link${failedLinks.length > 1 ? 's' : ''} failed to ingest: ${String(failedLinks[0].name || failedLinks[0]).slice(0, 40)}` });
+  for (const x of incoming) {
+    const key = 'in:' + String(x.name || x);
+    if (!firstSeen[key]) firstSeen[key] = now;
+    const waited = (now - firstSeen[key]) / 1000;
+    if (waited > STUCK.link) libAl.push({ sev: 'amber', obj: 'qtray', text: `A link has waited ${fmtAgo(waited)} for the watcher: ${String(x.name || x).slice(0, 40)}` });
+  }
+  const lal = scan ? scan.lalal : null;
+  const togo = lal ? N - lal.complete : null;
+  const lalAge = lal && lal.last ? (now - lal.last.at) / 1000 : null;
+  const lalSev = togo && lalAge != null ? sevOf(lalAge, STUCK.lalal) : '';
+  if (lalSev) libAl.push({ sev: lalSev, obj: 'lalal', text: `No new LALAL set has arrived for ${fmtAgo(lalAge)}, with ${togo} songs to go` });
+  if (lal && lal.partialCount) libAl.push({ sev: 'red', obj: 'lalal', text: `${lal.partialCount} song${lal.partialCount > 1 ? 's have' : ' has'} only part of a LALAL set: ${songNice(lal.partial[0].song)} (${lal.partial[0].have} of 6)` });
+  setHtml('lib-nums',
+    tileHtml({ card: 'songs', k: 'Songs', v: cat.songCount != null ? cat.songCount : dash, sev: catSev,
+      n: catAge != null ? `catalogued ${fmtAgo(catAge)} ago` : 'no catalog reading yet' }) +
+    tileHtml({ card: 'lalal', wide: true, k: 'All LALAL stems', v: lal ? lal.complete : dash, of: N, bar: lal && N ? 100 * lal.complete / N : 0, sev: lalSev, goal: togo === 0,
+      n: !lal ? (deskProgOld ? 'needs the server restart' : 'counting…') : togo === 0 ? 'every song has its LALAL set' : `${togo} to go · last arrived ${fmtAgo(lalAge)} ago · ${lal.in7d} in the last 7 days` }) +
+    tileHtml({ card: 'ingest', k: 'Links in', v: libKnown ? incoming.length : dash, sev: failedLinks.length ? 'red' : '',
+      n: failedLinks.length ? `${failedLinks.length} failed` : incoming.length ? 'waiting for the watcher' : 'none waiting' }));
+  const st = scan ? scan.stages : null;
+  setHtml('lib-stages', !st ? `<span class="proof">${deskProgOld ? 'song stages appear after the server restart' : 'reading the song folders…'}</span>` :
+    [['none', st.noStems + st.partialLogic, 'no stems yet', 'logic'], ['logic', st.logicOnly, 'Logic only', 'lalal'], ['both', st.both, 'Logic + LALAL', 'lalal']]
+      .map(([c, n, t, card]) => `<span class="seg ${c} ${n ? '' : 'zero'}" data-card="${card}" style="flex:${Math.max(n, 1)} 1 auto">${n} ${t}</span>`).join(''));
+  if (lalalOb) lalalOb.el.querySelector('.sub').textContent = lal ? `${lal.complete} of ${N} songs · ${togo} to go` : 'the Librarian\'s stemming run';
+  setHtml('lib-alarms', alarmsHtml(libAl, !libKnown ? 'reading the Librarian…' : 'nothing stuck, nothing failed', !libKnown));
+
+  // ── PERFORMER: what this Mac measured about itself ──────────────────────
+  const perfDown = !!deskProgErrSince && !deskProgOld && now - deskProgErrSince > 20000;
+  document.getElementById('half-perf').classList.toggle('down', perfDown);
+  setHtml('perf-pulse', `<i></i><b>${perfDown ? 'NOT ANSWERING for ' + fmtAgo((now - deskProgErrSince) / 1000) : perf ? `up ${fmtAgo((perf.uptimeMs / 1000) + sincePerf)} · answered ${fmtAgo(sincePerf)} ago` : deskProgOld ? 'older server build' : 'waiting for a first reading'}</b>`);
+  if (perfDown) perfAl.push({ sev: 'red', obj: 'macbook', text: `The Performer's server has not answered for ${fmtAgo((now - deskProgErrSince) / 1000)}` });
+  if (deskProgOld) perfAl.push({ sev: 'amber', obj: 'macbook', text: 'The running server is older than this page: restart it to see the counts' });
+  if (deskProg && deskProg.scanError) perfAl.push({ sev: 'amber', obj: 'cache', text: 'The song folders could not be counted: ' + deskProg.scanError });
+  const svc = (perf && perf.services) || {};
+  setHtml('perf-lights', Object.keys(PERF_SVC).filter(k => svc[k]).map(k => {
+    if (!perfDown && !svc[k].running) perfAl.push({ sev: 'red', obj: 'macbook', text: `Performer service "${PERF_SVC[k]}" is not running` });
+    return `<span class="light ${perfDown ? 'unk' : svc[k].running ? '' : 'off'}" title="pid ${svc[k].pid || '?'}"><i></i>${PERF_SVC[k]}</span>`;
+  }).join('') || '<span class="light unk"><i></i>no service readings yet</span>');
+  if (perf && perf.driveSyncViolations) perfAl.push({ sev: 'red', obj: 'drive', text: `${perf.driveSyncViolations} blocking Drive call${perf.driveSyncViolations > 1 ? 's' : ''} since the server started (must be 0)` });
+  const lg = scan ? scan.logic : null;
+  let lgSev = '', oldest = 0;
+  if (lg) {
+    for (const x of lg.none) {
+      const waited = x.since ? (now - x.since) / 1000 : 0;
+      oldest = Math.max(oldest, waited);
+      const s = sevOf(waited, STUCK.noStems);
+      if (s) { perfAl.push({ sev: s, obj: 'logic', text: `${songNice(x.song).slice(0, 44)}: no stems for ${fmtAgo(waited)}, waiting for Logic` }); if (s === 'red' || !lgSev) lgSev = s; }
+    }
+    if (lg.partialCount) { lgSev = 'red'; perfAl.push({ sev: 'red', obj: 'logic', text: `${lg.partialCount} song${lg.partialCount > 1 ? 's have' : ' has'} fewer than six stems: ${songNice(lg.partial[0].song)} (${lg.partial[0].have} of 6)` }); }
+  }
+  if (scan && scan.emptyCount) perfAl.push({ sev: 'red', obj: 'library', text: `${scan.emptyCount} stem file${scan.emptyCount > 1 ? 's are' : ' is'} empty or cut short: ${songNice(scan.empty[0].song)} / ${scan.empty[0].file}` });
+  const cp = perf ? perf.cachePass : null;
+  let cpSev = '', cpNote = 'no reading yet';
+  if (cp) {
+    const fin = cp.finishedAt ? (now - Date.parse(cp.finishedAt)) / 1000 : null;
+    const run = cp.running && cp.startedAt ? (now - Date.parse(cp.startedAt)) / 1000 : null;
+    cpNote = cp.running ? `pass running ${fmtAgo(run)} · ${cp.copied} copied` : fin != null ? `last pass ${fmtAgo(fin)} ago · ${cp.copied} copied · ${cp.failed} failed` : 'no pass since the server started';
+    if (cp.failed) { cpSev = 'red'; perfAl.push({ sev: 'red', obj: 'cache', text: `The last cache pass failed on ${cp.failed} file${cp.failed > 1 ? 's' : ''}` }); }
+    if (cp.noRoom) { cpSev = 'red'; perfAl.push({ sev: 'red', obj: 'cache', text: `The cache pass skipped ${cp.noRoom} files: the disk is too full` }); }
+    if (!cp.running && fin != null && fin > STUCK.cachePass) { cpSev = cpSev || 'amber'; perfAl.push({ sev: 'amber', obj: 'cache', text: `No cache pass for ${fmtAgo(fin)} (it runs every hour)` }); }
+    if (run != null && run > STUCK.job) { cpSev = cpSev || 'amber'; perfAl.push({ sev: 'amber', obj: 'cache', text: `The cache pass has been running for ${fmtAgo(run)}` }); }
+  }
+  const q = perf ? perf.queue : null;
+  let qSev = '', qNote = 'no reading yet';
+  if (q) {
+    const pname = q.processing ? String(q.processing.name || q.processing.song || q.processing.base || 'a song') : '';
+    for (const k of Object.keys(firstSeen)) if (k.startsWith('job:') && k !== 'job:' + pname) delete firstSeen[k];
+    qNote = pname ? `working on ${songNice(pname).slice(0, 26)}${q.processing.phase ? ' · ' + q.processing.phase : ''}` : 'idle';
+    if (pname) {
+      if (!firstSeen['job:' + pname]) firstSeen['job:' + pname] = now;
+      const ran = (now - firstSeen['job:' + pname]) / 1000;
+      if (ran > STUCK.job) { qSev = 'amber'; perfAl.push({ sev: 'amber', obj: 'stemcutter', text: `The queue runner has been on ${songNice(pname).slice(0, 36)} for ${fmtAgo(ran)}` }); }
+    }
+    if (q.failedRenders) { qSev = 'red'; qNote = `${q.failedRenders} failed`; perfAl.push({ sev: 'red', obj: 'stemcutter', text: `${q.failedRenders} job${q.failedRenders > 1 ? 's' : ''} failed in the queue runner (STEM_QUEUE/_failed)` }); }
+    if (q.snapshotAgeMs != null && q.snapshotAgeMs / 1000 > STUCK.queueReading) perfAl.push({ sev: 'amber', obj: 'drive', text: `The queue reading is ${fmtAgo(q.snapshotAgeMs / 1000)} old: Drive is slow to answer` });
+  }
+  const dk = perf ? perf.disk : null;
+  let dkSev = '';
+  if (dk && dk.freeGb != null) {
+    dkSev = dk.freeGb < dk.cachingStopsAtGb ? 'red' : dk.freeGb < STUCK.diskAmberGb ? 'amber' : '';
+    if (dkSev) perfAl.push({ sev: dkSev, obj: 'macbook', text: dkSev === 'red' ? `Only ${dk.freeGb} GB free: caching has stopped` : `${dk.freeGb} GB free on this Mac (caching stops under ${dk.cachingStopsAtGb} GB)` });
+  }
+  if (libState && libState.drive && libState.drive.accessible === false) perfAl.push({ sev: 'amber', obj: 'drive', text: 'Google Drive is not answering on this Mac (playing does not need it)' });
+  setHtml('perf-nums',
+    tileHtml({ card: 'logic', wide: true, k: 'Logic Pro stems', v: lg ? lg.complete : dash, of: N, bar: lg && N ? 100 * lg.complete / N : 0, sev: lgSev, goal: lg && lg.complete === N,
+      n: !lg ? (deskProgOld ? 'needs the server restart' : 'counting…') : lg.noneCount ? `${lg.noneCount} waiting for Logic · oldest ${fmtAgo(oldest)}` : 'every song has its six' }) +
+    tileHtml({ card: 'cache', wide: true, k: 'Cached for a gig', v: cp && cp.total ? cp.done : dash, of: cp && cp.total ? cp.total : null, bar: cp && cp.total ? 100 * cp.done / cp.total : 0, sev: cpSev, goal: cp && cp.total && cp.done === cp.total && !cp.failed, n: cpNote }) +
+    tileHtml({ card: 'queue', k: 'Runner queue', v: q ? q.queued : dash, sev: qSev, n: qNote }) +
+    tileHtml({ card: 'disk', k: 'Disk free', v: dk && dk.freeGb != null ? Math.round(dk.freeGb) : dash, unit: 'GB', sev: dkSev, n: dk ? `caching stops under ${dk.cachingStopsAtGb} GB` : 'no reading yet' }));
+  const chip = (card, label, n, want, sev) => `<span class="chip2 ${n < want ? (sev || 'amber') : ''}" data-card="${card}">${label}<b>${n}</b></span>`;
+  setHtml('perf-stages', !scan ? `<span class="proof">${deskProgOld ? 'file counts appear after the server restart' : 'reading the song folders…'}</span>` :
+    chip('gaps', 'six stems', lg.complete, N) + chip('gaps', 'kit pieces', scan.kit.complete, N) + chip('gaps', 'source', scan.source.present, N) +
+    chip('gaps', 'MPL', scan.mpl.present, N) + chip('gaps', 'LALAL level file', lal.bank, lal.complete) +
+    (scan.oddCount ? `<span class="chip2 amber" data-card="gaps">odd names<b>${scan.oddCount}</b></span>` : '') +
+    (scan.emptyCount ? `<span class="chip2 red" data-card="gaps">empty files<b>${scan.emptyCount}</b></span>` : '') +
+    `<span class="proof">counted in ~/.bt-cache/STEMS at ${clockOf(scan.at)}</span>`);
+  setHtml('perf-alarms', alarmsHtml(perfAl, !deskProg ? 'reading the Performer…' : 'nothing stuck, nothing failed', !deskProg));
+
+  // a stuck or failed operation lights its own icon; a silent half greys its icons
+  deskAlarms = { lib: libAl, perf: perfAl };
+  const worst = {};
+  for (const a of libAl.concat(perfAl)) if (a.obj && (a.sev === 'red' || !worst[a.obj])) worst[a.obj] = a.sev;
+  for (const o of objects) {
+    if (!o.el || !o.id) continue;
+    o.el.classList.toggle('alarm-red', worst[o.id] === 'red');
+    o.el.classList.toggle('alarm-amber', worst[o.id] === 'amber');
+    o.el.classList.toggle('halfdown', (libDown && LIB_IDS.includes(o.id)) || (perfDown && PERF_IDS.includes(o.id)));
+  }
+}
+// The evidence behind a number: click a tile, a stage, a chip or the alarm lines.
+function showProgressCard(kind) {
+  const scan = deskProg && deskProg.scan, perf = deskProg && deskProg.performer, now = Date.now();
+  const lines = (arr, f) => (arr && arr.length ? arr.map(f).join('\n') : '  (none)');
+  const more = (n, shown) => (n > shown ? `\n  … and ${n - shown} more` : '');
+  const how = scan ? `\n\n<span class="meta-k">how counted</span>: file names in ${escHtml(scan.where)}\nat ${clockOf(scan.at)} (${scan.tookMs} ms), this Mac's copy of the\nsong folders, kept equal to Drive by the hourly cache pass.\nA stem counts when its .m4a is there and not empty.` : '';
+  let h = '';
+  if (kind === 'lalal' && scan) {
+    const l = scan.lalal;
+    h = `<h3>✂️ LALAL.AI stems: ${l.complete} of ${scan.songs} songs</h3><div class="file" style="max-height:64vh;overflow-y:auto">` +
+      `<span class="meta-k">a song counts when</span> LALAL's six and Logic's six are both\nin its folder: six extra_lalal_*.m4a beside the stems, or,\nwhere LALAL's are the ones in use, six extra_logic_*.m4a.\n\n` +
+      `<span class="meta-k">with both sets</span>: ${l.complete}   (LALAL's in use: ${l.inUse})\n<span class="meta-k">part of a set</span>: ${l.partialCount}\n<span class="meta-k">to go</span>: ${scan.songs - l.complete}\n` +
+      `<span class="meta-k">last arrived</span>: ${l.last ? songNice(l.last.song) + '\n  ' + new Date(l.last.at).toLocaleString() + ' (' + fmtAgo((now - l.last.at) / 1000) + ' ago)' : 'none yet'}\n` +
+      `<span class="meta-k">arrived</span>: ${l.in24h} in 24 h · ${l.in7d} in 7 days\n` +
+      `<span class="meta-k">level file (lalal_bank.json) here</span>: ${l.bank} of ${l.complete}\n` +
+      `<span class="meta-k">instrument stems with signal</span>:\n${lines(Object.keys(l.extras).sort(), k => '  extra_' + k + '.m4a  in ' + l.extras[k] + ' songs')}\n\n` +
+      `<span class="meta-k">waiting for LALAL</span>:\n${lines(l.waiting, s => '  ' + songNice(s))}${more(scan.songs - l.complete - scan.logic.noneCount, l.waiting.length)}${how}</div>`;
+  } else if (kind === 'logic' && scan) {
+    const g = scan.logic;
+    h = `<h3>🎹 Logic Pro stems: ${g.complete} of ${scan.songs} songs</h3><div class="file" style="max-height:64vh;overflow-y:auto">` +
+      `<span class="meta-k">a song counts when</span> vocals, drums, bass, guitar, piano\nand other .m4a are all in its folder.\n\n` +
+      `<span class="meta-k">no stems yet (waiting for Logic)</span>:\n${lines(g.none, x => '  ' + songNice(x.song) + '\n    folder since ' + new Date(x.since).toLocaleDateString() + ' (' + fmtAgo((now - x.since) / 1000) + ')')}\n` +
+      `<span class="meta-k">fewer than six</span>:\n${lines(g.partial, x => '  ' + songNice(x.song) + ' (' + x.have + ' of 6)')}\n` +
+      `<span class="meta-k">no kit pieces</span> (${scan.kit.missingCount}):\n${lines(scan.kit.missing, s => '  ' + songNice(s))}${how}</div>`;
+  } else if (kind === 'gaps' && scan) {
+    h = `<h3>🗄️ What each song folder holds</h3><div class="file" style="max-height:64vh;overflow-y:auto">` +
+      `<span class="meta-k">six stems</span>: ${scan.logic.complete} of ${scan.songs}\n<span class="meta-k">six kit pieces</span>: ${scan.kit.complete}\n<span class="meta-k">source m4a</span>: ${scan.source.present}\n<span class="meta-k">song MPL</span>: ${scan.mpl.present}\n\n` +
+      `<span class="meta-k">no kit pieces</span>:\n${lines(scan.kit.missing, s => '  ' + songNice(s))}\n<span class="meta-k">no source</span>:\n${lines(scan.source.missing, s => '  ' + songNice(s))}\n<span class="meta-k">stems but no song MPL</span>:\n${lines(scan.mpl.missing, s => '  ' + songNice(s))}\n` +
+      `<span class="meta-k">LALAL set but no level file here</span> (${scan.lalal.noBankCount}):\n${lines(scan.lalal.noBank.slice(0, 12), s => '  ' + songNice(s))}${more(scan.lalal.noBankCount, 12)}\n` +
+      `<span class="meta-k">names outside the convention</span> (${scan.oddCount}):\n${lines(scan.odd, x => '  ' + songNice(x.song) + ' / ' + x.file)}\n` +
+      `<span class="meta-k">empty or cut-short stems</span> (${scan.emptyCount}):\n${lines(scan.empty, x => '  ' + songNice(x.song) + ' / ' + x.file)}${how}</div>`;
+  } else if (kind === 'cache' && perf) {
+    const c = perf.cachePass;
+    h = `<h3>🧰 Cache pass: ${c.done} of ${c.total} song folders</h3><div class="file"><span class="meta-k">state</span>: ${c.running ? 'running' : 'finished'} (${c.trigger || '?'})\n<span class="meta-k">started</span>: ${c.startedAt ? new Date(c.startedAt).toLocaleString() : '-'}\n<span class="meta-k">finished</span>: ${c.finishedAt ? new Date(c.finishedAt).toLocaleString() : '-'}\n<span class="meta-k">copied</span>: ${c.copied}   <span class="meta-k">already here</span>: ${c.skipped}\n<span class="meta-k">failed</span>: ${c.failed}   <span class="meta-k">skipped, disk full</span>: ${c.noRoom || 0}\n\n<span class="meta-k">how read</span>: the server's own record of its\nhourly copy from Drive into ~/.bt-cache.</div>`;
+  } else if (kind === 'queue' && perf) {
+    const q = perf.queue;
+    h = `<h3>📥 Queue runner</h3><div class="file"><span class="meta-k">waiting for the runner</span>: ${q.queued}\n<span class="meta-k">working on</span>: ${q.processing ? escHtml(JSON.stringify(q.processing)) : 'nothing'}\n<span class="meta-k">failed jobs</span>: ${q.failedRenders}\n<span class="meta-k">links not yet ingested</span>: ${q.incoming}   failed: ${q.failed}\n\n<span class="meta-k">how read</span>: the server's 10-second reading of\nSTEM_QUEUE, now ${fmtAgo((q.snapshotAgeMs || 0) / 1000)} old.</div>`;
+  } else if (kind === 'disk' && perf) {
+    h = `<h3>💻 Disk on this Mac</h3><div class="file"><span class="meta-k">free</span>: ${perf.disk.freeGb} GB\n<span class="meta-k">caching stops under</span>: ${perf.disk.cachingStopsAtGb} GB\n<span class="meta-k">amber under</span>: ${STUCK.diskAmberGb} GB\n\n<span class="meta-k">how read</span>: the volume that holds ~/.bt-cache.</div>`;
+  } else if ((kind === 'songs' || kind === 'ingest') && libState) {
+    const c = libState.catalog || {}, m = libState.mpbSync || {}, i = libState.ingest || {};
+    h = `<h3>🤖 The Librarian's own report</h3><div class="file"><span class="meta-k">songs in its catalog</span>: ${c.songCount}\n<span class="meta-k">catalog written</span>: ${c.scannedAt ? new Date(c.scannedAt).toLocaleString() : '-'}\n<span class="meta-k">band sheet synced</span>: ${m.ageSec != null ? fmtAgo(m.ageSec) + ' ago' : '-'}\n<span class="meta-k">links waiting</span>: ${(i.incoming || []).length}\n<span class="meta-k">links failed</span>: ${(i.failed || []).length}\n${lines(i.failed, x => '  ' + escHtml(String(x.name || x)))}\n\n<span class="meta-k">how read</span>: CATALOG.json, the sheet-sync report and\nthe heartbeat file the Mac mini writes to Drive every 20 s.</div>`;
+  } else if (kind === 'alarms-lib' || kind === 'alarms-perf') {
+    const list = kind === 'alarms-lib' ? deskAlarms.lib : deskAlarms.perf;
+    h = `<h3>${kind === 'alarms-lib' ? '🤖 Librarian' : '💻 Performer'}: stuck or failed (${list.length})</h3><div class="file" style="max-height:64vh;overflow-y:auto">` +
+      (list.length ? list.map(a => (a.sev === 'red' ? '⛔ ' : '⚠️ ') + escHtml(a.text)).join('\n\n') : '✓ nothing stuck, nothing failed') +
+      `\n\n<span class="meta-k">amber, then red</span>:\nheartbeat silent ${fmtAgo(STUCK.heartbeat)} (red) · catalog ${fmtAgo(STUCK.catalog[0])}, ${fmtAgo(STUCK.catalog[1])}\nsheet sync ${fmtAgo(STUCK.sheet[0])}, ${fmtAgo(STUCK.sheet[1])} · no LALAL set ${fmtAgo(STUCK.lalal[0])}, ${fmtAgo(STUCK.lalal[1])}\nsong without stems ${fmtAgo(STUCK.noStems[0])}, ${fmtAgo(STUCK.noStems[1])} · a link waiting ${fmtAgo(STUCK.link)}\na job or cache pass running ${fmtAgo(STUCK.job)} · no cache pass ${fmtAgo(STUCK.cachePass)}\ndisk under ${STUCK.diskAmberGb} GB</div>`;
+  }
+  if (!h) return;
+  document.getElementById('card-body').innerHTML = h;
+  card.style.display = 'block';
+}
+for (const [id, alarms] of [['half-lib', 'alarms-lib'], ['half-perf', 'alarms-perf']]) {
+  document.getElementById(id).addEventListener('click', (e) => {
+    const t = e.target.closest('[data-card]');
+    if (t) showProgressCard(t.dataset.card);
+    else if (e.target.closest('.h-alarms')) showProgressCard(alarms);
+  });
+}
+setInterval(pollProgress, 10000);
+setInterval(renderHalves, 1000);
+pollProgress();
 
 window.__desk = { makeAggregate, disassemble, voiceCommand, machines: () => machines, aggregates: () => aggregates, peekContent, userActions, resetLayout };
 </script>

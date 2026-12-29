@@ -348,6 +348,14 @@ Test with a sacrificial folder (ZZ_TEST_DELETE_ME pattern), never a real song.
 | HLP1 | Every page script parses | on `/`, `/librarian` and each `public/*.html`: no `SyntaxError` in the console; `help.js` loads (2026-12-16: an unescaped apostrophe stopped it everywhere) |
 | LAY1 | No sideways scroll | at 1280, 1728 and 2306 px wide, `document.documentElement.scrollWidth` equals `clientWidth`, and the master rail's right edge is inside the window (2026-12-16: 14 px over from 2200 px up) |
 
+## Added 2026-12-29 (Desktop: two halves, big numbers, alarms)
+
+| ID | Test | Pass when |
+|---|---|---|
+| DESK1 | Desktop fits one screen, larger text | `/desktop-proto.html` in a 1920 x 1010 window (a same-origin iframe will do): `--fs` is 18.5px, an icon name is at least 16px, its line at least 14px, a big number at least 55px; no two `.obj` boxes overlap; `#half-lib`, `#half-perf` and `#dock` are inside the window; no console error |
+| DESK2 | Song counts match the cache | `GET /api/desktop/progress`: `scan.songs` equals the number of folders in `~/.bt-cache/STEMS`; `scan.logic.complete` equals the folders holding all six stems; `scan.lalal.complete` equals the folders holding six `extra_lalal_*.m4a` or six `extra_logic_*.m4a`; `stages` add up to `songs`; no Drive path is read (0 new DRIVE-SYNC-VIOLATION); the Desktop tiles show the same numbers |
+| DESK3 | Each half fails alone | in the page, without touching the server: set every `libState.librarianDaemons[*].heartbeatAgeSec` to 700 and call `renderHalves()` -> `#half-lib` has class `down`, its pulse reads NO HEARTBEAT, the Librarian icons are grey, `#half-perf` is unchanged; set `deskProgErrSince` 65 s back -> the reverse; one daemon `running:false` -> its light is red and its icon has `alarm-red`; cache-pass `failed`, an empty stem and a stopped service each add a red line and outline CACHE, LIBRARY and MACBOOK |
+
 ## Updates to this spec
 
 When a test should have existed but didn't, append it under its phase AND

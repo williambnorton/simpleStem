@@ -181,6 +181,50 @@ sidecar, Librarian daemons, render queue, library/catalog/gigs). No
 selection needed — the surround is the system's live spec sheet, and
 clicking any panel opens the object's full card.
 
+## Two halves, big numbers and alarms (2026-12-29)
+
+Bill: "I want the icons and more importantly the font to be much larger. I also want to see the processs in the
+two halves - the librarian and the performer. I want it to be visually clear from the living reflection of the
+processes that these two halves work independently. Goal: Have big number stats that show proceeding progress to
+goal", and "#songs, #songs with Logic Pro stems, # songs with all LALAL.AI stems. Give me instrumentation showing
+proof of state, highlighting stuck of bad operations, all should be detected from instrumentaiton."
+
+- **One text size, `--fs`.** Every size on the page hangs off it. The script sets it from the window: about 1.15% of
+  the width, less when the window is short (1.83% of the height), so the whole desk fits one screen with no scroll.
+  At 1920 x 1010 that is 18.5 px: icon names 16 px (were 11), the line under them 14 px (were 10), the big numbers
+  55 px, rack and dock 12 px (were 9.5 and 10). A reload after resizing the window lays it out again.
+- **Two frames.** LIBRARIAN (gold, left, a third of the width) and PERFORMER (green, right). Each has a header with
+  its own pulse, a row of big-number tiles, a stage line, the stage icons on a grid (three rows; three columns left,
+  five right), a row of service lights and up to three alarm lines. DRIVE sits alone in the gap: the only thing the
+  two machines share. The MIDI rack is inside the Performer's frame; the dock runs along the bottom.
+- **Where each icon stands**: Librarian: URL, QUEUE, LIBRARIAN / TAGGER, CATALOG, SONGLIST SHEET / LALAL.AI (new),
+  DOCS. Performer: STEMCUTTER, LOGIC PRO, LIBRARY, CACHE, GIG BINDER / MACBOOK, THE AMP, XR18, MAIN L/R /
+  INSTRUMENTS, HELIX, DITTO, MICS, AUX 1-6. Icons can still be dragged; positions are remembered under
+  `desk.layout.v2` (the v1 positions are left in storage, unused).
+- **The Librarian's numbers** come from what the Mac mini wrote itself (`/api/librarian/state`: heartbeat file,
+  CATALOG.json, the sheet-sync report) plus the LALAL sets that have arrived: SONGS, ALL LALAL STEMS (n of N, bar,
+  songs to go, when the last set arrived, how many in 7 days), LINKS IN. The stage line splits the library into
+  "no stems yet", "Logic only", "Logic + LALAL".
+- **The Performer's numbers** come from `GET /api/desktop/progress`: LOGIC PRO STEMS (n of N), CACHED FOR A GIG (the
+  cache pass), RUNNER QUEUE, DISK FREE, and chips for six stems, kit pieces, source, MPL and the LALAL level file.
+- **`GET /api/desktop/progress`** reads local disk only (no Drive): one readdir per song folder in
+  `~/.bt-cache/STEMS` and a stat per `.m4a`, kept for 60 s; beside it the server's in-memory readings (services,
+  queue snapshot, cache pass, free disk, blocking-Drive-call count). A song has Logic's stems when its six `.m4a` are
+  there and at least 1 KB each; it has "all LALAL stems" when LALAL's six and Logic's six are both in the folder
+  (six `extra_lalal_*.m4a`, or six `extra_logic_*.m4a` where LALAL's are in use). File names outside the convention
+  and empty stems are listed.
+- **Stuck and failed** (amber, then red; first guesses, in `STUCK` at the top of the block): no heartbeat for 150 s
+  (the whole Librarian frame turns red and its icons grey; the Performer's frame does the same when the server stops
+  answering for 20 s); a service not running; catalog older than 2 h / 6 h; sheet sync 26 h / 50 h; no new LALAL set
+  for 24 h / 72 h; a song without stems for 1 d / 7 d; a link waiting 15 min; a queue job or cache pass running
+  30 min; no cache pass for 2 h; cache-pass failures; disk under 20 GB / under the 4 GB caching floor; any blocking
+  Drive call. An alarm outlines its own icon and is listed under its half.
+- **Proof.** Click a tile, a stage, a chip or the alarm lines: a card gives the count, the songs behind it, and how
+  and when it was read.
+- Not built: thresholds as settings; the Librarian reporting its own LALAL progress (the count is read from this
+  Mac's copy of the song folders, up to an hour behind Drive); `lalal_bank.json` is not copied by the cache pass, so
+  the "LALAL level file" chip counts only the songs banked on this Mac.
+
 ## Open questions for round two
 
 - Does the desk REPLACE the library tab or live beside it? (Suggest:
