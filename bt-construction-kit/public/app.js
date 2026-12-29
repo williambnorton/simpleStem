@@ -1710,8 +1710,19 @@ function noteLoopCycles(n) {
 // Previous gigs (Bill 2026-12-28): one flat list of every set, named <gig>-<MM-DD>-set<N> (or -encore).
 const GIG_SET_NAME = /-(set\d+|encore)$/i;
 function isGigSetName(name) { return GIG_SET_NAME.test(String(name || '')); }
+// Gig order = the order of the tabs in the "New Mitchell Park Song List" sheet, which runs newest first (Bill 2026-12-28).
+// Gigs not listed here go last, A-Z. Within a gig: set1, set2, ... then encore.
+const PREV_GIG_ORDER = ['tesla-2-hour', 'OPPCTR', 'ALPR', 'LSA-JSG', 'flock', 'MayDay', 'EDR', 'MV', 'NK3'];
+function prevGigSortKey(name) {
+  const s = String(name || ''), m = s.match(/^(.*?)(?:-\d\d-\d\d)?-(set(\d+)|encore)$/i);
+  const gig = m ? m[1] : s, i = PREV_GIG_ORDER.findIndex(g => g.toLowerCase() === gig.toLowerCase());
+  return [i < 0 ? PREV_GIG_ORDER.length : i, gig.toLowerCase(), m && m[3] ? +m[3] : 99];
+}
 function previousGigSets(manualSetlists) {
-  return (manualSetlists || []).filter(sl => isGigSetName(sl.title || sl.slug)).sort((a, b) => String(a.title || a.slug).localeCompare(String(b.title || b.slug)));
+  return (manualSetlists || []).filter(sl => isGigSetName(sl.title || sl.slug)).sort((a, b) => {
+    const x = prevGigSortKey(a.title || a.slug), y = prevGigSortKey(b.title || b.slug);
+    return (x[0] - y[0]) || x[1].localeCompare(y[1]) || (x[2] - y[2]);
+  });
 }
 let _switcherWired = false;
 function renderSetlistSwitcher(gigs, manualSetlists, playlistSetlists) {
